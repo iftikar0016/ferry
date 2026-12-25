@@ -107,6 +107,8 @@ struct Named {
 }
 
 const LAYERS: usize = 64;
+/// How much is compared at once.
+const PART: usize = 4 << 20;
 
 nix::ioctl_readwrite!(import_layer, b'x', 1, Import);
 nix::ioctl_readwrite!(create_region, b'x', 2, Create);
@@ -368,12 +370,7 @@ impl Memory {
     ///
     /// When the module refuses.
     pub fn touch(&self) -> Result<()> {
-        let mut into = vec![0; 4 << 20];
-        for from in (0..self.size).step_by(into.len()) {
-            let size = into.len().min(usize::try_from(self.size - from)?);
-            self.read(from, &mut into[..size])?;
-        }
-        Ok(())
+        self.each_part(|from, size, buffer| self.read(from, &mut buffer[..size]).map(|()| 0)).map(|_| ())
     }
 
     /// Makes this memory hold what `other` holds, page for page, and answers how many pages differed. Nothing may run
@@ -383,17 +380,16 @@ impl Memory {
     ///
     /// When the module refuses.
     pub fn become_like(&self, other: &Self) -> Result<u64> {
-        const STEP: usize = 4 << 20;
         ensure!(self.size == other.size, "the two memories are not equally large");
-        let (mut ours, mut theirs, mut differed) = (vec![0; STEP], vec![0; STEP], 0);
-        for from in (0..self.size).step_by(STEP) {
-            let size = STEP.min(usize::try_from(self.size - from)?);
+        self.each_part(|from, size, buffer| {
+            let (ours, theirs) = buffer.split_at_mut(PART);
             let (ours, theirs) = (&mut ours[..size], &mut theirs[..size]);
             self.read(from, ours)?;
             other.read(from, theirs)?;
             if ours == theirs {
-                continue;
+                return Ok(0);
             }
+            let mut differed = 0;
             for (at, (our, their)) in ours.chunks(PAGE).zip(theirs.chunks(PAGE)).enumerate() {
                 if our != their {
                     // Zeros too: something else was here.
@@ -401,8 +397,35 @@ impl Memory {
                     differed += 1;
                 }
             }
-        }
-        Ok(differed)
+            Ok(differed)
+        })
+    }
+
+    /// Does `work` for every part of it, several at once, with room for two parts, and answers the sum.
+    fn each_part(&self, work: impl Fn(u64, usize, &mut [u8]) -> Result<u64> + Sync) -> Result<u64> {
+        let next = std::sync::atomic::AtomicU64::new(0);
+        let threads = std::thread::available_parallelism().map_or(1, usize::from).min(8);
+        std::thread::scope(|scope| {
+            let running: Vec<_> = (0..threads)
+                .map(|_| {
+                    scope.spawn(|| -> Result<u64> {
+                        let (mut buffer, mut sum) = (vec![0; 2 * PART], 0);
+                        loop {
+                            let from = next.fetch_add(PART as u64, std::sync::atomic::Ordering::Relaxed);
+                            if from >= self.size {
+                                return Ok(sum);
+                            }
+                            let size = PART.min(usize::try_from(self.size - from)?);
+                            sum += work(from, size, &mut buffer)?;
+                        }
+                    })
+                })
+                .collect();
+            running
+                .into_iter()
+                .map(|thread| thread.join().map_err(|_| anyhow::anyhow!("a thread died"))?)
+                .sum()
+        })
     }
 
     fn write(&self, from: u64, pages: &[u8]) -> Result<()> {

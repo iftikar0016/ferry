@@ -107,6 +107,8 @@ struct Shared {
     /// The monitor that is to get ferry's machine, when ferry is not to hold it itself.
     ready: Mutex<Option<PathBuf>>,
     early: watch::Sender<Early>,
+    /// The machine runs before all of it is here: until it is filled, nobody may take anything of it.
+    arriving: AtomicBool,
 }
 
 /// What virtax is told when it wants to hold a machine still that has not all arrived. It then does nothing to it: it
@@ -153,7 +155,7 @@ impl Dock {
         mend(folder)?;
         let (ours, _) = watch::channel(Ours::Asked);
         let (hand, held) = mpsc::unbounded_channel();
-        let shared = Arc::new(Shared { ours, held: hand, filled: Mutex::default(), ready: Mutex::default(), early: watch::channel(Early::No).0 });
+        let shared = Arc::new(Shared { ours, held: hand, filled: Mutex::default(), ready: Mutex::default(), early: watch::channel(Early::No).0, arriving: AtomicBool::new(false) });
         let berths = Arc::new(Mutex::new(Vec::new()));
         let mut seen = HashSet::new();
         for _ in 0..500 {
@@ -200,8 +202,6 @@ impl Dock {
     /// What the held machine is captured as from now on.
     pub fn fill(&self, filled: Filled) {
         *lock(&self.shared.filled) = Some(filled);
-        // Nothing runs in it any more: ferry answers for it again.
-        self.shared.early.send_replace(Early::No);
     }
 
     /// Has the machine this dock is for run by a monitor of virtax's that shows it only what nearly every server has.
@@ -222,6 +222,7 @@ impl Dock {
 
     /// From now on the machine this dock is for runs before all of it is here: [`Dock::run_early`] starts it.
     pub fn goes_early(&self) {
+        self.shared.arriving.store(true, Ordering::Release);
         self.shared.early.send_replace(Early::Soon);
     }
 
@@ -266,7 +267,7 @@ impl Dock {
         let mut client = client(&at)?;
         client.start(StartRequest { paused: None }).await.context("the machine does not start early")?;
         self.shared.early.send_replace(Early::Runs(at.clone()));
-        Ok(Runs { at, _guard: guard })
+        Ok(Runs { at, shared: Arc::clone(&self.shared), _guard: guard })
     }
 
     /// Leaves the machine to the monitor that has it, once it runs: the worker finds that one where it looks for it.
@@ -313,6 +314,7 @@ impl Dock {
 /// A machine that runs early. It ends with this.
 pub struct Runs {
     at: PathBuf,
+    shared: Arc<Shared>,
     _guard: Guard,
 }
 
@@ -324,6 +326,8 @@ impl Runs {
     /// When it has ended meanwhile.
     pub async fn hold(&self) -> Result<Vec<u8>> {
         let mut client = client(&self.at)?;
+        // From here on ferry answers for it again, and what was asked in it breaks off.
+        self.shared.early.send_replace(Early::No);
         client.pause(Unread {}).await.context("the machine is not held still")?;
         let saved = client.save(Unread {}).await.context("the machine's state is not taken")?;
         Ok(saved.into_inner().bytes)
@@ -497,7 +501,10 @@ async fn answer(
         let mut early = stand.shared.early.subscribe();
         let now = early.wait_for(|early| *early != Early::Soon).await.map(|early| early.clone());
         if let Ok(Early::Runs(at)) = now {
-            return Ok(pass_on(&at, request.map(Body::new)).await);
+            let left = async move {
+                let _ = early.wait_for(|early| *early == Early::No).await;
+            };
+            return Ok(pass_on_until(&at, request.map(Body::new), left).await);
         }
     }
     if !request.uri().path().ends_with("/Take") {
@@ -530,11 +537,25 @@ async fn answer(
 
 /// Hands a call to the monitor that was here, and its answer back, as they come.
 async fn pass_on(aside: &Path, request: hyper::Request<Body>) -> hyper::Response<Body> {
+    pass_on_until(aside, request, std::future::pending()).await
+}
+
+/// The same, and breaks it off at `end`: a machine that is held still would never answer.
+async fn pass_on_until(
+    aside: &Path,
+    request: hyper::Request<Body>,
+    end: impl Future<Output = ()> + Send + 'static,
+) -> hyper::Response<Body> {
     let passed = async {
         let stream = tokio::net::UnixStream::connect(aside).await?;
         let (mut send, connection) =
             hyper::client::conn::http2::handshake(TokioExecutor::new(), TokioIo::new(stream)).await?;
-        tokio::spawn(connection);
+        tokio::spawn(async move {
+            tokio::select! {
+                _ = connection => {}
+                () = end => {}
+            }
+        });
         anyhow::Ok(send.send_request(request).await?.map(Body::new))
     };
     passed.await.unwrap_or_else(|error| {
@@ -620,7 +641,7 @@ impl Vmm for Stand {
     }
 
     async fn pause(&self, _: Request<Unread>) -> Result<Response<Busy>, Status> {
-        if *self.shared.early.borrow() != Early::No && lock(&self.shared.filled).is_none() {
+        if self.shared.arriving.load(Ordering::Acquire) && lock(&self.shared.filled).is_none() {
             return Err(Status::unavailable(ARRIVING));
         }
         self.now(PAUSED)

@@ -16,6 +16,7 @@ whole() {
   if [ "$(awk 'NR==1{print $1}' <<<"$said")" = "$secret" ] && [ "$(awk 'NR==1{print $2}' <<<"$said")" -ge "$count" ] && [ "$(grep -o ': OK' <<<"$said" | wc -l)" = 2 ] && grep -q 'log whole' <<<"$said"
   then fine "$2 is whole: $(tr '\n' ' ' <<<"$said")"; else wrong "$2: $said"; fi
 }
+still_arriving() { kill -0 $landing 2> /dev/null && ! grep -q 'all of it is here' /tmp/said || { wrong "all of it was here already: too fast a line for this test"; return 1; }; }
 nothing_left() {
   local left; left=$(vx --json machine list | jq -r '[.. | objects | select(.labels?.ferry? == "land") | .name] | join(" ")')
   left=$(tr ' ' '\n' <<<"$left" | grep -- '-empty$' | tr '\n' ' '); [ -z "$left" ] || wrong "machines are left: $left"
@@ -53,21 +54,31 @@ if start one; then
   asked=$(date +%s%3N); for _ in $(seq 60); do said=$(inside "$early" 'cat /dev/shm/count; uname -n' 20); grep -q "$secret" <<<"$said" && break; sleep 0.25; done
   echo "  its first answer $(($(date +%s%3N) - asked)) ms after that: $(tr '\n' ' ' <<<"$said")"
   [ "$(inside "$early" 'cut -d" " -f1 /dev/shm/count')" = "$secret" ] && fine "it answers while it arrives" || { wrong "it does not answer while it arrives"; tell; }
-  for what in capture hibernate pause; do
-    if [ $what = capture ]; then said=$(timeout 20 vx --json machine capture "$early" --name too-early 2>&1); else said=$(timeout 6 vx machine $what "$early" --wait 2>&1); fi
-    echo "  asked to $what, virtax says ($?): $(tr '\n' ' ' <<<"$said" | cut -c1-260)"
-    kill -0 $landing 2> /dev/null || { wrong "it had arrived already: too fast a line for this test"; break; }
-  done
-  finish; echo "  $(cat /tmp/done.json)"; [ $code = 0 ] || wrong "it did not land: $(tr '\n' ' ' < /tmp/said)"
+  said=$(timeout 20 vx --json machine capture "$early" --name too-early 2>&1); point=$(id <<<"$said" 2> /dev/null)
+  sleep 2; echo "  asked to capture, virtax says of the point: $(vx --json point list | jq -c --arg id "$point" '[.. | objects | select(.id? == $id)][0] | {phase, state, waiting, layers}' | cut -c1-300)"
+  still_arriving
+  finish; echo "  $(cat /tmp/done.json)"; grep -E 'here$|once$|still$|laid$|captured|kept|runs$' /tmp/said | sed 's/^/  /'; [ $code = 0 ] || wrong "it did not land: $(tail -4 /tmp/said | tr '\n' ' ')"
   whole "$(of one)" "the one that ran early"
-  vx --json point list | jq -c '[.. | objects | select(.name? == "too-early") | {state, id}]'
-  for point in $(vx --json point list | jq -r '.. | objects | select(.name? == "too-early") | .id'); do
-    timeout 60 vx point wait "$point" > /dev/null 2>&1 || { fine "the early capture has failed for good"; continue; }
-    disk=$(vx --json disk from-point "$point" --name from-early 2> /dev/null | id)
-    echo "  the early capture became a point after all: what starts from it must be whole"; copy=$(vx --json machine create-from "$point" --name from-early 2>&1 | id 2> /dev/null); echo "  $copy $disk"
-  done
+  if timeout 60 vx point wait "$point" > /dev/null 2>&1; then
+    # It was taken later, once ferry let it: then it must be whole.
+    disk=$(vx --json disk copy "$(vx --json point get "$point" | jq -r '[.. | objects | select(.disk?) | .disk][0]')" --name from-early | id); vx disk wait "$disk" > /dev/null
+    copy=$(vx --json machine create "$disk" --from-point "$point" --name from-early --net eth0="$net" | id); vx machine wait "$copy" running > /dev/null; sleep 3
+    whole "$copy" "a machine started from the capture that was asked for too early"
+  else fine "the capture asked for too early never became one"; fi
 fi
 nothing_left
+
+for what in hibernate pause; do
+  echo "1. asked to $what while it arrives"
+  if start "$what"; then
+    said=$(timeout 6 vx machine $what "$early" --wait 2>&1); echo "  virtax says ($?): $(tr '\n' ' ' <<<"$said" | cut -c1-260)"; still_arriving
+    finish; echo "  $(cat /tmp/done.json) $(grep '^ferry' /tmp/said)"
+    if [ $code = 0 ]; then whole "$(of "$what")" "the one asked to $what too early"; else
+      vx --json point list | jq -c '[.. | objects | select(.id?) | {id, name, state}]' | cut -c1-300
+      [ -z "$(of "$what")" ] && fine "ferry says it is not here, and it is not" || wrong "ferry says it is not here, but it is"; fi
+  fi
+  nothing_left
+done
 
 echo "2. the line is dead for 12 s and comes back"
 if start two; then

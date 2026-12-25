@@ -327,10 +327,12 @@ impl Landing<'_> {
         say::step("all of it is here");
         // Read once while it runs, so that the module has every page when it is read again.
         tokio::task::block_in_place(|| early.over.memory().touch())?;
+        say::step("read once");
         let still = self.since.elapsed();
         let state = runs.hold().await?;
+        say::step("held still");
         let changed = tokio::task::block_in_place(|| arriving.memory().become_like(early.over.memory()))?;
-        say::step(&format!("held still; {changed} pages were changed"));
+        say::step(&format!("{changed} pages it changed are laid"));
         Ok((state, assets, first + disks + more, began, still, early))
     }
 
