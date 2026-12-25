@@ -62,7 +62,7 @@ if start one; then
   if timeout 60 vx point wait "$point" > /dev/null 2>&1; then
     # It was taken later, once ferry let it: then it must be whole.
     disk=$(vx --json disk copy "$(vx --json point get "$point" | jq -r '[.. | objects | select(.disk?) | .disk][0]')" --name from-early | id); vx disk wait "$disk" > /dev/null
-    copy=$(vx --json machine create "$disk" --from-point "$point" --name from-early --net eth0="$net" | id); vx machine wait "$copy" running > /dev/null; sleep 3
+    copy=$(vx --json machine create "$disk" --point "$point" --name from-early --net eth0="$net" | id); vx machine wait "$copy" running > /dev/null; sleep 3
     whole "$copy" "a machine started from the capture that was asked for too early"
   else fine "the capture asked for too early never became one"; fi
 fi
