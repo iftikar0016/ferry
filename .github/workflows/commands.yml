@@ -1,0 +1,60 @@
+# Runs every command of tab/test/commands.txt and postgres.txt twice: in a real machine, and in the same machine open in
+# real Chrome, and compares the answers. Others stay open in Chrome for real minutes.
+name: commands
+on:
+  workflow_dispatch:
+    inputs:
+      run: { description: Run of `check` to take ferry from, required: true, type: string }
+      virtax: { description: Version of virtax, default: latest, type: string }
+      browser: { description: Browser, default: chrome, type: string }
+      minutes: { description: How long the ones that stay stay, default: '12', type: string }
+permissions: { contents: read, actions: read }
+env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+jobs:
+  server:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /usr/share/swift /opt/hostedtoolcache/CodeQL /usr/local/.ghcup /opt/microsoft /opt/google
+          grep -m1 'model name' /proc/cpuinfo; proof/cluster.sh ${{ inputs.virtax }} 2>&1 | tail -5
+          mkdir -p /tmp/out && gh run download ${{ inputs.run }} -n ferry -D /tmp/out && cd /tmp/out && sha256sum ferry.tar.gz > SHA256SUMS
+          sudo env FERRY_FROM=file:///tmp/out sh "$GITHUB_WORKSPACE/install.sh"
+      - run: |
+          . ~/virtax/env
+          net=$(vx --json network create --name lab | jq -r .id)
+          one() { # NAME IMAGE PROGRAM LIST
+            disk=$(vx --json disk from-image "$2" --name "$1" | jq -r .id); vx disk wait "$disk"
+            id=$(vx --json machine create "$disk" --name "$1" --memory 1G --net eth0="$net" -- sh -c "$(cat "$3")" | jq -r .id); vx machine wait "$id" running
+            sudo --preserve-env=VIRTAX_API,VIRTAX_API_KEY ferry ready "$1" --grace 3
+            for _ in $(seq 60); do vx machine exec "$id" -- sh -c "$5" > /dev/null 2>&1 < /dev/null && break; sleep 2; done; sleep 5
+            link=$(sudo --preserve-env=VIRTAX_API,VIRTAX_API_KEY ferry push "$1" /tmp/both --yes --json | jq -r .link); echo "${link#*#}" > "/tmp/$1.key"
+            real=$(sudo --preserve-env=VIRTAX_API,VIRTAX_API_KEY ferry land "$link" --as "real-$1" --json | jq -r .machine); sleep 4
+            node tab/test/server.mjs "$real" "real-$1" "$1" "$4" > "/tmp/$1.json"; jq length "/tmp/$1.json"
+          }
+          one node docker.io/library/node:24 tab/test/node-server.sh tab/test/commands.txt 'cat /srv/app/count'
+          one postgres docker.io/library/postgres:17 proof/postgres-small.sh tab/test/postgres.txt 'grep tps /dev/shm/bench.log'
+          sudo chown -R "$USER" /tmp/both && cp /tmp/node.key /tmp/node.json /tmp/postgres.key /tmp/postgres.json /tmp/both/ && du -sh /tmp/both
+      - uses: actions/upload-artifact@v4
+        with: { name: machines, path: /tmp/both, retention-days: 3, compression-level: 0 }
+  tab:
+    needs: server
+    strategy:
+      fail-fast: false
+      matrix: { what: ["node 1/4", "node 2/4", "node 3/4", "node 4/4", "postgres 1/3", "postgres 2/3", "postgres 3/3", "stays node", "stays postgres"] }
+    runs-on: ubuntu-26.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with: { name: machines, path: /tmp/both }
+      - run: |
+          (node tab/test/host.mjs /tmp/both 8100 tab/page > /dev/null 2>&1 &)
+          set -- ${{ matrix.what }}; at() { echo "http://localhost:8100/#$(cat "/tmp/both/$1.key")"; }
+          case $1 in
+            node) PART=$2 node tab/test/commands.mjs ${{ inputs.browser }} "$(at node)" tab/test/commands.txt /tmp/both/node.json;;
+            postgres) PART=$2 node tab/test/commands.mjs ${{ inputs.browser }} "$(at postgres)" tab/test/postgres.txt /tmp/both/postgres.json;;
+            stays) [ "$2" = node ] && asks='cat /srv/app/count' || asks="psql -h 127.0.0.1 -U postgres bench -Atc 'select count(*) from pgbench_history'"
+                   node tab/test/stay.mjs ${{ inputs.browser }} "$(at "$2")" ${{ inputs.minutes }} "$asks";;
+          esac
