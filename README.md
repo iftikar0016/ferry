@@ -97,7 +97,7 @@ Before `ferry ready`, 80 landings on the same kinds of computers were all refuse
 
 Without learning at the push, the same three fetched 27, 36 and 44 MB in 94, 131 and 149 requests, one after another. In a Chromium beside the server the shell stood after 1 to 2 s. What is learned differs a little from push to push, and so do these numbers.
 
-**Pushing again.** 5.0 s and 1.5 MB for a machine whose first push took 7.5 s and 80 MB. Postgres under load: 7.5 s and 43 MB, after 27 s and 595 MB. The machine runs on all the while.
+**Pushing again.** A test machine whose first push sent 88 MB in 5.6 s sent 5 to 5.5 MB in about 4 s each time after: 1 to 1.5 MB that had changed, and a new start for the page. Postgres under full load sent 595 MB in 27 s the first time, and 43 MB in 7.5 s the third. The machine runs on all the while.
 
 ## What is new here
 
