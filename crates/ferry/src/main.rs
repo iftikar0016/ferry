@@ -7,6 +7,7 @@ mod load;
 mod page;
 mod push;
 mod ready;
+mod root;
 mod save;
 mod say;
 mod serve;
@@ -59,6 +60,16 @@ enum Does {
     Uninstall(uninstall::Uninstall),
 }
 
+impl Does {
+    /// Whether it reaches into the worker, or into what only root may change.
+    fn needs_root(&self) -> bool {
+        matches!(
+            self,
+            Self::Ready(_) | Self::Push(_) | Self::Land(_) | Self::Fits { .. } | Self::Processor | Self::Uninstall(_)
+        )
+    }
+}
+
 /// The exit code of a clear refusal, apart from a failure.
 const REFUSED: u8 = 3;
 
@@ -66,7 +77,13 @@ fn main() -> ExitCode {
     if std::env::args_os().nth(1).is_some_and(|first| first == ferry_dock::POST) {
         ferry_dock::post();
     }
-    match run(Ferry::parse()) {
+    let ferry = Ferry::parse();
+    if ferry.does.needs_root() && !root::is() {
+        let error = root::become_it();
+        eprintln!("ferry: this needs root, and sudo does not start: {error}");
+        return ExitCode::FAILURE;
+    }
+    match run(ferry) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("ferry: {error:#}");
