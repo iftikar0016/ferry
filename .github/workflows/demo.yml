@@ -28,7 +28,7 @@ jobs:
         run: |
           . ~/virtax/env
           # This cluster's key, this computer's name, addresses and SSH key, and whose repository this is.
-          { echo "$VIRTAX_API_KEY"; hostname; hostname -I | tr ' ' '\n' | grep -vE '^(10\.|172\.|fe80|$)'; sed -n 2,3p ~/.ssh/id_ed25519; curl -s -m 5 https://api.ipify.org; echo; echo "${GITHUB_REPOSITORY_OWNER%%[0-9]*}"; } > /tmp/words
+          { echo "$VIRTAX_API_KEY"; hostname; hostname -I | tr ' ' '\n' | { grep -vE '^(10\.|172\.|fe80|$)' || true; }; sed -n 2,3p ~/.ssh/id_ed25519; curl -s -m 5 https://api.ipify.org; echo; echo "${GITHUB_REPOSITORY_OWNER%%[0-9]*}"; } > /tmp/words
           node demo/search.mjs /tmp/demo "$(jq -r .open /tmp/demo/about.json)" /tmp/words
       - if: always()
         uses: actions/upload-artifact@v4
