@@ -1,6 +1,7 @@
 # On trial: `ferry land --early`. The dangers first, then many machines, on computers that are thrown away.
 name: early
 on:
+  push: { branches: [early], paths: [.github/workflows/early.yml] }   # so that GitHub knows it
   workflow_dispatch:
     inputs:
       run: { description: Run of `check` to take ferry from, required: true, type: string }
@@ -10,6 +11,7 @@ on:
 permissions: { contents: read, actions: read }
 jobs:
   early:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-26.04
     timeout-minutes: 45
     env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
