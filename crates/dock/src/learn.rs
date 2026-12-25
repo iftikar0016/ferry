@@ -124,9 +124,11 @@ pub async fn learn(program: &Path, state: &[u8], sources: Vec<Source>, most: Dur
     let line = Line(Arc::new(Mutex::new(ours.try_clone()?)));
     let hears = ours.try_clone()?;
     let (told, stream) = mpsc::unbounded_channel();
+    // The machine first: nothing can be asked of it before it is there.
+    tokio::task::block_in_place(|| hand_over(&line, state, &sources))?;
     let reader = {
-        let (line, state) = (line.clone(), state.to_vec());
-        std::thread::spawn(move || hear(hears, &line, &state, sources, &told))
+        let line = line.clone();
+        std::thread::spawn(move || hear(hears, &line, sources, &told))
     };
     // What the machine cannot do, such as open a shell it has not, is no reason to forget what it did.
     let looked = timeout(most, look_around(line.clone(), stream)).await;
@@ -144,23 +146,26 @@ pub async fn learn(program: &Path, state: &[u8], sources: Vec<Source>, most: Dur
     }
 }
 
-/// Hands the machine over, then answers what is asked for until the program says what was touched.
-fn hear(
-    mut line: UnixStream,
-    to: &Line,
-    state: &[u8],
-    mut sources: Vec<Source>,
-    told: &mpsc::UnboundedSender<(u32, Vec<u8>)>,
-) -> Result<Learned> {
+/// Hands the machine over and starts it.
+fn hand_over(to: &Line, state: &[u8], sources: &[Source]) -> Result<()> {
     to.say(STATE, 0, 0, state)?;
-    for (number, source) in (0u32..).zip(&sources) {
+    for (number, source) in (0u32..).zip(sources) {
         to.say(PART, source.size as u32, (source.size >> 32) as u32, source.name.as_bytes())?;
         let pieces = u32::try_from(source.size.div_ceil(PIECE as u64))?;
         let all: Vec<u8> = (0..pieces).flat_map(u32::to_le_bytes).collect();
         to.say(MISSING, number, 0, &all)?;
     }
     to.say(START, 0, 0, &[])?;
+    Ok(())
+}
 
+/// Answers what the program asks for until it says what was touched.
+fn hear(
+    mut line: UnixStream,
+    to: &Line,
+    mut sources: Vec<Source>,
+    told: &mpsc::UnboundedSender<(u32, Vec<u8>)>,
+) -> Result<Learned> {
     let mut pieces = HashMap::new();
     loop {
         let mut head = [0; 16];
