@@ -1,0 +1,21 @@
+# Gives out what a run of `check` built, as it was tested, with its hash and the installer.
+name: release
+on:
+  workflow_dispatch:
+    inputs:
+      run: { description: Run of `check` whose build is given out, required: true, type: string }
+      version: { description: 'Its version, such as v0.1.0', required: true, type: string }
+permissions: { contents: write, actions: read }
+jobs:
+  release:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          commit=$(gh run view ${{ inputs.run }} --json headSha,conclusion,workflowName --jq 'select(.conclusion == "success" and .workflowName == "check") | .headSha')
+          [ -n "$commit" ] || { echo "run ${{ inputs.run }} is no good run of check"; exit 1; }
+          mkdir out && gh run download ${{ inputs.run }} -n ferry -D out && cp install.sh out/ && cd out && sha256sum ferry.tar.gz install.sh > SHA256SUMS && cat SHA256SUMS
+          gh release create ${{ inputs.version }} ferry.tar.gz install.sh SHA256SUMS --target "$commit" --title "Ferry ${{ inputs.version }}" \
+            --notes "Install on a virtax worker: \`curl -fsSL https://github.com/$GH_REPO/releases/latest/download/install.sh | sudo sh\`. Remove: \`sudo ferry uninstall\`."
