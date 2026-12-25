@@ -27,6 +27,9 @@ jobs:
           sudo env FERRY_FROM=file:///tmp/out sh "$GITHUB_WORKSPACE/install.sh"
       - name: the whole way
         run: . ~/virtax/env; vx cluster version; proof/round.sh 5
+      - run: sudo rm -f /srv/round/round-[0-9]*.bill && sudo chmod -R a+rX /srv/round && cp /tmp/links /tmp/out/links && sudo cp /tmp/links /srv/round/
+      - uses: actions/upload-artifact@v4
+        with: { name: "machine-${{ matrix.virtax }}", path: /srv/round, retention-days: 1, compression-level: 0 }
       - if: failure()
         run: |
           sudo journalctl -u 'virtax-*' -n 150 --no-pager -o cat | sed 's/\x1b\[[0-9;]*m//g' | cut -c1-400 | grep -vE ' INFO ' | tail -40

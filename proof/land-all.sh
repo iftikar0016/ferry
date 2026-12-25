@@ -5,9 +5,20 @@
 #   proof/land-all.sh LINKS       a line for each: the link, what its witness had counted to when it was pushed, and the
 #                                 witness's secret; or the link and the word postgres
 set -uo pipefail
+rm -f /tmp/asked-again
 here=$(cd "$(dirname "$0")" && pwd) links=$1 landed=0 refused=0 failed=0 number=0
 as_root() { sudo --preserve-env=VIRTAX_API,VIRTAX_API_KEY,FERRY_STEPS "$@"; }
-inside() { timeout "${3:-60}" vx machine exec "$1" -- sh -c "$2" 2>&1 < /dev/null; }
+# Asks something in a machine. A worker gives a machine that comes from another version of virtax its own init, once,
+# in the first seconds; what is asked in that very moment gets no answer and is asked again.
+inside() {
+  local said tries
+  for tries in 1 2 3; do
+    said=$(timeout "${3:-60}" vx machine exec "$1" -- sh -c "$2" 2>&1 < /dev/null)
+    grep -q 'does not answer' <<<"$said" || break
+    echo x >> /tmp/asked-again; sleep 2
+  done
+  echo "$said"
+}
 
 # Lands one link. When that takes longer than a minute, says what every thread of ferry waits for, and gives up.
 land() {
@@ -42,6 +53,7 @@ witness() {
 }
 postgres() {
   told=$(inside "$1" "$(cat "$here/check-postgres.sh")" 300) good=yes
+  grep -q 'sums' <<<"$told" || { good="it does not answer"; return; }
   grep -q 'sums agree' <<<"$told" || good="the sums differ"
   grep -q 'tables and indexes whole' <<<"$told" || good="a table or an index is broken"
   grep -qE 'clients at work: [1-9][0-9]*; transactions in 3 s: [1-9]' <<<"$told" || good="its clients stopped"
@@ -63,5 +75,6 @@ while read -r link before secret; do
   vx --json disk list 2> /dev/null | jq -r '.. | objects | .id? // empty' | while read -r disk; do vx disk remove "$disk" > /dev/null 2>&1; done
 done < "$links"
 echo "landed $landed of $number, refused $refused, failed $failed"
+[ -e /tmp/asked-again ] && echo "asked again, because init was just being replaced: $(wc -l < /tmp/asked-again) times"
 df -h /var/lib/virtax | tail -1
 [ "$failed" = 0 ] && [ "$refused" = 0 ]

@@ -22,7 +22,7 @@ sleep 3; secret=$(inside "$machine" 'cut -d" " -f1 /dev/shm/count')
 sudo rm -rf $place; : > /tmp/links
 for n in $(seq "$times"); do
   count=$(inside "$machine" 'cut -d" " -f2 /dev/shm/count')
-  said=$(as_root ferry push round $place --yes --json 2> /dev/null); echo "push $n: $(jq -c 'del(.link)' <<<"$said")"
+  said=$(as_root ferry push round $place --yes --json 2> /tmp/said); grep -v '^Whoever' /tmp/said || true; echo "push $n: $(jq -c 'del(.link)' <<<"$said")"
   sudo cp $place/round.bill "$place/round-$n.bill"
   key=$(jq -r .link <<<"$said"); echo "$place#round-$n.${key##*.} $count $secret" >> /tmp/links
 done
@@ -45,5 +45,6 @@ whole "$three" "hibernated and woken"
 point=$(vx --json machine capture "$three" --name round | id); vx point wait "$point" && whole "$three" "captured"
 vx machine stop "$three" --wait > /dev/null; vx machine start "$three" --wait > /dev/null
 sleep 3; echo "stopped and started anew: $(inside "$three" 'cat /dev/shm/count; uname -r' | tr '\n' ' ')"
+vx --json point list | jq -c '.. | objects | select(.id? // "" | startswith("pnt_")) | {name, labels}'
 echo "nothing of ferry's is left: $(vx --json point list | jq '[.. | objects | select(.labels?.ferry?)] | length') points, $(vx --json disk list | jq '[.. | objects | select(.name? == "ferry")] | length') disks"
 as_root ferry uninstall && ! command -v ferry && echo "ferry is removed; the machines run on: $(vx --json machine list | jq '[.. | objects | select(.phase? == "running")] | length')"
