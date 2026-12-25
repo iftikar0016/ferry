@@ -160,11 +160,12 @@ let spoke = false;
 const failed = (error) => { off = true; say("failed", { why: error.message, where: error.stack }); };
 const runs = new Map(), tunnels = new Map();
 
+// Everything is asked for at once, before the machine's name is known, and what needs something else begins as soon as that is here.
+const code = program("machine.z"), reading = program("page.z").then((answer) => WebAssembly.instantiateStreaming(answer, {})).then(({ instance }) => new Reader(instance.exports));
+code.catch(() => {});
+reading.catch(() => {});
+
 async function open({ base, name, key }) {
-  // Everything is asked for at once, and what needs something else begins as soon as that is here.
-  const code = program("machine.z");
-  code.catch(() => {});
-  const reading = program("page.z").then((answer) => WebAssembly.instantiateStreaming(answer, {})).then(({ instance }) => new Reader(instance.exports));
   let reader, front = null, ahead = [];
   const begins = (parts) => {
     if (front || !reader || !(front = reader.open(key, joined(parts)))) return;

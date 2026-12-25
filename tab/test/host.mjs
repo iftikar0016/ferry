@@ -1,0 +1,21 @@
+// Serves a folder as a plain host for files does, GitHub Pages for one: parts of files when asked, and none of the
+// headers `ferry serve` sends.
+//
+//   node host.mjs FOLDER PORT [PAGE]       PAGE: a folder whose files are taken before those in FOLDER
+import fs from "node:fs";
+import http from "node:http";
+import path from "node:path";
+
+const [folder, port, page] = process.argv.slice(2);
+const kinds = { ".html": "text/html; charset=utf-8", ".js": "application/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json; charset=utf-8" };
+http.createServer((question, answer) => {
+  let name = path.normalize(decodeURIComponent(question.url.split(/[?#]/)[0]));
+  if (name.endsWith("/")) name += "index.html";
+  const file = [page, folder].filter(Boolean).map((from) => path.join(from, name)).find((one) => fs.existsSync(one) && fs.statSync(one).isFile());
+  if (!file) { answer.writeHead(404, { "content-type": "text/html" }); answer.end("<h1>404</h1>"); return; }
+  const size = fs.statSync(file).size, head = { "content-type": kinds[path.extname(file)] ?? "application/octet-stream", "accept-ranges": "bytes", "cache-control": "max-age=600", "access-control-allow-origin": "*" };
+  const part = /^bytes=(\d+)-(\d*)$/.exec(question.headers.range ?? "");
+  const from = part ? +part[1] : 0, until = part?.[2] ? Math.min(+part[2], size - 1) : size - 1;
+  answer.writeHead(part ? 206 : 200, { ...head, "content-length": until - from + 1, ...(part ? { "content-range": `bytes ${from}-${until}/${size}` } : {}) });
+  fs.createReadStream(file, { start: from, end: until }).pipe(answer);
+}).listen(+port, () => console.log(`http://localhost:${port}/`));

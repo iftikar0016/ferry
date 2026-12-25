@@ -23,6 +23,7 @@
     <div><dt>speed</dt><dd id="speed">asleep</dd></div>
   </dl>
 </header>
+<section id="about" hidden><p id="says"></p><div id="tries"></div></section>
 <main>
   <nav id="tabs" role="tablist" aria-label="What to look at"></nav>
   <section id="views"></section>
@@ -30,7 +31,10 @@
 <footer>
   <canvas id="map" width="256" height="1" aria-hidden="true"></canvas>
   <p><span id="mapped">Each dot is 64 KiB of its memory; bright ones were fetched because the machine touched them.</span>
-    <span>What happens here stays in this tab: the machine this was taken from does not notice, and closing the tab ends it.</span></p>
+    <span>What happens here stays in this tab: the machine this was taken from does not notice, and closing the tab ends it.</span>
+    <span id="by">Made with <a href="https://github.com/iftikar0016/ferry">Ferry</a>. Its processor is that of <a href="https://bochs.sourceforge.io">Bochs</a> (LGPL).</span></p>
 </footer>
+<noscript><p>This page runs a whole machine, and needs JavaScript for it.</p></noscript>
 <script type="module" src="page.js"></script>
+<script nomodule>document.getElementById("name").textContent = "This browser is too old to run a machine"; document.getElementById("line").textContent = "It works in Chrome or Edge 112, Firefox 121, Safari 18.2, and anything newer.";</script>
 </html>

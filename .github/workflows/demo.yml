@@ -1,0 +1,35 @@
+# Makes the demo's machine in a cluster of its own, on a computer that is thrown away, and searches it. Publishes nothing.
+name: demo
+on:
+  workflow_dispatch:
+    inputs:
+      run: { description: Run of `check` to take ferry from, required: true, type: string }
+      virtax: { description: Version of virtax, default: latest, type: string }
+permissions: { contents: read, actions: read }
+jobs:
+  make:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with: { persist-credentials: false }
+      - name: room for a worker
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /usr/share/swift /opt/hostedtoolcache/CodeQL /usr/local/.ghcup /opt/microsoft /opt/google
+          df -h / | tail -1; grep -m1 'model name' /proc/cpuinfo
+      - run: proof/cluster.sh ${{ inputs.virtax }} 2>&1 | tail -8
+      - name: ferry, by its installer
+        env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+        run: |
+          mkdir -p /tmp/out && gh run download ${{ inputs.run }} -n ferry -D /tmp/out && cd /tmp/out && sha256sum ferry.tar.gz > SHA256SUMS
+          sudo env FERRY_FROM=file:///tmp/out sh "$GITHUB_WORKSPACE/install.sh"
+      - run: . ~/virtax/env; demo/make.sh /tmp/demo
+      - name: search it for anything real
+        run: |
+          . ~/virtax/env
+          # This cluster's key, this computer's name, addresses and SSH key, and whose repository this is.
+          { echo "$VIRTAX_API_KEY"; hostname; hostname -I | tr ' ' '\n' | grep -vE '^(10\.|172\.|fe80|$)'; sed -n 2,3p ~/.ssh/id_ed25519; curl -s -m 5 https://api.ipify.org; echo; echo "${GITHUB_REPOSITORY_OWNER%%[0-9]*}"; } > /tmp/words
+          node demo/search.mjs /tmp/demo "$(jq -r .open /tmp/demo/about.json)" /tmp/words
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: demo, path: /tmp/demo, include-hidden-files: true, retention-days: 14, compression-level: 0 }

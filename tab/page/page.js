@@ -8,7 +8,26 @@ const encoder = new TextEncoder(), decoder = new TextDecoder();
 const mib = (bytes) => (bytes < 10 << 20 ? (bytes / 1048576).toFixed(1) : Math.round(bytes / 1048576).toLocaleString("en")) + " MiB";
 const node = (tag, more = {}, ...children) => { const made = Object.assign(document.createElement(tag), more); made.append(...children); return made; };
 
-const worker = new Worker(new URL("worker.js", import.meta.url), { type: "module" });
+// --- whether this browser can --------------------------------------------------------------------------------------
+
+/** What the machine's processor is built with, each as the smallest program that uses it. */
+const NEEDS = {
+  "tail calls": [1, 4, 1, 0x60, 0, 0, 3, 2, 1, 0, 10, 6, 1, 4, 0, 0x12, 0, 11],
+  "vector instructions": [1, 5, 1, 0x60, 0, 1, 0x7b, 3, 2, 1, 0, 10, 10, 1, 8, 0, 0x41, 0, 0xfd, 15, 0xfd, 98, 11],
+  "exceptions": [1, 4, 1, 0x60, 0, 0, 3, 2, 1, 0, 10, 8, 1, 6, 0, 6, 0x40, 0x19, 11, 11],
+};
+function lacks() {
+  if (typeof WebAssembly !== "object") return ["WebAssembly"];
+  const lacks = Object.entries(NEEDS).filter(([, code]) => !WebAssembly.validate(new Uint8Array([0, 0x61, 0x73, 0x6d, 1, 0, 0, 0, ...code]))).map(([what]) => `WebAssembly's ${what}`);
+  if (typeof DecompressionStream !== "function") lacks.push("unpacking gzip");
+  let modules = false;
+  try { new Worker("data:,", { get type() { modules = true; } }).terminate(); } catch { /* only the question counted */ }
+  if (!modules) lacks.push("workers made of modules");
+  return lacks;
+}
+const lacking = lacks();
+
+const worker = lacking.length ? { postMessage() {} } : new Worker(new URL("worker.js", import.meta.url), { type: "module" });
 const order = (does, more = {}, moved = []) => worker.postMessage({ does, ...more }, moved);
 let next = 1;
 const runs = new Map(), tunnels = new Map();
@@ -41,6 +60,9 @@ function message(title, text, bad) {
   return node("div", { className: `message${bad ? " bad" : ""}` }, node("h2", { textContent: title }), node("p", { textContent: text }));
 }
 
+/** The shell that opened by itself. */
+let first;
+
 /** A shell inside the machine, through virtax's own way in. */
 function shell() {
   const id = next++, box = node("div");
@@ -60,6 +82,8 @@ function shell() {
     },
   });
   begun = true;
+  one.types = (text) => { look(one); order("type", { id, bytes: encoder.encode(text) }); };
+  first ??= one;
   order("run", { id, terminal: size, env: { TERM: "xterm-256color" }, command: ["/bin/sh", "-c", "cd ~ 2>/dev/null; if command -v bash >/dev/null; then exec bash -il; else exec sh -il; fi"] });
   terminal.focus();
 }
@@ -147,12 +171,14 @@ navigator.serviceWorker?.addEventListener("message", async ({ data, ports: [back
 });
 
 /** What a port inside the machine serves, as a site in this page. */
+const sites = new Map();
 async function site(port) {
+  if (views.includes(sites.get(port))) return look(sites.get(port));
   const frame = node("iframe", { title: `What port ${port} of the machine serves` });
   const place = node("input", { value: "/", ariaLabel: "Path" });
   const go = () => { frame.src = `${base}/~/${port}${place.value.startsWith("/") ? "" : "/"}${place.value}`; };
   const form = node("form", { onsubmit: (event) => { event.preventDefault(); go(); } }, place, node("button", { type: "submit", textContent: "Go" }));
-  view(`Port ${port}`, node("div", { className: "site" }, form, frame), { closes: () => {} });
+  sites.set(port, view(`Port ${port}`, node("div", { className: "site" }, form, frame), { closes: () => {} }));
   try { await serves(); go(); } catch (error) { frame.replaceWith(message("No sites in this browser", error.message, true)); }
 }
 
@@ -169,7 +195,8 @@ async function listening() {
 
 // --- the machine -----------------------------------------------------------------------------------------------------
 
-let whole = 0, consoleBox, map;
+let whole = 0, consoleBox, map, about = null, settles;
+const settled = new Promise((is) => { settles = is; });
 
 /** How long ago, in words. */
 function ago(then) {
@@ -193,7 +220,7 @@ const heard = {
   bill: ({ head, parts }) => {
     const { machine, processor, taken } = head;
     document.title = `${machine.name} in this tab`;
-    $("name").textContent = `${machine.name} goes on in this tab`;
+    $("name").textContent = about?.title ?? `${machine.name} goes on in this tab`;
     $("line").textContent = `It was running under virtax on ${processor.model || "a server"} and was taken ${ago(taken)}: same memory, same disks, same programs. No server runs it now.`;
     whole = [...head.packs, ...(head.first ?? []).map((first) => first.pack)].reduce((size, pack) => size + pack.size, 0);
     $("whole").textContent = mib(whole);
@@ -214,6 +241,7 @@ const heard = {
   },
   // Everything a copy touched when it was tried is here now, and it was asked the same things in the same order.
   settled: async () => {
+    settles();
     for (const port of (await listening()).slice(0, 4))
       $("tabs").append(node("button", { type: "button", className: "more", textContent: `open port ${port}`, onclick: (event) => { event.target.remove(); site(port); } }));
   },
@@ -239,9 +267,37 @@ worker.onmessage = ({ data }) => heard[data.what]?.(data);
 worker.onerror = (event) => heard.failed({ why: event.message || "The page's own code did not load." });
 window.ferry = { output, order, listening };
 
-const [name, key] = location.hash.slice(1).split(".");
-if (!name) {
-  $("name").textContent = "No machine in this address";
-  $("line").textContent = "A link that ferry made ends in # and the machine's name and key. This one has lost that part.";
-} else order("open", { base, name, key: key ?? "" });
+/** Buttons that do what a visitor could try first. */
+function tries(list) {
+  $("tries").append(...list.map(({ label, port, type }) => node("button", {
+    type: "button", textContent: label, disabled: true,
+    onclick: () => { if (port) site(port); else { if (!views.includes(first)) { first = null; shell(); } first.types(type); } },
+  })));
+  settled.then(() => { for (const button of $("tries").children) button.disabled = false; });
+}
+
+/** A place can show one machine by itself: `about.json` beside the page names it, and says what the visitor sees. */
+async function shown() {
+  const answer = await fetch(`${base}/about.json`).catch(() => null);
+  return answer?.ok ? answer.json().catch(() => null) : null;
+}
+
+let [name, key] = location.hash.slice(1).split(".");
+if (lacking.length) {
+  $("name").textContent = "This browser cannot run the machine";
+  $("line").textContent = "";
+  view("What is missing", message("It needs a newer browser", `A whole computer runs in this page, and this browser lacks what its processor is built with: ${lacking.join(", ")}. It works in Chrome or Edge 112, Firefox 121 and Safari 18.2 (also on an iPhone or iPad), and in anything newer.`, true));
+} else {
+  if (!name && (about = await shown())) {
+    [name, key] = about.open.split(".");
+    $("says").textContent = about.about;
+    $("about").hidden = false;
+    tries(about.tries ?? []);
+  }
+  if (name) order("open", { base, name, key: key ?? "" });
+  else {
+    $("name").textContent = "No machine in this address";
+    $("line").textContent = "A link that ferry made ends in # and the machine's name and key. This one has lost that part.";
+  }
+}
 window.addEventListener("hashchange", () => location.reload());

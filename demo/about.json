@@ -1,0 +1,9 @@
+{
+  "title": "A running server, inside your browser",
+  "about": "This is a small web shop that was running on a virtax server when Ferry took it out, and it goes on right here: its memory, its disk and its programs are in this tab, and no server is behind it. The shop is made up, and whatever you do to it happens in this tab alone.",
+  "tries": [
+    { "label": "Buy something in its shop", "port": 8080 },
+    { "label": "See what runs in it", "type": "ps; uptime; free -m\r" },
+    { "label": "Break it, then reload the page", "type": "rm -rf /bin /usr /lib; ls\r" }
+  ]
+}

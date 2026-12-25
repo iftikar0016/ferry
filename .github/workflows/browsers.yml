@@ -1,0 +1,34 @@
+# Visits the demo as strangers do, in real browsers: Chrome, Chrome as on a phone, Firefox, Safari, and Safari on an iPhone in
+# Apple's simulator. Without an address it serves what a run of `demo` made, as a plain host for files would.
+name: browsers
+on:
+  workflow_dispatch:
+    inputs:
+      address: { description: Address to visit; empty for what a run of `demo` made, default: '', type: string }
+      demo: { description: Run of `demo`, default: '', type: string }
+      times: { description: How often in each, default: '3', type: string }
+      which: { description: Browsers, default: '["chrome","phone","firefox","safari","iphone"]', type: string }
+permissions: { contents: read, actions: read }
+jobs:
+  visit:
+    strategy: { fail-fast: false, matrix: { browser: "${{ fromJSON(inputs.which) }}" } }
+    runs-on: ${{ (matrix.browser == 'safari' || matrix.browser == 'iphone') && 'macos-26' || 'ubuntu-26.04' }}
+    timeout-minutes: 25
+    env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          address='${{ inputs.address }}'; mkdir -p pictures
+          if [ -z "$address" ]; then
+            gh run download ${{ inputs.demo }} -n demo -D /tmp/demo
+            (node tab/test/host.mjs /tmp/demo 8100 tab/page > /dev/null 2>&1 &); address=http://localhost:8100/
+          fi
+          case ${{ matrix.browser }} in safari|iphone) sudo safaridriver --enable;; esac
+          if [ ${{ matrix.browser }} = iphone ]; then
+            id=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | test("iOS")) | .value[] | select(.name | test("^iPhone"))][-1].udid')
+            xcrun simctl boot "$id"; xcrun simctl bootstatus "$id" > /dev/null; xcrun simctl list devices booted | tail -2
+          fi
+          node tab/test/browser.mjs ${{ matrix.browser }} "$address" ${{ inputs.times }} pictures
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "pictures-${{ matrix.browser }}", path: pictures, retention-days: 3 }
