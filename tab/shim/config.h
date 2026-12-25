@@ -392,9 +392,17 @@
 #define SIZEOF_UNSIGNED_CHAR 1
 #define SIZEOF_UNSIGNED_SHORT 2
 #define SIZEOF_UNSIGNED_INT 4
+#ifdef __wasm32__
+#define SIZEOF_UNSIGNED_LONG 4
+#else
 #define SIZEOF_UNSIGNED_LONG 8
+#endif
 #define SIZEOF_UNSIGNED_LONG_LONG 8
+#ifdef __wasm32__
+#define SIZEOF_INT_P 4
+#else
 #define SIZEOF_INT_P 8
+#endif
 
 #define BX_CONST64(x)  (x##LL)
 

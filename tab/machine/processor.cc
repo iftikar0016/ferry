@@ -487,8 +487,11 @@ void processors_restore(const State &state) {
   bx_devices.pluginPicDevice = &bx_devices.stubPic;
   bx_devices.pluginCmosDevice = &bx_devices.stubCmos;
   bx_devices.pluginDmaDevice = &bx_devices.stubDma;
+  host_note("DBG a");
   BX_CPU(0)->initialize();
+  host_note("DBG b");
   BX_CPU(0)->reset(BX_RESET_HARDWARE);
+  host_note("DBG c");
   // cpu_loop reads this static once it is set for good.
   processor(*BX_CPU(0), state.processors[0]);
 }

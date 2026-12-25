@@ -22,7 +22,7 @@ jobs:
       - id: cpu
         run: |
           grep -m1 'model name' /proc/cpuinfo
-          grep -qm1 'vendor_id.*${{ inputs.vendor }}' /proc/cpuinfo && echo "fits=yes" >> "$GITHUB_OUTPUT" || echo "not the processors asked for: nothing to do"
+          grep -Eqm1 'vendor_id.*(${{ inputs.vendor }})' /proc/cpuinfo && echo "fits=yes" >> "$GITHUB_OUTPUT" || echo "not the processors asked for: nothing to do"
       - if: steps.cpu.outputs.fits
         uses: actions/checkout@v5
       - if: steps.cpu.outputs.fits
