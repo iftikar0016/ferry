@@ -5,22 +5,23 @@
 //! processors is the carried one. That leaves an ordinary virtax point, and the machine that starts from it is an
 //! ordinary virtax machine, run by virtax's own monitor.
 
-use std::path::Path;
-use std::sync::Mutex;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use anyhow::{Context as _, Result, anyhow, bail};
-use ferry_bill::{Bill, Link, Part, PartKind};
+use ferry_bill::{Bill, Link, PAGE, PIECE, Part, PartKind, open_first};
+use ferry_dock::arriving::{Arriving, Shown};
 use ferry_dock::blocks::{Disk, Storage};
-use ferry_dock::memory::Memory;
-use ferry_dock::{Dock, Filled, Held, assets_file, processor, state};
+use ferry_dock::memory::{Memory, Over};
+use ferry_dock::{Dock, Filled, Held, Runs, assets_file, processor, state};
 use ferry_store::Store;
 use serde::Serialize;
 use virtax::{Block, Bytes, Client, Machine, Most, Net, NetworkId, Point, Size, WhenItEnds, Worker};
 
 use crate::cluster::{self, Traces};
 use crate::say::{self, Progress};
-use crate::unload::{Target, bring};
+use crate::unload::{Pace, Target, bring, bring_at};
 
 /// How long a landed machine is given to run.
 const STARTING: Duration = Duration::from_secs(120);
@@ -39,6 +40,9 @@ pub struct Land {
     /// Keeps the point it started from, to start more machines from
     #[arg(long)]
     keep_point: bool,
+    /// Lets the machine run before all of its memory has arrived (on trial)
+    #[arg(long)]
+    early: bool,
     /// Says what was done as one line of JSON
     #[arg(long)]
     json: bool,
@@ -66,6 +70,9 @@ struct Done {
     /// Seconds from the start until everything was laid, and until the machine ran.
     laid: f64,
     took: f64,
+    /// Seconds from the start until it ran early, and how long it was then held still once.
+    early: Option<f64>,
+    held: Option<f64>,
 }
 
 /// Reads the bill a link leads to.
@@ -112,7 +119,7 @@ pub async fn land(args: Land) -> Result<()> {
         let part = bill.part(PartKind::State, "").context("the bill names no state")?;
         let state = whole(&store, &link, &bill, part)?;
         fits(&bill, &state)?;
-        Ok((store, bill, state))
+        Ok((store, Arc::new(bill), state))
     })
     .await??;
     say::step("it can go on here");
@@ -133,11 +140,11 @@ pub async fn land(args: Land) -> Result<()> {
         since,
     };
     let landed = tokio::select! {
-        landed = landing.land(bytes, args.keep_point, &mut traces) => landed,
+        landed = landing.land(bytes, args.early, args.keep_point, &mut traces) => landed,
         _ = tokio::signal::ctrl_c() => Err(anyhow!("stopped; the machine is not here")),
     };
     let removed = traces.remove().await.context("not everything ferry made in the cluster is removed");
-    let (machine, point, fetched, laid, took) = landed?;
+    let Landed { machine, point, fetched, laid, took, early } = landed?;
     removed?;
     for left in bill.head.machine.run.iter().flat_map(|run| &run.left) {
         eprintln!("stayed behind in its old cluster: {left}. What of it is in the machine's memory came along");
@@ -149,6 +156,8 @@ pub async fn land(args: Land) -> Result<()> {
         fetched,
         laid: laid.as_secs_f64(),
         took: took.as_secs_f64(),
+        early: early.map(|(began, _)| began.as_secs_f64()),
+        held: early.map(|(_, held)| took.saturating_sub(held).as_secs_f64()),
     };
     if args.json {
         println!("{}", serde_json::to_string(&done)?);
@@ -162,12 +171,22 @@ pub async fn land(args: Land) -> Result<()> {
     Ok(())
 }
 
+struct Landed {
+    machine: Machine,
+    point: Point,
+    fetched: u64,
+    laid: Duration,
+    took: Duration,
+    /// When it began to run early, and when it was held still after that.
+    early: Option<(Duration, Duration)>,
+}
+
 struct Landing<'a> {
     client: &'a Client,
     here: &'a Worker,
     store: &'a Store,
     link: &'a Link,
-    bill: &'a Bill,
+    bill: &'a Arc<Bill>,
     network: NetworkId,
     name: &'a str,
     since: Instant,
@@ -177,17 +196,37 @@ impl Landing<'_> {
     async fn land(
         &self,
         state: Vec<u8>,
+        early: bool,
         keep_point: bool,
         traces: &mut Traces,
-    ) -> Result<(Machine, Point, u64, Duration, Duration)> {
+    ) -> Result<Landed> {
         let mut dock = Dock::open().await?;
         say::step("the dock is open");
+        if early {
+            dock.goes_early();
+        }
         let empty = self.empty(traces).await?;
         let held = dock.expect(empty.id.as_str()).await?;
         say::step("an empty machine is in the dock");
-        let (assets, fetched) = self.fill(&held).await?;
-        let laid = self.since.elapsed();
+        // It lives until the machine runs in virtax's own hands: then it is ended with everything it needed.
+        let (state, assets, fetched, laid, runs) = if early {
+            let (state, assets, fetched, began, still, runs) = self.run_early(&dock, &held, state).await?;
+            (state, assets, fetched, self.since.elapsed(), Some((began, still, runs)))
+        } else {
+            let (assets, fetched) = self.fill(&held).await?;
+            (state, assets, fetched, self.since.elapsed(), None)
+        };
         say::step("filled");
+        if early {
+            // Virtax remembers what it was asked for meanwhile, and would do it now, in the middle of this.
+            let now = self.client.machine(&empty.id).get().await?;
+            if now.wanted != virtax::Phase::Running || now.moving.is_some() {
+                bail!(
+                    "somebody asked virtax to hold, hibernate, stop or move {} while it was still arriving. It is not here, and nothing of it was kept: land it again",
+                    now.name
+                );
+            }
+        }
         dock.fill(Filled { state, assets });
         let point = self
             .client
@@ -212,7 +251,106 @@ impl Landing<'_> {
         if keep_point {
             traces.keep_point(&point.id);
         }
-        Ok((machine, point, fetched, laid, took))
+        let early = runs.as_ref().map(|(began, still, _)| (*began, *still));
+        drop(runs);
+        Ok(Landed { machine, point, fetched, laid, took, early })
+    }
+
+    /// Lets the machine run in the dock as soon as its disks are here and what it needs first of its memory, while the
+    /// rest arrives. Then holds it still and lays what it changed into the worker's own memory, so that all goes on as
+    /// if it had never run here. Until then virtax can take nothing of it.
+    async fn run_early(
+        &self,
+        dock: &Dock,
+        held: &Held,
+        state: Vec<u8>,
+    ) -> Result<(Vec<u8>, Option<(String, PathBuf)>, u64, Duration, Duration, Early)> {
+        let carried = self.bill.part(PartKind::Memory, "").context("the bill names no memory")?;
+        let arriving = Arriving::new(self.memory(held)?, carried.rows.iter().map(|row| row.at).collect());
+        let assets = self.assets()?;
+        let first = self.lay_first(&arriving)?;
+        say::step("what it needs first is here");
+        let disks = self.disks(held, None).await?;
+        say::step("its disks are here");
+
+        let name = format!("ferry-{}", std::process::id());
+        let shown = Shown::new(&arriving, Path::new(&format!("/run/{name}")))?;
+        let over = Over::new(&name, &shown.file(), arriving.memory().size())?;
+        let mut early = Early { runs: None, _waits: GivesUp(Arc::clone(&arriving)), over, _shown: shown };
+
+        // It needs pages from its first moment on, so all that fetches is at work before it starts. These are threads of
+        // their own: when the landing ends, nobody waits for what a lost line still owes them.
+        let (failing, mut failed) = tokio::sync::mpsc::unbounded_channel();
+        for _ in 0..WANTERS {
+            let (arriving, failing) = (Arc::clone(&arriving), failing.clone());
+            let (link, bill) = (self.link.clone(), Arc::clone(self.bill));
+            std::thread::spawn(move || {
+                let brings = || -> Result<()> {
+                    let store = Store::at(&link.base)?;
+                    while let Some(piece) = arriving.wanted() {
+                        bring_one(&store, &link, &bill, piece, &arriving)?;
+                    }
+                    Ok(())
+                };
+                if let Err(error) = brings() {
+                    let _ = failing.send(error);
+                }
+            });
+        }
+        let (done, mut rest) = tokio::sync::oneshot::channel();
+        {
+            let (arriving, link, bill) = (Arc::clone(&arriving), self.link.clone(), Arc::clone(self.bill));
+            std::thread::spawn(move || {
+                let brings = || -> Result<u64> {
+                    let store = Store::at(&link.base)?;
+                    let part = bill.part(PartKind::Memory, "").context("the bill names no memory")?;
+                    let lay = |at: u64, piece: &[u8]| arriving.lay(at, &whole_pages(piece));
+                    let turn = || arriving.let_pass();
+                    bring_at(Pace::beside(&turn), &store, &link.key, &bill, &[Target { part, lay: &lay }], &|_| {})
+                };
+                match brings() {
+                    Ok(more) => {
+                        let _ = done.send(more);
+                    }
+                    Err(error) => {
+                        let _ = failing.send(error);
+                        // The channel stays open: that it is lost is said by the error alone.
+                        std::mem::forget(done);
+                    }
+                }
+            });
+        }
+        let lost = "the rest of the machine does not arrive; it is not here, and nothing of it was kept";
+        let runs = tokio::select! {
+            runs = dock.run_early(held, early.over.name(), state, assets.as_ref()) => runs?,
+            Some(error) = failed.recv() => return Err(error.context(lost)),
+        };
+        let runs = early.runs.insert(runs);
+        let began = self.since.elapsed();
+        eprintln!("{}-empty runs already, after {:.1} s; the rest arrives", self.name, began.as_secs_f64());
+        let more = tokio::select! {
+            more = &mut rest => more.context("the thread that fetches died")?,
+            Some(error) = failed.recv() => return Err(error.context(lost)),
+            () = runs.ended() => bail!("the machine ended while it was still arriving"),
+        };
+        anyhow::ensure!(arriving.is_whole(), "not all of its memory has arrived");
+        say::step("all of it is here");
+        let still = self.since.elapsed();
+        let state = runs.hold().await?;
+        say::step("held still");
+        let changed = tokio::task::block_in_place(|| -> Result<u64> {
+            let changed = arriving.memory().copy(early.over.memory(), &early.over.changed()?)?;
+            say::step("what it changed is laid");
+            // For tests: every page of both is compared, which holds the machine still for longer.
+            if std::env::var_os("FERRY_PROVE").is_some() {
+                let differed = arriving.memory().become_like(early.over.memory())?;
+                anyhow::ensure!(differed == 0, "{differed} pages were not laid as they are");
+                say::step("proved: both memories are the same");
+            }
+            Ok(changed)
+        })?;
+        say::step(&format!("{changed} pages were changed"));
+        Ok((state, assets, first + disks + more, began, still, early))
     }
 
     /// Asks the cluster for an empty machine of the carried one's shape, on this worker.
@@ -298,12 +436,17 @@ impl Landing<'_> {
     }
 
     /// Fetches everything and lays it into the empty machine.
-    async fn fill(&self, held: &Held) -> Result<(Option<(String, std::path::PathBuf)>, u64)> {
+    async fn fill(&self, held: &Held) -> Result<(Option<(String, PathBuf)>, u64)> {
+        let memory = self.memory(held)?;
+        let assets = self.assets()?;
+        let fetched = self.disks(held, Some(&memory)).await?;
+        Ok((assets, fetched))
+    }
+
+    /// The memory the worker made for the machine.
+    fn memory(&self, held: &Held) -> Result<Memory> {
         let memory = Memory::of(&held.memory)?;
-        let part = |kind, name: &str| {
-            self.bill.part(kind, name).with_context(|| format!("the bill names no {kind:?} {name}"))
-        };
-        let carried = part(PartKind::Memory, "")?;
+        let carried = self.bill.part(PartKind::Memory, "").context("the bill names no memory")?;
         if memory.size() != carried.size {
             bail!(
                 "the cluster gave the machine {} of memory where it had {}",
@@ -311,24 +454,58 @@ impl Landing<'_> {
                 say::size(carried.size)
             );
         }
+        Ok(memory)
+    }
+
+    /// Fetches the assets the machine sees, when the worker does not have them.
+    fn assets(&self) -> Result<Option<(String, PathBuf)>> {
+        let Some(assets) = self.bill.parts.iter().find(|part| part.kind == PartKind::Assets) else {
+            return Ok(None);
+        };
+        let path = assets_file(&assets.name);
+        if !path.exists() {
+            let bytes = tokio::task::block_in_place(|| whole(self.store, self.link, self.bill, assets))?;
+            write_whole(&path, &bytes)?;
+        }
+        Ok(Some((assets.name.clone(), path)))
+    }
+
+    /// Fetches the pages the machine needs first and lays those of its memory.
+    fn lay_first(&self, arriving: &Arriving) -> Result<u64> {
+        let part = self.bill.parts.iter().position(|part| part.kind == PartKind::Memory);
+        let part = u32::try_from(part.context("the bill names no memory")?)?;
+        tokio::task::block_in_place(|| {
+            let mut fetched = 0;
+            for first in &self.bill.head.first {
+                let sealed = self.store.read(&first.pack.digest, 0, first.pack.size)?;
+                let bytes = open_first(&self.link.key, &first.name, &sealed)?;
+                fetched += first.pack.size;
+                let count = first.pages as usize;
+                let (places, pages) = bytes[4..].split_at(count * 8);
+                for (place, page) in places.chunks_exact(8).zip(pages.chunks_exact(PAGE)) {
+                    let (of, at) = place.split_at(4);
+                    if u32::from_le_bytes(of.try_into()?) == part {
+                        arriving.lay(u64::from(u32::from_le_bytes(at.try_into()?)) * PAGE as u64, page)?;
+                    }
+                }
+            }
+            Ok(fetched)
+        })
+    }
+
+    /// Fetches the disks and lays them into the worker's volumes, and `memory` with them when it is given.
+    async fn disks(&self, held: &Held, memory: Option<&Memory>) -> Result<u64> {
+        let part = |kind, name: &str| {
+            self.bill.part(kind, name).with_context(|| format!("the bill names no {kind:?} {name}"))
+        };
         let storage = Storage::here()?;
         let mut disks: Vec<(&Part, Mutex<Disk>)> = Vec::new();
         for (name, volume) in &held.disks {
             disks.push((part(PartKind::Disk, name)?, Mutex::new(storage.attach(volume, name).await?)));
         }
-        let assets = self.bill.parts.iter().find(|part| part.kind == PartKind::Assets);
-
         let fetched = tokio::task::block_in_place(|| -> Result<u64> {
-            let mut fetched = 0;
-            if let Some(assets) = assets {
-                let path = assets_file(&assets.name);
-                if !path.exists() {
-                    write_whole(&path, &whole(self.store, self.link, self.bill, assets)?)?;
-                    fetched += assets.rows.iter().map(|row| u64::from(row.place.len)).sum::<u64>();
-                }
-            }
-            let lay_memory = |at: u64, piece: &[u8]| memory.lay(at, piece);
             type Lay<'a> = Box<dyn Fn(u64, &[u8]) -> Result<()> + Sync + 'a>;
+            let lay_memory = memory.map(|memory| move |at: u64, piece: &[u8]| memory.lay(at, piece));
             let lay_disks: Vec<Lay<'_>> = disks
                 .iter()
                 .map(|(_, disk)| {
@@ -337,7 +514,10 @@ impl Landing<'_> {
                     }) as Lay<'_>
                 })
                 .collect();
-            let mut targets = vec![Target { part: carried, lay: &lay_memory }];
+            let mut targets = Vec::new();
+            if let Some(lay) = &lay_memory {
+                targets.push(Target { part: part(PartKind::Memory, "")?, lay });
+            }
             targets.extend(disks.iter().zip(&lay_disks).map(|((part, _), lay)| Target { part, lay }));
             let of = targets
                 .iter()
@@ -347,12 +527,12 @@ impl Landing<'_> {
             let progress = Progress::new("fetched", of);
             let brought = bring(self.store, &self.link.key, self.bill, &targets, &|more| progress.add(more));
             progress.end();
-            Ok(fetched + brought?)
+            brought
         })?;
         for (_, disk) in disks {
             disk.into_inner().map_err(|_| anyhow!("a thread that wrote the disk died"))?.close().await?;
         }
-        Ok((assets.map(|assets| (assets.name.clone(), assets_file(&assets.name))), fetched))
+        Ok(fetched)
     }
 
     /// Starts the machine from the point, as anyone would.
@@ -390,6 +570,47 @@ impl Landing<'_> {
         traces.machine(&machine.id);
         Ok(machine)
     }
+}
+
+/// How many pieces a waiting machine is brought at once.
+const WANTERS: usize = 4;
+
+/// A machine that runs early and what it stands on, in the order they end: first the machine, then its memory, then the
+/// file that comes from. Before the memory can go, whoever waits for a page of it is told that none comes.
+struct Early {
+    runs: Option<Runs>,
+    _waits: GivesUp,
+    over: Over,
+    _shown: Shown,
+}
+
+struct GivesUp(Arc<Arriving>);
+
+impl Drop for GivesUp {
+    fn drop(&mut self) {
+        self.0.give_up();
+    }
+}
+
+/// Brings one piece of the memory that the machine waits for.
+fn bring_one(store: &Store, link: &Link, bill: &Bill, piece: u32, arriving: &Arriving) -> Result<()> {
+    let part = bill.part(PartKind::Memory, "").context("the bill names no memory")?;
+    let at = part.rows.binary_search_by_key(&piece, |row| row.at).map_err(|_| anyhow!("no such piece"))?;
+    let row = &part.rows[at];
+    let pack = &bill.head.packs[row.place.pack as usize].digest;
+    let sealed = store.read(pack, u64::from(row.place.from), u64::from(row.place.len))?;
+    let plain = link.key.piece(row.name, &sealed).with_context(|| format!("a piece in the pack {pack} is damaged"))?;
+    arriving.lay(u64::from(piece) * PIECE as u64, &whole_pages(&plain))
+}
+
+/// The same, filled up with zeros to whole pages.
+fn whole_pages(piece: &[u8]) -> std::borrow::Cow<'_, [u8]> {
+    if piece.len().is_multiple_of(PAGE) {
+        return piece.into();
+    }
+    let mut pages = piece.to_vec();
+    pages.resize(piece.len().next_multiple_of(PAGE), 0);
+    pages.into()
 }
 
 /// Writes a file so that nobody finds half of it.

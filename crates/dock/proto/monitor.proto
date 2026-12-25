@@ -48,6 +48,17 @@ message Fittings {
   optional Saved state = 6;
 }
 
+// What ferry adds to such an order when a machine runs early.
+message MoreOrder {
+  MoreFittings fittings = 2;
+}
+
+message MoreFittings {
+  optional string memory = 4;
+  optional Saved state = 6;
+  optional Seen seen = 8;
+}
+
 message Machine {
   string id = 1;
   repeated Block blocks = 2;

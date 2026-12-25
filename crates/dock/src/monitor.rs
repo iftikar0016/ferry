@@ -26,8 +26,8 @@ use crate::berth::{Berth, mend};
 use crate::proto::vmm::vmm_client::VmmClient;
 use crate::proto::vmm::vmm_server::{Vmm, VmmServer};
 use crate::proto::vmm::{
-    Begun, Busy, CallRequest, Characters, HoldingAnswer, Machine, Saved, Seen, StartRequest,
-    TakeRequest, Unread, holding_answer,
+    Begun, Busy, CallRequest, Characters, HoldingAnswer, Machine, MoreFittings, MoreOrder, Saved, Seen,
+    StartRequest, TakeRequest, Unread, holding_answer,
 };
 
 /// Held by the one ferry that has a dock on this server.
@@ -74,6 +74,19 @@ pub struct Held {
     pub disks: Vec<(String, String)>,
     /// The state it carries on from; none for a machine that starts empty.
     pub state: Option<Vec<u8>>,
+    /// The worker's whole order, as it came.
+    order: Vec<u8>,
+}
+
+/// Whether the held machine runs before all of it has arrived.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Early {
+    /// It does not: ferry holds it still.
+    No,
+    /// It is going to: whoever calls into it waits.
+    Soon,
+    /// It runs in the monitor that listens here.
+    Runs(PathBuf),
 }
 
 /// Which machine the dock is for.
@@ -93,7 +106,14 @@ struct Shared {
     filled: Mutex<Option<Filled>>,
     /// The monitor that is to get ferry's machine, when ferry is not to hold it itself.
     ready: Mutex<Option<PathBuf>>,
+    early: watch::Sender<Early>,
+    /// The machine runs before all of it is here: until it is filled, nobody may take anything of it.
+    arriving: AtomicBool,
 }
+
+/// What virtax is told when it wants to hold a machine still that has not all arrived. It then does nothing to it: it
+/// pauses a machine before it takes anything of it.
+const ARRIVING: &str = "this machine is still arriving: ferry lets it be captured, hibernated or moved once all of it is here";
 
 /// Ferry's sockets, under the paths of a worker's spare monitors.
 pub struct Dock {
@@ -112,6 +132,7 @@ struct Stand {
     /// The machine held here.
     holding: watch::Sender<HoldingAnswer>,
     state: Mutex<Option<Vec<u8>>>,
+    order: Mutex<Vec<u8>>,
     /// The machine given here is another's: everything is passed on to the monitor.
     passes: AtomicBool,
     used: AtomicBool,
@@ -134,7 +155,7 @@ impl Dock {
         mend(folder)?;
         let (ours, _) = watch::channel(Ours::Asked);
         let (hand, held) = mpsc::unbounded_channel();
-        let shared = Arc::new(Shared { ours, held: hand, filled: Mutex::default(), ready: Mutex::default() });
+        let shared = Arc::new(Shared { ours, held: hand, filled: Mutex::default(), ready: Mutex::default(), early: watch::channel(Early::No).0, arriving: AtomicBool::new(false) });
         let berths = Arc::new(Mutex::new(Vec::new()));
         let mut seen = HashSet::new();
         for _ in 0..500 {
@@ -199,6 +220,56 @@ impl Dock {
         Ok(())
     }
 
+    /// From now on the machine this dock is for runs before all of it is here: [`Dock::run_early`] starts it.
+    pub fn goes_early(&self) {
+        self.shared.arriving.store(true, Ordering::Release);
+        self.shared.early.send_replace(Early::Soon);
+    }
+
+    /// Runs the held machine from `state` in the monitor that waited here, with `memory` in place of the worker's own.
+    /// It has the worker's disks and nets, and whoever calls into the machine reaches it. Answers what ends it.
+    ///
+    /// # Errors
+    ///
+    /// When the monitor does not start it.
+    pub async fn run_early(
+        &self,
+        held: &Held,
+        memory: &str,
+        state: Vec<u8>,
+        assets: Option<&(String, PathBuf)>,
+    ) -> Result<Runs> {
+        let (at, pid) = lock(&self.berths)
+            .iter()
+            .find(|(_, stand)| stand.used.load(Ordering::Acquire))
+            .and_then(|(berth, _)| Some((berth.aside.clone(), berth.monitor()?)))
+            .context("the spare monitor is gone")?;
+        let guard = Guard::over(pid)?;
+        // What comes twice in such an order counts as it comes last: the worker's stays, but for these.
+        let more = MoreOrder {
+            fittings: Some(MoreFittings {
+                memory: Some(memory.to_owned()),
+                state: Some(Saved { bytes: state }),
+                seen: assets.map(|(name, file)| Seen { assets: name.clone(), file: file.display().to_string() }),
+            }),
+        };
+        let mut order = held.order.clone();
+        more.encode(&mut order)?;
+        let mut message = vec![0];
+        message.extend_from_slice(&u32::try_from(order.len())?.to_be_bytes());
+        message.extend_from_slice(&order);
+        let request = hyper::Request::post("http://virtax/virtax.vmm.Vmm/Take")
+            .header("content-type", "application/grpc")
+            .header("te", "trailers")
+            .body(Body::new(Full::new(message.into())))?;
+        let answer = pass_on(&at, request).await;
+        said_yes(answer).await.context("virtax's monitor does not take the machine early")?;
+        let mut client = client(&at)?;
+        client.start(StartRequest { paused: None }).await.context("the machine does not start early")?;
+        self.shared.early.send_replace(Early::Runs(at.clone()));
+        Ok(Runs { at, shared: Arc::clone(&self.shared), _guard: guard })
+    }
+
     /// Leaves the machine to the monitor that has it, once it runs: the worker finds that one where it looks for it.
     ///
     /// # Errors
@@ -237,6 +308,102 @@ impl Dock {
             }
             tokio::time::sleep(Duration::from_millis(20)).await;
         }
+    }
+}
+
+/// A machine that runs early. It ends with this.
+pub struct Runs {
+    at: PathBuf,
+    shared: Arc<Shared>,
+    _guard: Guard,
+}
+
+impl Runs {
+    /// Holds it still for good, and answers its state.
+    ///
+    /// # Errors
+    ///
+    /// When it has ended meanwhile.
+    pub async fn hold(&self) -> Result<Vec<u8>> {
+        let mut client = client(&self.at)?;
+        // From here on ferry answers for it again, and what was asked in it breaks off.
+        self.shared.early.send_replace(Early::No);
+        client.pause(Unread {}).await.context("the machine is not held still")?;
+        let saved = client.save(Unread {}).await.context("the machine's state is not taken")?;
+        Ok(saved.into_inner().bytes)
+    }
+
+    /// Answers once it does not run any more.
+    pub async fn ended(&self) {
+        loop {
+            tokio::time::sleep(Duration::from_millis(500)).await;
+            let Ok(mut client) = client(&self.at) else { return };
+            let asked = tokio::time::timeout(Duration::from_secs(10), client.holding(Unread {})).await;
+            match asked {
+                Ok(Ok(answer)) => match answer.into_inner().holding {
+                    Some(holding_answer::Holding::Busy(busy)) if busy.phase != STOPPED => {}
+                    _ => return,
+                },
+                Ok(Err(_)) => return,
+                // It may only wait for a page.
+                Err(_) => {}
+            }
+        }
+    }
+}
+
+/// Ends a monitor when this ends, and also when ferry is killed: a small process of its own waits for that.
+struct Guard {
+    process: std::process::Child,
+}
+
+/// The argument that makes ferry's own program a guard.
+pub const GUARD: &str = "__guard";
+
+/// Waits until whoever started this is gone, then ends the process `pid`.
+pub fn guard(pid: i32) -> ! {
+    let _ = std::io::Read::read(&mut std::io::stdin(), &mut [0]);
+    let _ = nix::sys::signal::kill(nix::unistd::Pid::from_raw(pid), nix::sys::signal::Signal::SIGKILL);
+    std::process::exit(0)
+}
+
+impl Guard {
+    fn over(pid: i32) -> Result<Self> {
+        use std::os::unix::process::CommandExt as _;
+        let process = std::process::Command::new("/proc/self/exe")
+            .args([GUARD, &pid.to_string()])
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            // A key pressed in the terminal is for ferry alone.
+            .process_group(0)
+            .spawn()
+            .context("cannot start the process that watches")?;
+        Ok(Self { process })
+    }
+}
+
+impl Drop for Guard {
+    fn drop(&mut self) {
+        drop(self.process.stdin.take());
+        let _ = self.process.wait();
+    }
+}
+
+fn client(at: &Path) -> Result<VmmClient<Channel>> {
+    Ok(VmmClient::new(unix(at.to_owned())?).max_decoding_message_size(MOST).max_encoding_message_size(MOST))
+}
+
+/// Whether a call that was passed on went well.
+async fn said_yes(answer: hyper::Response<Body>) -> Result<()> {
+    let said = |headers: &http::HeaderMap| Status::from_header_map(headers);
+    if let Some(status) = said(answer.headers()).filter(|status| status.code() != tonic::Code::Ok) {
+        return Err(status.into());
+    }
+    let body = answer.into_body().collect().await?;
+    match body.trailers().and_then(said) {
+        Some(status) if status.code() != tonic::Code::Ok => Err(status.into()),
+        _ => Ok(()),
     }
 }
 
@@ -284,6 +451,7 @@ async fn look(
             aside: Mutex::new(berth.aside.clone()),
             holding,
             state: Mutex::default(),
+            order: Mutex::default(),
             passes: AtomicBool::new(false),
             used: AtomicBool::new(false),
         });
@@ -327,6 +495,18 @@ async fn answer(
     if stand.passes.load(Ordering::Acquire) {
         return Ok(pass_on(&stand.passes_to(), request.map(Body::new)).await);
     }
+    let path = request.uri().path();
+    if path.ends_with("/Call") || path.ends_with("/Console") {
+        // Waits until the machine runs, when it is about to.
+        let mut early = stand.shared.early.subscribe();
+        let now = early.wait_for(|early| *early != Early::Soon).await.map(|early| early.clone());
+        if let Ok(Early::Runs(at)) = now {
+            let left = async move {
+                let _ = early.wait_for(|early| *early == Early::No).await;
+            };
+            return Ok(pass_on_until(&at, request.map(Body::new), left).await);
+        }
+    }
     if !request.uri().path().ends_with("/Take") {
         return monitor.oneshot(request.map(Body::new)).await;
     }
@@ -341,6 +521,7 @@ async fn answer(
         .and_then(|order| Machine::decode(&order.machine[..]))
         .map(|machine| machine.id)
         .unwrap_or_default();
+    *lock(&stand.order) = bytes.get(5..).unwrap_or_default().to_vec();
     let request = hyper::Request::from_parts(head, Body::new(Full::new(bytes)));
     if stand.is_ours(&id).await {
         let Some(ready) = lock(&stand.shared.ready).take() else {
@@ -348,7 +529,7 @@ async fn answer(
         };
         stand.used.store(true, Ordering::Release);
         *lock(&stand.aside) = ready;
-        let _ = stand.shared.held.send(Held { memory: String::new(), disks: Vec::new(), state: None });
+        let _ = stand.shared.held.send(Held { memory: String::new(), disks: Vec::new(), state: None, order: Vec::new() });
     }
     stand.passes.store(true, Ordering::Release);
     Ok(pass_on(&stand.passes_to(), request).await)
@@ -356,11 +537,25 @@ async fn answer(
 
 /// Hands a call to the monitor that was here, and its answer back, as they come.
 async fn pass_on(aside: &Path, request: hyper::Request<Body>) -> hyper::Response<Body> {
+    pass_on_until(aside, request, std::future::pending()).await
+}
+
+/// The same, and breaks it off at `end`: a machine that is held still would never answer.
+async fn pass_on_until(
+    aside: &Path,
+    request: hyper::Request<Body>,
+    end: impl Future<Output = ()> + Send + 'static,
+) -> hyper::Response<Body> {
     let passed = async {
         let stream = tokio::net::UnixStream::connect(aside).await?;
         let (mut send, connection) =
             hyper::client::conn::http2::handshake(TokioExecutor::new(), TokioIo::new(stream)).await?;
-        tokio::spawn(connection);
+        tokio::spawn(async move {
+            tokio::select! {
+                _ = connection => {}
+                () = end => {}
+            }
+        });
         anyhow::Ok(send.send_request(request).await?.map(Body::new))
     };
     passed.await.unwrap_or_else(|error| {
@@ -432,6 +627,7 @@ impl Vmm for Stand {
             memory: fittings.memory.unwrap_or_default(),
             disks: machine.blocks.into_iter().map(|block| (block.name, block.volume)).collect(),
             state,
+            order: lock(&self.order).clone(),
         });
         Ok(Response::new(self.busy()?))
     }
@@ -445,6 +641,9 @@ impl Vmm for Stand {
     }
 
     async fn pause(&self, _: Request<Unread>) -> Result<Response<Busy>, Status> {
+        if self.shared.arriving.load(Ordering::Acquire) && lock(&self.shared.filled).is_none() {
+            return Err(Status::unavailable(ARRIVING));
+        }
         self.now(PAUSED)
     }
 

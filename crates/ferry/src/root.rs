@@ -4,7 +4,7 @@ use std::os::unix::process::CommandExt as _;
 use std::process::Command;
 
 /// What ferry is told by its environment. Everything else stays with whoever called.
-const KEPT: &str = "--preserve-env=VIRTAX_API,VIRTAX_API_KEY,FERRY_STEPS,FERRY_LINKS";
+const KEPT: &str = "--preserve-env=VIRTAX_API,VIRTAX_API_KEY,FERRY_STEPS,FERRY_LINKS,FERRY_PROVE";
 
 pub fn is() -> bool {
     // SAFETY: geteuid only answers.

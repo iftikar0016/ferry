@@ -7,7 +7,7 @@
 set -uo pipefail
 rm -f /tmp/asked-again
 here=$(cd "$(dirname "$0")" && pwd) links=$1 STAYS=${STAYS:-420} landed=0 refused=0 failed=0 number=0
-as_root() { sudo --preserve-env=VIRTAX_API,VIRTAX_API_KEY,FERRY_STEPS "$@"; }
+as_root() { sudo --preserve-env=VIRTAX_API,VIRTAX_API_KEY,FERRY_STEPS,FERRY_PROVE "$@"; }
 # Asks something in a machine. A worker gives a machine that comes from another version of virtax its own init, once,
 # in the first seconds; what is asked in that very moment gets no answer and is asked again.
 inside() {
@@ -22,9 +22,9 @@ inside() {
 
 # Lands one link. When that takes longer than a minute, says what every thread of ferry waits for, and gives up.
 land() {
-  FERRY_STEPS=1 as_root ferry land "$1" --as "$2" --json < /dev/null &
+  FERRY_STEPS=1 as_root ferry land "$1" --as "$2" ${EARLY:+--early} --json < /dev/null &
   local started=$! tries pid
-  for tries in $(seq 1 600); do
+  for tries in $(seq 1 "${PATIENCE:-600}"); do
     kill -0 $started 2> /dev/null || { wait $started; return; }
     sleep 0.1
   done
@@ -70,11 +70,11 @@ while read -r link before secret; do
   [ -n "$link" ] || continue
   number=$((number + 1)); said=$(land "$link" "carried-$number" 2>&1); code=$?
   if [ $code = 3 ]; then refused=$((refused + 1)); echo "$number refused: $said"; continue; fi
-  machine=$(grep '^{' <<<"$said" | jq -r .machine) took=$(grep '^{' <<<"$said" | jq -r .took)
+  machine=$(grep '^{' <<<"$said" | jq -r .machine) took=$(grep '^{' <<<"$said" | jq -r .took) early=$(grep '^{' <<<"$said" | jq -r 'if .early then ", ran after \(.early * 10 | round / 10) s, held still for \(.held * 10 | round / 10) s" else "" end')
   if [ $code != 0 ] || [ -z "$machine" ]; then failed=$((failed + 1)); echo "$number FAILED to land ($code): $said"; [ "$failed" = 3 ] && break; continue; fi
   if [ "$before" = postgres ]; then postgres "$machine"; else witness "$machine" "$before" "$secret"; fi
   if [ "$good" = yes ]; then landed=$((landed + 1)); else failed=$((failed + 1)); fi
-  printf '%2d %-10s %.1f s; %s\n' "$number" "$([ "$good" = yes ] && echo whole || echo "FAILED: $good")" "$took" "$told"
+  printf '%2d %-10s %.1f s%s; %s\n' "$number" "$([ "$good" = yes ] && echo whole || echo "FAILED: $good")" "$took" "$early" "$told"
   vx machine stop "$machine" --force > /dev/null 2>&1; vx machine wait "$machine" stopped > /dev/null 2>&1; vx machine remove "$machine" > /dev/null 2>&1
   # Its disks stay when a machine goes; one that something still has is not removed.
   vx --json disk list 2> /dev/null | jq -r '.. | objects | .id? // empty' | while read -r disk; do vx disk remove "$disk" > /dev/null 2>&1; done

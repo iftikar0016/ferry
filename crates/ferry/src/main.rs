@@ -77,6 +77,12 @@ fn main() -> ExitCode {
     if std::env::args_os().nth(1).is_some_and(|first| first == ferry_dock::POST) {
         ferry_dock::post();
     }
+    if std::env::args_os().nth(1).is_some_and(|first| first == ferry_dock::GUARD) {
+        if let Some(pid) = std::env::args().nth(2).and_then(|pid| pid.parse().ok()) {
+            ferry_dock::guard(pid);
+        }
+        return ExitCode::FAILURE;
+    }
     let ferry = Ferry::parse();
     if ferry.does.needs_root() && !root::is() {
         let error = root::become_it();

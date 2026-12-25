@@ -11,6 +11,7 @@
 //! - An empty machine is held to be **filled**. The cluster then captures it like any other, and that makes an ordinary
 //!   point, from which virtax starts the machine with its own monitor.
 
+pub mod arriving;
 mod berth;
 pub mod blocks;
 pub mod learn;
@@ -38,7 +39,7 @@ pub(crate) mod proto {
 }
 
 pub use berth::{POST, post};
-pub use monitor::{Dock, Filled, Held, LOCK};
+pub use monitor::{Dock, Filled, GUARD, Held, LOCK, Runs, guard};
 pub use ready::{FILTER, is_ready};
 
 /// Where a worker keeps the sockets of its monitors.
