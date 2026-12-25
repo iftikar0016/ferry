@@ -38,6 +38,9 @@ jobs:
           }
           one node docker.io/library/node:24 tab/test/node-server.sh tab/test/commands.txt 'cat /srv/app/count'
           one postgres docker.io/library/postgres:17 proof/postgres-small.sh tab/test/postgres.txt 'grep -q tps /dev/shm/bench.log && psql -h 127.0.0.1 -U postgres bench -c "select 1"'
+          # The program empties this file before it writes it anew, so that a reader may find nothing in it, here as in a tab.
+          real=$(vx --json machine list | jq -r '.. | objects | select(.name? == "real-node") | .id')
+          echo "read on the server: $(timeout 100 vx machine exec "$real" -- sh -c 'n=0; e=0; end=$(($(date +%s) + 60)); while [ $(date +%s) -lt $end ]; do for i in 1 2 3 4 5 6 7 8 9 10; do n=$((n+1)); [ -s /srv/app/count ] || e=$((e+1)); done; done; echo "$e of $n times empty"' < /dev/null)"
           sudo chown -R "$USER" /tmp/both && cp /tmp/node.key /tmp/node.json /tmp/postgres.key /tmp/postgres.json /tmp/both/ && du -sh /tmp/both
       - uses: actions/upload-artifact@v4
         with: { name: machines, path: /tmp/both, retention-days: 3, compression-level: 0 }
@@ -58,6 +61,6 @@ jobs:
           case $1 in
             node) PART=$2 node tab/test/commands.mjs ${{ inputs.browser }} "$(at node)" tab/test/commands.txt /tmp/both/node.json;;
             postgres) PART=$2 node tab/test/commands.mjs ${{ inputs.browser }} "$(at postgres)" tab/test/postgres.txt /tmp/both/postgres.json;;
-            stays) [ "$2" = node ] && asks='cat /srv/app/count' || asks="psql -h 127.0.0.1 -U postgres bench -Atc 'select count(*) from pgbench_history'"
+            stays) [ "$2" = node ] && asks='curl -s localhost:8080/state | sed "s/.*count.:\([0-9]*\).*/\1/"' || asks="psql -h 127.0.0.1 -U postgres bench -Atc 'select count(*) from pgbench_history'"
                    node tab/test/stay.mjs ${{ inputs.browser }} "$(at "$2")" ${{ inputs.minutes }} "$asks";;
           esac
