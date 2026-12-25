@@ -10,6 +10,7 @@ mod ready;
 mod save;
 mod say;
 mod serve;
+mod uninstall;
 mod unload;
 
 use std::process::ExitCode;
@@ -54,6 +55,8 @@ enum Does {
     Processor,
     /// Serves a folder of machines to browsers and other clusters
     Serve(serve::Serve),
+    /// Removes ferry from this server
+    Uninstall(uninstall::Uninstall),
 }
 
 /// The exit code of a clear refusal, apart from a failure.
@@ -95,6 +98,7 @@ fn run(ferry: Ferry) -> Result<()> {
         }
         Does::Save(args) => save::save(args),
         Does::Serve(args) => serve::serve(args),
+        Does::Uninstall(args) => uninstall::uninstall(args),
     }
 }
 
@@ -120,6 +124,9 @@ fn look(link: &Link, json: bool) -> Result<()> {
     }
     let packs: u64 = head.packs.iter().map(|pack| pack.size).sum();
     println!("  {} in {} packs", say::size(packs), head.packs.len());
+    if let Some(first) = &head.first {
+        println!("  {} of it to go on in a page", say::size(first.pack.size));
+    }
     for left in machine.run.iter().flat_map(|run| &run.left) {
         println!("  without {left}");
     }

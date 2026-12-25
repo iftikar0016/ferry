@@ -9,10 +9,10 @@ use std::time::Duration;
 
 use anyhow::{Context as _, Result, bail};
 
-static FILTER: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/filter.so"));
+static CODE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/filter.so"));
 
-/// Where the filter lies for the monitor to load. It has to stay as long as a machine made ready runs.
-const LOADED: &str = "/usr/local/lib/ferry-filter.so";
+/// Where the filter lies for the monitor to load. A monitor that has loaded it does not need the file any more.
+pub const FILTER: &str = "/usr/local/lib/ferry-filter.so";
 /// The name ferry's monitor has for its socket until it takes a spare one's place.
 const OURS: &str = "ferry-monitor";
 /// What the filter calls the processor, by which a machine made ready is known again.
@@ -49,10 +49,10 @@ pub fn monitor(beside: &Path, like: i32) -> Result<PathBuf> {
         .context("this virtax starts its monitors in a way ferry does not know")?;
     *words.get_mut(orders + 1).context("the monitor's orders have no place")? = socket.display().to_string();
 
-    if fs::read(LOADED).ok().as_deref() != Some(FILTER) {
-        let making = format!("{LOADED}.{}", std::process::id());
-        fs::write(&making, FILTER).with_context(|| format!("cannot write {making}"))?;
-        fs::rename(&making, LOADED)?;
+    if fs::read(FILTER).ok().as_deref() != Some(CODE) {
+        let making = format!("{FILTER}.{}", std::process::id());
+        fs::write(&making, CODE).with_context(|| format!("cannot write {making}"))?;
+        fs::rename(&making, FILTER)?;
     }
     let log = fs::File::create(beside.with_extension("log"))?;
     let mut command = Command::new(program);
@@ -61,7 +61,7 @@ pub fn monitor(beside: &Path, like: i32) -> Result<PathBuf> {
         .env_clear()
         .env("PATH", "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin")
         .env("VIRTAX_LOG", "info")
-        .env("LD_PRELOAD", LOADED)
+        .env("LD_PRELOAD", FILTER)
         .stdin(Stdio::null())
         .stdout(log.try_clone()?)
         .stderr(log);

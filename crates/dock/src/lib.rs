@@ -38,8 +38,8 @@ pub(crate) mod proto {
 }
 
 pub use berth::{POST, post};
-pub use monitor::{Dock, Filled, Held};
-pub use ready::is_ready;
+pub use monitor::{Dock, Filled, Held, LOCK};
+pub use ready::{FILTER, is_ready};
 
 /// Where a worker keeps the sockets of its monitors.
 pub const MONITORS: &str = "/run/virtax/vmm";

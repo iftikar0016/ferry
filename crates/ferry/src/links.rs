@@ -8,7 +8,8 @@ use std::path::PathBuf;
 use anyhow::{Context as _, Result};
 use ferry_bill::{Key, Link};
 
-fn file() -> PathBuf {
+/// Where they are.
+pub fn file() -> PathBuf {
     std::env::var_os("FERRY_LINKS").map_or_else(|| "/var/lib/ferry/links.json".into(), PathBuf::from)
 }
 

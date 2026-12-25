@@ -30,7 +30,8 @@ use crate::proto::vmm::{
     TakeRequest, Unread, holding_answer,
 };
 
-const LOCK: &str = "/run/ferry.lock";
+/// Held by the one ferry that has a dock on this server.
+pub const LOCK: &str = "/run/ferry.lock";
 /// How often the dock looks for spare monitors the worker has started since.
 const LOOKING: Duration = Duration::from_millis(10);
 /// How long the worker is given to hand a machine over.
