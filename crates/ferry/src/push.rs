@@ -106,6 +106,9 @@ async fn carry(
     let point = client.machine(&machine.id).capture().name("ferry").label("ferry", "push").await?;
     traces.point(&point.id);
     say::step("captured");
+    // The cluster copies a point's disks only once the point is kept in its pool.
+    let point = cluster::kept(client, &point.id).await?;
+    say::step("its point is kept");
     let mut blocks = Vec::new();
     let mut boot = None;
     for of in &point.disks {

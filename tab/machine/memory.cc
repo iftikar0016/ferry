@@ -1,4 +1,5 @@
 // Memory and disks, whose pieces come when they are first touched.
+#include <algorithm>
 #include <cstdlib>
 #include <cstring>
 
@@ -66,8 +67,8 @@ u8 *Ram::page(u64 address, bool writes) {
   if (at >= HIGH) at = at - HIGH + LOW_END;
   else if (at >= LOW_END) at = ~0ull;
   if (at < memory->size()) return memory->here(at & ~4095ull);
-  if (!writes && assets && address >= assets_at && address - assets_at < assets->size())
-    return assets->here((address - assets_at) & ~4095ull);
+  if (!writes && assets && address >= assets_at && address - assets_at < assets->size() - assets_from)
+    return assets->here(((address - assets_at) & ~4095ull) + assets_from);
   return nullptr;
 }
 
@@ -85,7 +86,10 @@ void Ram::write(u64 address, const void *from, u32 size) {
   const u8 *of = static_cast<const u8 *>(from);
   while (size) {
     u32 begin = u32(address & 4095), part = std::min(size, 4096 - begin);
-    if (u8 *held = page(address, true)) memcpy(held + begin, of, part);
+    if (u8 *held = page(address, true)) {
+      memcpy(held + begin, of, part);
+      code_changed(address, part);
+    }
     address += part, of += part, size -= part;
   }
 }

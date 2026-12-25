@@ -198,14 +198,14 @@ impl Landing<'_> {
             .await?;
         traces.point(&point.id);
         say::step("captured");
+        // The cluster copies a point's disks only once the point is kept in its pool.
+        let point = cluster::kept(self.client, &point.id).await?;
+        say::step("its point is kept");
 
         let machine = self.start(&point, traces).await?;
         let machine = cluster::running(self.client, &machine.id, STARTING).await?;
         let took = self.since.elapsed();
         say::step("it runs");
-        // The point's memory is on its way to the pool from the empty machine, so that one stays until it is there.
-        cluster::kept(self.client, &point.id).await?;
-        say::step("its point is kept");
         traces.keep_machine(&machine.id);
         traces.remove_machines().await?;
         dock.emptied().await;

@@ -3,6 +3,7 @@
 // know them and go on where they were.
 #include "board.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <deque>
@@ -570,6 +571,15 @@ void board_restore(const State &state) {
   for (const Device &device : state.devices) {
     auto made = std::make_unique<Virtio>();
     made->is = device;
+    if (device.kind == ASSETS && ram.assets) {
+      // Twenty bytes of head, the plan of the files, and from the next whole page on what the machine sees.
+      u8 head[20];
+      ram.assets->read(0, head, sizeof head);
+      u64 plan;
+      memcpy(&plan, head + 12, 8);
+      ram.assets_from = (20 + plan + 4095) & ~4095ull;
+      ram.assets_at = device.device_config.get<u64>(0);
+    }
     if (device.kind == BLOCK && next_disk < disks.size()) made->disk = disks[next_disk++].get();
     u8 *space = made->space;
     memcpy(space, device.config.at, std::min<size_t>(device.config.size, sizeof made->space));

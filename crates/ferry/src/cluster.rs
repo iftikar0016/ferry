@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use anyhow::{Context as _, Result, bail};
 use virtax::{
-    Client, DiskId, Machine, MachineId, Member, NetworkId, NodeName, PointId, PointState,
+    Client, DiskId, Machine, MachineId, Member, NetworkId, NodeName, Point, PointId, PointState,
     RemoveDisks, Worker,
 };
 
@@ -131,9 +131,10 @@ impl Traces {
 }
 
 /// Waits until the point `id` is kept in the cluster's pool, whole.
-pub async fn kept(client: &Client, id: &PointId) -> Result<()> {
-    match client.point(id).ready().await?.state {
-        PointState::Ready => Ok(()),
+pub async fn kept(client: &Client, id: &PointId) -> Result<Point> {
+    let point = client.point(id).ready().await?;
+    match &point.state {
+        PointState::Ready => Ok(point),
         PointState::Failed { why } => bail!("the cluster could not keep the point: {why}"),
         PointState::Keeping => bail!("the cluster still keeps the point"),
     }

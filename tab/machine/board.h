@@ -41,7 +41,8 @@ class Part {
 /// The machine's memory, and the read-only files virtax shows it above it.
 struct Ram {
   std::unique_ptr<Part> memory, assets;
-  u64 assets_at = 0;
+  /// Where the machine sees the assets, and where in their file what it sees begins.
+  u64 assets_at = 0, assets_from = 0;
 
   /// Where the page at a guest address is, or null when there is no memory. `writes` says what it is wanted for.
   u8 *page(u64 address, bool writes);
@@ -70,6 +71,9 @@ struct Clock {
   double each = 10;
 };
 extern Clock machine_clock;
+
+/// Memory at this guest address was written by something other than the processor, which may have run it as code.
+void code_changed(u64 address, u32 size);
 
 /// Sets the devices up as they were saved.
 void board_restore(const State &state);
