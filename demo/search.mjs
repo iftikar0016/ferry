@@ -24,7 +24,7 @@ const kinds = {
   "a signed web token": /\beyJ[0-9A-Za-z_-]{10,}\.eyJ[0-9A-Za-z_-]{10,}\.[0-9A-Za-z_-]{10,}/g,
   "a private key": /-----BEGIN [A-Z ]*PRIVATE KEY-----\s+[0-9A-Za-z+/=]{20,}/g,
   "a home folder of a Mac": /\/Users\/[a-z]+/g,
-  "a home folder of a server": /\/home\/(?!node\b)[a-z]{3,}/g,
+  "a home folder of a server": /\/home\/(runner|ubuntu|debian|admin|ec2-user|atlas)\b/g,
   "a password in an address": /\b[a-z]+:\/\/[^\s/:@"'<>${}]{1,40}:[^\s/:@"'<>${}]{4,60}@[a-z0-9.-]+\.[a-z]{2,}/g,
 };
 const literal = (text) => new RegExp(text.replace(/[^0-9A-Za-z]/g, (c) => `\\x${c.charCodeAt(0).toString(16).padStart(2, "0")}`), "gi");
@@ -35,8 +35,15 @@ const literal = (text) => new RegExp(text.replace(/[^0-9A-Za-z]/g, (c) => `\\x${
   kinds[`${says}, in UTF-16`] = literal(Buffer.from(word, "utf16le").toString("latin1"));
   kinds[`${says}, in hex`] = literal(bytes.toString("hex"));
   // In base64 a text looks different by where it begins; its middle is the same for each of the three.
-  for (const skip of [0, 1, 2]) kinds[`${says}, in base64, ${skip}`] = new RegExp(Buffer.concat([Buffer.alloc(skip), bytes]).toString("base64").slice(skip ? 4 : 0, -4).replace(/[+/]/g, "\\$&"), "g");
+  for (const skip of [0, 1, 2]) {
+    const middle = Buffer.concat([Buffer.alloc(skip), bytes]).toString("base64").slice(skip ? 4 : 0, -4);
+    // Fewer letters than this turn up by chance.
+    if (middle.length >= 8) kinds[`${says}, in base64, ${skip}`] = new RegExp(middle.replace(/[+/]/g, "\\$&"), "g");
+  }
 });
+
+/** What was looked at and is nobody's: examples in npm's own help, and the link to Ferry. */
+const known = [/\/Users\/claudia\/projects\/my-cool-pkg/, /"\/Users\/[a-z]+\/(a\/)?b\/a\/z"/, /password@hostname\.com/, /https:\/\/github\.com\/[\w-]+\/ferry/];
 
 const found = new Map();
 let searched = 0;
@@ -45,6 +52,8 @@ function look(where, bytes) {
   for (const [kind, is] of Object.entries(kinds)) {
     if (is.source === "(?:)") continue;
     for (const { index, 0: { length } } of text.matchAll(is)) {
+      const near = text.slice(Math.max(0, index - 60), index + length + 40);
+      if (known.some((one) => one.test(near))) continue;
       const one = found.get(kind) ?? { times: 0, in: new Map() };
       one.times++;
       const around = text.slice(Math.max(0, index - 40), index).replace(/[^\x20-\x7e]/g, ".") + `[${length}]` + text.slice(index + length, index + length + 25).replace(/[^\x20-\x7e]/g, ".");
