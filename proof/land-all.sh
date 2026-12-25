@@ -6,7 +6,7 @@
 #                                 witness's secret; or the link and the word postgres
 set -uo pipefail
 rm -f /tmp/asked-again
-here=$(cd "$(dirname "$0")" && pwd) links=$1 landed=0 refused=0 failed=0 number=0
+here=$(cd "$(dirname "$0")" && pwd) links=$1 STAYS=${STAYS:-420} landed=0 refused=0 failed=0 number=0
 as_root() { sudo --preserve-env=VIRTAX_API,VIRTAX_API_KEY,FERRY_STEPS "$@"; }
 # Asks something in a machine. A worker gives a machine that comes from another version of virtax its own init, once,
 # in the first seconds; what is asked in that very moment gets no answer and is asked again.
@@ -61,6 +61,11 @@ postgres() {
   told=$'\n'"$told"
 }
 
+# The first witness lands once more and stays all the while: some of what Linux asks of its processor it asks only
+# every five minutes.
+read -r link kept_before kept_secret < <(grep -v ' postgres$' "$links" | head -1)
+kept=$(land "$link" stays 2>&1 | grep '^{' | jq -r .machine) kept_since=$SECONDS
+
 while read -r link before secret; do
   [ -n "$link" ] || continue
   number=$((number + 1)); said=$(land "$link" "carried-$number" 2>&1); code=$?
@@ -74,6 +79,12 @@ while read -r link before secret; do
   # Its disks stay when a machine goes; one that something still has is not removed.
   vx --json disk list 2> /dev/null | jq -r '.. | objects | .id? // empty' | while read -r disk; do vx disk remove "$disk" > /dev/null 2>&1; done
 done < "$links"
+if [ -n "$kept" ]; then
+  rest=$((STAYS - SECONDS + kept_since)); [ "$rest" -le 0 ] || sleep "$rest"
+  witness "$kept" "$kept_before" "$kept_secret"
+  [ "$good" = yes ] || failed=$((failed + 1))
+  echo "the one that stayed: $([ "$good" = yes ] && echo whole || echo "FAILED: $good") after $(((SECONDS - kept_since) / 60)) minutes; faults its kernel tells of: $(inside "$kept" "dmesg | grep -ciE 'mce|oops|bug:|call trace|hardware error'")"
+fi
 echo "landed $landed of $number, refused $refused, failed $failed"
 [ -e /tmp/asked-again ] && echo "asked again, because init was just being replaced: $(wc -l < /tmp/asked-again) times"
 df -h /var/lib/virtax | tail -1
