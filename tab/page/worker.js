@@ -98,7 +98,7 @@ class Packs {
         const ask = new XMLHttpRequest(), since = performance.now();
         ask.open("GET", this.url(pack), false);
         ask.responseType = "arraybuffer";
-        ask.timeout = 3 * STILL;
+        ask.timeout = STILL;
         ask.setRequestHeader("range", `bytes=${gap[0]}-${gap[1] - 1}`);
         ask.send();
         this.asked++;
