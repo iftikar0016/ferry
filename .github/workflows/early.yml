@@ -7,6 +7,7 @@ on:
       run: { description: Run of `check` to take ferry from, required: true, type: string }
       virtax: { description: Version of virtax, default: latest, type: string }
       mbit: { description: The line, default: '60', type: string }
+      prove: { description: '1: compares every page while the machine is held', default: '', type: string }
       many: { description: How many machines and Postgres after that, default: '[]', type: string }
 permissions: { contents: read, actions: read }
 jobs:
@@ -40,6 +41,6 @@ jobs:
           grep -m1 'model name' /proc/cpuinfo; uname -r; proof/cluster.sh ${{ inputs.virtax }} 2>&1 | tail -4
           mkdir -p /tmp/out && gh run download ${{ inputs.run }} -n ferry -D /tmp/out && cd /tmp/out && sha256sum ferry.tar.gz > SHA256SUMS
           sudo env FERRY_FROM=file:///tmp/out sh "$GITHUB_WORKSPACE/install.sh"
-      - run: . ~/virtax/env; proof/early-many.sh ${{ matrix.many }} ${{ inputs.mbit }}
+      - run: . ~/virtax/env; vx cluster version; [ -z '${{ inputs.prove }}' ] || export FERRY_PROVE=1; proof/early-many.sh ${{ matrix.many }} ${{ inputs.mbit }}
       - if: failure()
         run: sudo dmesg | grep -v apparmor | tail -40
