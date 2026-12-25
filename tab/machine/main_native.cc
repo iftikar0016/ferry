@@ -123,6 +123,7 @@ int main(int count, char **words) {
       usleep(u32(std::min(rest, 50.0) * 1000));
     }
   }
+  if (notes) board_look(), processors_look();
   fprintf(stderr, "\n[%llu million instructions in %.1f s of work: %.0f million a second; %zu pieces, %.1f MiB]\n",
           (unsigned long long)(instructions() / 1000000), busy / 1000, double(instructions()) / 1000 / std::max(busy, 1.0), needed.size(), needed.size() / 16.0);
   if (!list.empty())

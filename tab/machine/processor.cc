@@ -23,6 +23,11 @@
 #include "param_names.h"
 #include "pc_system.h"
 
+// Bochs has macros of these names.
+#undef u8
+#undef u16
+#undef u32
+#undef u64
 #include "board.h"
 
 using ferry::u16;
@@ -32,10 +37,11 @@ using ferry::u8;
 
 // --- what Bochs finds under its own names ---------------------------------------------------------------------------
 
+// The timers first: a processor registers its own as it is made.
+bx_pc_system_c bx_pc_system;
 BOCHSAPI BX_CPU_C bx_cpu;
 BOCHSAPI BX_MEM_C bx_mem;
 BOCHSAPI bx_devices_c bx_devices;
-bx_pc_system_c bx_pc_system;
 bx_debug_t bx_dbg;
 bool simulate_xapic = true;
 Bit32u apic_id_mask = 0xff;
@@ -94,6 +100,9 @@ void logfunctions::panic(const char *format, ...) { va_list list; va_start(list,
 void logfunctions::fatal1(const char *format, ...) { va_list list; va_start(list, format); fails(format, list); }
 static logfunctions general;
 BOCHSAPI logfunctions *genlog = &general;
+logfunctions *siminterface_log = &general;
+bx_list_c *root_param = nullptr;
+bx_gui_c *bx_gui = nullptr;
 
 bx_devices_c::bx_devices_c() {}
 bx_devices_c::~bx_devices_c() {}
@@ -177,6 +186,9 @@ void bx_pc_system_c::activate_timer_ticks(unsigned index, Bit64u ticks, bool aga
 void bx_pc_system_c::deactivate_timer(unsigned index) { timer[index].active = 0; }
 void bx_pc_system_c::TLB_disable_host_ptr(Bit64u) {}
 int bx_pc_system_c::Reset(unsigned) {
+  char words[120];
+  snprintf(words, sizeof words, "the machine resets itself after a fault it cannot handle, at %llx", (unsigned long long)BX_CPU(0)->prev_rip);
+  host_note(words);
   ferry::powered_off = true;
   ferry::leave();
   return 0;
@@ -313,7 +325,8 @@ class Carried : public bx_cpuid_t {
 std::map<u32, u64> Carried::kept;
 }  // namespace
 
-bx_cpuid_t *create_ferry_cpuid(BX_CPU_C *cpu) { return new Carried(cpu); }
+// The name shim/cpudb.h gives the one model there is.
+bx_cpuid_t *create_corei7_haswell_4770_cpuid(BX_CPU_C *cpu) { return new Carried(cpu); }
 
 // --- a processor's state --------------------------------------------------------------------------------------------
 
@@ -490,12 +503,24 @@ double processors_run(double milliseconds) {
   return soonest > now ? std::min(1000.0, double(soonest - now) / machine_clock.khz) : 0;
 }
 
+void processors_look() {
+  BX_CPU_C &cpu = *BX_CPU(0);
+  bx_local_apic_c &apic = *cpu.lapic;
+  char words[600];
+  int at = snprintf(words, sizeof words, "rip %llx activity %u interrupts %d async %x pending %x masked %x inhibit %x apic mode %u tpr %x timer %d lvt %x irr", (unsigned long long)cpu.gen_reg[BX_64BIT_REG_RIP].rrx,
+                    cpu.activity_state, cpu.get_IF() != 0, cpu.async_event, cpu.pending_event, cpu.event_mask, cpu.inhibit_mask, apic.mode, apic.task_priority, apic.timer_active, apic.lvt[APIC_LVT_TIMER]);
+  for (u32 i = 0; i < 256; i++) if (apic.irr[i / 32] >> (i % 32) & 1) at += snprintf(words + at, sizeof words - at, " %x", i);
+  at += snprintf(words + at, sizeof words - at, " isr");
+  for (u32 i = 0; i < 256; i++) if (apic.isr[i / 32] >> (i % 32) & 1) at += snprintf(words + at, sizeof words - at, " %x", i);
+  host_note(words);
+}
+
 void processors_nmi() { BX_CPU(0)->signal_event(BX_EVENT_NMI); }
 u64 instructions() { return BX_CPU(0)->icount; }
 
 void message(u32 low, u32, u32 data) {
   apic_dest_t to = low >> 12 & 0xff;
-  apic_bus_deliver_interrupt(u8(data), to, u8(data >> 8 & 7), low >> 2 & 1, data >> 14 & 1, data >> 15 & 1);
+  apic_bus_deliver_interrupt(u8(data), to, u8(data >> 8 & 7), low >> 2 & 1, data >> 14 & 1, data >> 15 & 1, false);
 }
 
 }  // namespace ferry

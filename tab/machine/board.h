@@ -84,6 +84,9 @@ u32 port_read(u16 port, u32 size);
 void port_write(u16 port, u32 value, u32 size);
 /// A level interrupt was finished by the processor.
 void ioapic_finished(u8 vector);
+/// Says what the devices and the processors are at, to find out why nothing happens.
+void board_look();
+void processors_look();
 /// Someone typed.
 void serial_typed(u8 byte);
 /// A frame came for the machine.

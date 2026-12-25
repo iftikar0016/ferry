@@ -484,6 +484,12 @@ void ioapic_finished(u8 vector) {
   }
 }
 
+void board_look() {
+  char words[200];
+  snprintf(words, sizeof words, "serial: enable %x line %x modem %x sent %d waiting %zu; pin 4 %llx levels %x", serial.enable, serial.line, serial.modem, serial.sent, serial.in.size(), (unsigned long long)redirections[4], levels);
+  host_note(words);
+}
+
 void serial_typed(u8 byte) {
   serial.in.push_back(byte);
   serial.tell();
@@ -545,6 +551,7 @@ void port_write(u16 port, u32 value, u32 size) {
   }
   bool off = port == 0x600 && (value & 0x20) && (value >> 2 & 7) == 5, again = (port == 0x602 && value == 1) || (port == 0x64 && value == 0xfe);
   if (off || again) {
+    note(off ? "the machine switches itself off" : "the machine restarts itself", port, value);
     powered_off = true;
     leave();
   }

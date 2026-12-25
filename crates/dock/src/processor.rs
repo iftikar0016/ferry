@@ -11,9 +11,9 @@ use anyhow::{Context as _, Result};
 use ferry_bill::{CpuidLeaf, Processor as Shown};
 use kvm_bindings::{
     CpuId, KVM_MAX_CPUID_ENTRIES, Msrs, kvm_cpuid_entry2, kvm_debugregs, kvm_lapic_state,
-    kvm_mp_state, kvm_msr_entry, kvm_regs, kvm_sregs, kvm_vcpu_events, kvm_xcrs, kvm_xsave,
+    kvm_mp_state, kvm_msr_entry, kvm_regs, kvm_sregs, kvm_userspace_memory_region, kvm_vcpu_events, kvm_xcrs, kvm_xsave,
 };
-use kvm_ioctls::{Cap, Kvm, VcpuFd};
+use kvm_ioctls::{Cap, Kvm, VcpuFd, VmFd};
 
 use crate::state::{Processor, State};
 
@@ -201,6 +201,9 @@ pub fn try_on(state: &State) -> Result<Vec<String>> {
     let kvm = Kvm::new().context("cannot open /dev/kvm")?;
     let vm = kvm.create_vm()?;
     vm.create_irq_chip()?;
+    // Some registers name a place in the machine's memory, and KVM takes them only when there is memory there. This is
+    // as large as the machine's, holds nothing, and takes no room until something is written to it.
+    let _memory = Nothing::under(&vm, state.memory)?;
     let mut refused = Vec::new();
     for (id, saved) in state.processors.iter().enumerate() {
         let vcpu = vm.create_vcpu(id as u64)?;
@@ -209,6 +212,57 @@ pub fn try_on(state: &State) -> Result<Vec<String>> {
     refused.sort();
     refused.dedup();
     Ok(refused)
+}
+
+/// Memory with nothing in it, for a machine that never runs.
+struct Nothing {
+    at: *mut libc::c_void,
+    size: usize,
+}
+
+/// Where the memory below 4 GiB ends, and where the rest goes on, as virtax lays a machine out.
+const LOW_END: u64 = 0xc000_0000;
+const HIGH: u64 = 1 << 32;
+
+impl Nothing {
+    fn under(vm: &VmFd, size: u64) -> Result<Self> {
+        let whole = usize::try_from(size)?;
+        // SAFETY: a new private mapping, which `drop` takes away once the VM that uses it is gone.
+        let at = unsafe {
+            libc::mmap(
+                std::ptr::null_mut(),
+                whole,
+                libc::PROT_READ | libc::PROT_WRITE,
+                libc::MAP_PRIVATE | libc::MAP_ANONYMOUS | libc::MAP_NORESERVE,
+                -1,
+                0,
+            )
+        };
+        anyhow::ensure!(at != libc::MAP_FAILED, "no room to try the machine: {}", std::io::Error::last_os_error());
+        let memory = Self { at, size: whole };
+        let low = size.min(LOW_END);
+        for (slot, (guest, offset, size)) in [(0, 0, low), (HIGH, low, size - low)].into_iter().enumerate() {
+            if size > 0 {
+                let region = kvm_userspace_memory_region {
+                    slot: slot as u32,
+                    flags: 0,
+                    guest_phys_addr: guest,
+                    memory_size: size,
+                    userspace_addr: at as u64 + offset,
+                };
+                // SAFETY: the region lies within the mapping, which outlives the VM.
+                unsafe { vm.set_user_memory_region(region) }?;
+            }
+        }
+        Ok(memory)
+    }
+}
+
+impl Drop for Nothing {
+    fn drop(&mut self) {
+        // SAFETY: the mapping `under` made, with its size.
+        unsafe { libc::munmap(self.at, self.size) };
+    }
 }
 
 fn tried(kvm: &Kvm, vcpu: &VcpuFd, saved: &Processor) -> Result<Vec<String>> {
