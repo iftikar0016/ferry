@@ -247,8 +247,10 @@ class Carried : public bx_cpuid_t {
     set_vendor(is_amd ? AuthenticAMD : GenuineIntel);
     set_max_leaf(first.eax, leaf(0x80000000, 0).eax);
     const auto has = [&](u32 word, u32 bit, unsigned feature) { if (word >> bit & 1) enable_cpu_extension(feature); };
-    for (unsigned feature : {BX_ISA_X87, BX_ISA_486, BX_ISA_PENTIUM, BX_ISA_MSR, BX_ISA_P6, BX_ISA_LONG_MODE, BX_ISA_XAPIC, BX_ISA_DEBUG_EXTENSIONS, BX_ISA_SPEC_CTRL}) enable_cpu_extension(feature);
-    if (is_amd) for (unsigned feature : {BX_ISA_AMD, BX_ISA_SPEC_CTRL_AMD}) enable_cpu_extension(feature);
+    for (unsigned feature : {BX_ISA_X87, BX_ISA_486, BX_ISA_PENTIUM, BX_ISA_MSR, BX_ISA_P6, BX_ISA_LONG_MODE, BX_ISA_XAPIC, BX_ISA_DEBUG_EXTENSIONS}) enable_cpu_extension(feature);
+    // The two makers found different ways to say the same, and Bochs takes one of them.
+    enable_cpu_extension(is_amd ? BX_ISA_SPEC_CTRL_AMD : BX_ISA_SPEC_CTRL);
+    if (is_amd) enable_cpu_extension(BX_ISA_AMD);
     has(one.edx, 1, BX_ISA_VME), has(one.edx, 3, BX_ISA_PSE), has(one.edx, 6, BX_ISA_PAE), has(one.edx, 11, BX_ISA_SYSENTER_SYSEXIT);
     if (!is_amd) has(one.edx, 11, BX_ISA_SYSENTER_SYSEXIT_LONGMODE);
     has(one.edx, 12, BX_ISA_MTRR), has(one.edx, 13, BX_ISA_PGE), has(one.edx, 16, BX_ISA_PAT), has(one.edx, 19, BX_ISA_CLFLUSH);

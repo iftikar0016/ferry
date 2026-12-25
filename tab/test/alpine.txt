@@ -1,0 +1,8 @@
+# A few commands for a machine made with proof/witness.sh, for sh. An AMD server's machines are tried with them too.
+grep -m1 vendor /proc/cpuinfo; grep -m1 "model name" /proc/cpuinfo; uname -r
+cat /dev/shm/count; sleep 1; cat /dev/shm/count
+sha256sum -c /dev/shm/sums
+seq 1 3; echo b a | tr ' ' '\n' | sort; seq 1 20000 | sha256sum
+echo 3 > /proc/sys/vm/drop_caches; apk --version; awk 'BEGIN { print sin(1), 2 ^ 0.5 }'
+dmesg | grep -ciE 'oops|bug:|panic'
+awk '{ if ($2 != NR) bad = 1 } END { print bad ? "BROKEN" : "log whole", NR }' /root/log
