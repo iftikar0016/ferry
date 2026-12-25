@@ -217,6 +217,16 @@ impl Landing<'_> {
             (state, assets, fetched, self.since.elapsed(), None)
         };
         say::step("filled");
+        if early {
+            // Virtax remembers what it was asked for meanwhile, and would do it now, in the middle of this.
+            let now = self.client.machine(&empty.id).get().await?;
+            if now.wanted != virtax::Phase::Running || now.moving.is_some() {
+                bail!(
+                    "somebody asked virtax to hold, hibernate, stop or move {} while it was still arriving. It is not here, and nothing of it was kept: land it again",
+                    now.name
+                );
+            }
+        }
         dock.fill(Filled { state, assets });
         let point = self
             .client
@@ -325,14 +335,21 @@ impl Landing<'_> {
         };
         anyhow::ensure!(arriving.is_whole(), "not all of its memory has arrived");
         say::step("all of it is here");
-        // Read once while it runs, so that the module has every page when it is read again.
-        tokio::task::block_in_place(|| early.over.memory().touch())?;
-        say::step("read once");
         let still = self.since.elapsed();
         let state = runs.hold().await?;
         say::step("held still");
-        let changed = tokio::task::block_in_place(|| arriving.memory().become_like(early.over.memory()))?;
-        say::step(&format!("{changed} pages it changed are laid"));
+        let changed = tokio::task::block_in_place(|| -> Result<u64> {
+            let changed = arriving.memory().copy(early.over.memory(), &early.over.changed()?)?;
+            say::step("what it changed is laid");
+            // For tests: every page of both is compared, which holds the machine still for longer.
+            if std::env::var_os("FERRY_PROVE").is_some() {
+                let differed = arriving.memory().become_like(early.over.memory())?;
+                anyhow::ensure!(differed == 0, "{differed} pages were not laid as they are");
+                say::step("proved: both memories are the same");
+            }
+            Ok(changed)
+        })?;
+        say::step(&format!("{changed} pages were changed"));
         Ok((state, assets, first + disks + more, began, still, early))
     }
 

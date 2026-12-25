@@ -49,6 +49,7 @@ node "$here/slow.mjs" $place 7700 "$mbit" /tmp/cut & server=$!; trap 'kill $serv
 echo "0. as it is today, over the same line"
 ferry land "$slow" --as plain --json 2> /dev/null | tee /tmp/plain.json; whole "$(of plain)" "the one that waited for everything"
 
+export FERRY_PROVE=1
 echo "1. it runs early, and nothing can be taken of it before it is here"
 if start one; then
   asked=$(date +%s%3N); for _ in $(seq 60); do said=$(inside "$early" 'cat /dev/shm/count; uname -n' 20); grep -q "$secret" <<<"$said" && break; sleep 0.25; done
@@ -57,7 +58,7 @@ if start one; then
   said=$(timeout 20 vx --json machine capture "$early" --name too-early 2>&1); point=$(id <<<"$said" 2> /dev/null)
   sleep 2; echo "  asked to capture, virtax says of the point: $(vx --json point list | jq -c --arg id "$point" '[.. | objects | select(.id? == $id)][0] | {phase, state, waiting, layers}' | cut -c1-300)"
   still_arriving
-  finish; echo "  $(cat /tmp/done.json)"; grep -E 'here$|once$|still$|laid$|captured|kept|runs$' /tmp/said | sed 's/^/  /'; [ $code = 0 ] || wrong "it did not land: $(tail -4 /tmp/said | tr '\n' ' ')"
+  finish; echo "  $(cat /tmp/done.json)"; grep -E 'here$|once$|still$|laid$|changed$|captured|kept|runs$' /tmp/said | sed 's/^/  /'; [ $code = 0 ] || wrong "it did not land: $(tail -4 /tmp/said | tr '\n' ' ')"
   whole "$(of one)" "the one that ran early"
   if timeout 60 vx point wait "$point" > /dev/null 2>&1; then
     # It was taken later, once ferry let it: then it must be whole.
@@ -68,9 +69,11 @@ if start one; then
 fi
 nothing_left
 
+unset FERRY_PROVE
 for what in hibernate pause; do
   echo "1. asked to $what while it arrives"
   if start "$what"; then
+    for _ in $(seq 60); do said=$(inside "$early" 'cat /dev/shm/count' 20); grep -q "$secret" <<<"$said" && break; sleep 0.25; done
     said=$(timeout 6 vx machine $what "$early" --wait 2>&1); echo "  virtax says ($?): $(tr '\n' ' ' <<<"$said" | cut -c1-260)"; still_arriving
     finish; echo "  $(cat /tmp/done.json) $(grep '^ferry' /tmp/said)"
     if [ $code = 0 ]; then whole "$(of "$what")" "the one asked to $what too early"; else

@@ -7,7 +7,7 @@
 set -uo pipefail
 rm -f /tmp/asked-again
 here=$(cd "$(dirname "$0")" && pwd) links=$1 STAYS=${STAYS:-420} landed=0 refused=0 failed=0 number=0
-as_root() { sudo --preserve-env=VIRTAX_API,VIRTAX_API_KEY,FERRY_STEPS "$@"; }
+as_root() { sudo --preserve-env=VIRTAX_API,VIRTAX_API_KEY,FERRY_STEPS,FERRY_PROVE "$@"; }
 # Asks something in a machine. A worker gives a machine that comes from another version of virtax its own init, once,
 # in the first seconds; what is asked in that very moment gets no answer and is asked again.
 inside() {

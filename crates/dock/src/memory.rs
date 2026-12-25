@@ -106,6 +106,16 @@ struct Named {
     reserved: u32,
 }
 
+#[repr(C)]
+struct Holds {
+    layer: Name,
+    runs: u64,
+    capacity: u64,
+    count: u64,
+    failure: u32,
+    reserved: u32,
+}
+
 const LAYERS: usize = 64;
 /// How much is compared at once.
 const PART: usize = 4 << 20;
@@ -113,6 +123,7 @@ const PART: usize = 4 << 20;
 nix::ioctl_readwrite!(import_layer, b'x', 1, Import);
 nix::ioctl_readwrite!(create_region, b'x', 2, Create);
 nix::ioctl_readwrite!(map_region, b'x', 4, Map);
+nix::ioctl_readwrite!(holds_layer, b'x', 8, Holds);
 nix::ioctl_readwrite!(remove_region, b'x', 9, Named);
 nix::ioctl_readwrite!(forget_layer, b'x', 10, Named);
 nix::ioctl_readwrite!(read_pages, b'x', 14, Read);
@@ -242,6 +253,30 @@ impl Over {
     pub fn memory(&self) -> &Memory {
         &self.memory
     }
+
+    /// Where it holds pages of its own: everything that was written since it was made. All else is as in the file.
+    ///
+    /// # Errors
+    ///
+    /// When the module refuses.
+    pub fn changed(&self) -> Result<Vec<(u64, u64)>> {
+        let most = usize::try_from(self.memory.size / PAGE as u64 / 2 + 1)?;
+        let mut runs = vec![Pages::default(); most];
+        let mut asked = Holds {
+            layer: named(&format!("{}-own", self.name))?,
+            runs: runs.as_mut_ptr() as u64,
+            capacity: most as u64,
+            count: 0,
+            failure: 0,
+            reserved: 0,
+        };
+        // SAFETY: the module writes at most `capacity` runs where `runs` points, which outlives the call.
+        unsafe { holds_layer(self.memory.module.as_raw_fd(), &mut asked) }
+            .context("the module does not say what the machine wrote")?;
+        ensure!(asked.failure == 0, "the module does not say what the machine wrote: failure {}", asked.failure);
+        runs.truncate(usize::try_from(asked.count)?);
+        Ok(runs.into_iter().map(|run| (run.from, run.size)).collect())
+    }
 }
 
 fn forget(module: &File, name: Name) {
@@ -364,13 +399,22 @@ impl Memory {
         Ok(())
     }
 
-    /// Reads all of it once, for nothing but to have the module fetch every page.
+    /// Lays what `other` holds at `runs` here, zeros too, and answers how many pages that were.
     ///
     /// # Errors
     ///
     /// When the module refuses.
-    pub fn touch(&self) -> Result<()> {
-        self.each_part(|from, size, buffer| self.read(from, &mut buffer[..size]).map(|()| 0)).map(|_| ())
+    pub fn copy(&self, other: &Self, runs: &[(u64, u64)]) -> Result<u64> {
+        let (mut buffer, mut pages) = (vec![0; PART], 0);
+        for (from, size) in runs {
+            for at in (*from..from + size).step_by(PART) {
+                let part = &mut buffer[..PART.min(usize::try_from(from + size - at)?)];
+                other.read(at, part)?;
+                self.write(at, part)?;
+                pages += (part.len() / PAGE) as u64;
+            }
+        }
+        Ok(pages)
     }
 
     /// Makes this memory hold what `other` holds, page for page, and answers how many pages differed. Nothing may run
@@ -472,6 +516,7 @@ mod tests {
         assert_eq!(size_of::<Import>(), 4168);
         assert_eq!(size_of::<Create>(), 8928);
         assert_eq!(size_of::<Map>(), 144);
+        assert_eq!(size_of::<Holds>(), 96);
         assert_eq!(size_of::<Named>(), 72);
     }
 }
