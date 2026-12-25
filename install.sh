@@ -19,5 +19,6 @@ curl -fsSL -o "$work/ferry.tar.gz" "$from/ferry.tar.gz" || fail "$from has no fe
 curl -fsSL -o "$work/SHA256SUMS" "$from/SHA256SUMS" || fail "$from has no SHA256SUMS"
 (cd "$work" && grep ' ferry.tar.gz$' SHA256SUMS | sha256sum -c --quiet) || fail "what came is not what was given out"
 rm -rf /usr/local/lib/ferry
-tar xzf "$work/ferry.tar.gz" --no-same-owner -C /usr/local
+# The folders that are there stay as they are.
+tar xzf "$work/ferry.tar.gz" --no-same-owner --no-overwrite-dir -C /usr/local
 ferry --version

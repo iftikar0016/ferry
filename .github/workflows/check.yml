@@ -38,7 +38,8 @@ jobs:
           cp tab/page/* out/web/machine.js whole/lib/ferry/page/
           gzip -9n < out/web/machine.wasm > whole/lib/ferry/page/machine.z
           gzip -9n < target/wasm32-unknown-unknown/page/ferry_page.wasm > whole/lib/ferry/page/page.z
-          whole/bin/ferry --version && find whole -type f | xargs ls -l && tar czf ferry.tar.gz -C whole .
+          cp LICENSE tab/LICENSE.bochs whole/lib/ferry/
+          whole/bin/ferry --version && find whole -type f | xargs ls -l && tar czf ferry.tar.gz -C whole bin lib
       - uses: actions/cache/save@v4
         if: always()
         with: { path: "~/.cargo/registry\ntarget", key: "check-${{ github.sha }}" }
