@@ -1,5 +1,6 @@
 //! Pushing: a running machine is captured, read whole while it runs on, and becomes a link.
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant, UNIX_EPOCH};
@@ -173,6 +174,8 @@ async fn carry(
 
 /// How long a copy of the machine may run to show what it needs first, and how many pages of that are kept.
 const LEARNS: Duration = Duration::from_secs(20);
+/// How fast the clocks of the copies go.
+const PACES: [f64; 3] = [1.0, 2.0, 4.0];
 const MOST_FIRST: usize = 12_000;
 
 /// Reads every part of the held machine into the bill.
@@ -196,20 +199,23 @@ async fn read(held: &Held, bill: &mut Bill, loader: &mut Loader) -> Result<()> {
         disks.push((name.clone(), disk.size(), Arc::new(Mutex::new(disk))));
     }
 
-    // A copy runs while the machine is read. Pages know one processor alone so far.
-    let learning = learner().filter(|_| bill.head.machine.cpus == 1).map(|program| {
-        let mut sources = vec![
-            Source { name: String::new(), size: memory.size(), reads: from_memory(&memory) },
-            Source { name: String::new(), size: assets.len() as u64, reads: from_bytes(&assets) },
-        ];
-        sources.extend(disks.iter().map(|(name, size, disk)| Source {
-            name: name.clone(),
-            size: *size,
-            reads: from_disk(disk),
-        }));
-        let state = bytes.to_vec();
-        tokio::spawn(async move { learn(&program, &state, sources, LEARNS).await })
-    });
+    // Copies run while the machine is read. Pages know one processor alone so far.
+    let mut learning = Vec::new();
+    if let Some(program) = learner().filter(|_| bill.head.machine.cpus == 1) {
+        for pace in PACES {
+            let mut sources = vec![
+                Source { name: String::new(), size: memory.size(), reads: from_memory(&memory) },
+                Source { name: String::new(), size: assets.len() as u64, reads: from_bytes(&assets) },
+            ];
+            sources.extend(disks.iter().map(|(name, size, disk)| Source {
+                name: name.clone(),
+                size: *size,
+                reads: from_disk(disk),
+            }));
+            let (program, state) = (program.clone(), bytes.to_vec());
+            learning.push(tokio::spawn(async move { learn(&program, &state, sources, pace, LEARNS).await }));
+        }
+    }
 
     // Which part of the bill each source of the learner is.
     let mut numbers = vec![u32::MAX; 2];
@@ -236,13 +242,19 @@ async fn read(held: &Held, bill: &mut Bill, loader: &mut Loader) -> Result<()> {
     }
     say::step("its disks are read");
 
-    if let Some(learning) = learning {
-        // Without it the link works as well, and only starts more slowly in a page.
+    let (mut learned, mut failed) = (Vec::new(), None);
+    for learning in learning {
         match learning.await? {
-            Ok(learned) => bill.head.first = first(loader, bytes, &learned, &numbers)?,
-            Err(error) => eprintln!("What {} needs first is not learned: {error:#}", bill.head.machine.name),
+            Ok(one) => learned.push(one),
+            Err(error) => failed = Some(error),
         }
+    }
+    if !learned.is_empty() {
+        bill.head.first = first(loader, bytes, &learned, &numbers)?;
         say::step("what it needs first is learned");
+    } else if let Some(error) = failed {
+        // Without it the link works as well, and only starts more slowly in a page.
+        eprintln!("What {} needs first is not learned: {error:#}", bill.head.machine.name);
     }
     for (_, _, disk) in disks {
         if let Some(disk) = Arc::into_inner(disk) {
@@ -276,27 +288,24 @@ fn from_disk(disk: &Arc<Mutex<Disk>>) -> Reads {
     Box::new(move |at, into| disk.lock().unwrap_or_else(PoisonError::into_inner).read(at, into))
 }
 
-/// Has the state and the pages the copy touched sent in files of their own: what it takes until a shell is open, and
-/// what was touched after that. Each is in order, so that it presses well.
-fn first(loader: &mut Loader, state: &[u8], learned: &Learned, numbers: &[u32]) -> Result<Vec<First>> {
-    let named = |pages: &[(u32, u32)]| {
-        let mut named: Vec<(PageAt, &[u8])> = Vec::new();
-        named.extend(pages.iter().filter_map(|page| {
-            Some((PageAt { part: *numbers.get(page.0 as usize)?, at: page.1 }, learned.holds(*page)?))
-        }));
-        named
-    };
-    let (opened, looked) = learned.pages.split_at(learned.opened.min(learned.pages.len()));
-    let states = state.chunks(PAGE).zip(0..).map(|(holds, at)| (PageAt { part: 0, at }, holds));
-    let mut files = vec![states.chain(named(opened)).collect::<Vec<_>>(), named(looked)];
-    files.retain(|pages| !pages.is_empty());
-    files
+/// Has the state and the pages that any copy touched sent in files of their own: what it takes until a shell is open,
+/// and what was touched after that. Each is in order, so that it presses well.
+fn first(loader: &mut Loader, state: &[u8], learned: &[Learned], numbers: &[u32]) -> Result<Vec<First>> {
+    let (mut opened, mut looked): (BTreeMap<PageAt, &[u8]>, BTreeMap<PageAt, &[u8]>) = Default::default();
+    opened.extend(state.chunks(PAGE).zip(0..).map(|(holds, at)| (PageAt { part: 0, at }, holds)));
+    for one in learned {
+        let named = |page: &(u32, u32)| {
+            Some((PageAt { part: *numbers.get(page.0 as usize)?, at: page.1 }, one.holds(*page)?))
+        };
+        let (before, after) = one.pages.split_at(one.opened.min(one.pages.len()));
+        opened.extend(before.iter().filter_map(named).take(MOST_FIRST));
+        looked.extend(after.iter().filter_map(named).take(MOST_FIRST));
+    }
+    looked.retain(|page, _| !opened.contains_key(page));
+    [opened, looked]
         .into_iter()
-        .map(|mut pages| {
-            pages.truncate(MOST_FIRST);
-            pages.sort_unstable_by_key(|(page, _)| *page);
-            loader.first(&pages)
-        })
+        .filter(|pages| !pages.is_empty())
+        .map(|pages| loader.first(&pages.into_iter().collect::<Vec<_>>()))
         .collect()
 }
 

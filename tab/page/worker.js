@@ -4,8 +4,10 @@ import make from "./machine.js";
 import { Inside } from "./inside.js";
 
 const PIECE = 65536, PAGE = 4096;
-/// How much of a pack is fetched when one piece of it is needed: what lies beside it is often needed next.
-const AHEAD = 256 << 10;
+/// When one piece of a pack is needed, what lies beside it is often needed next. This much comes with it: what the line
+/// brings in a quarter of a second, within bounds.
+let along = 128 << 10;
+const measured = (bytes, milliseconds) => { if (bytes > 1 << 16) along = Math.min(Math.max(bytes / milliseconds * 250, 32 << 10), 2 << 20); };
 const encoder = new TextEncoder(), decoder = new TextDecoder();
 const say = (what, more = {}, moved = []) => postMessage({ what, ...more }, moved);
 
@@ -77,7 +79,7 @@ class Packs {
   now(pack, from, until) {
     const found = this.found(pack, from, until);
     if (found) return found;
-    const end = Math.min(Math.max(until, from + AHEAD), this.packs[pack].size);
+    const end = Math.min(Math.max(until, from + Math.round(along)), this.packs[pack].size);
     let why;
     for (let tries = 0; tries < 5; tries++) {
       try {
@@ -108,7 +110,7 @@ class Packs {
 const got = async (url, came) => {
   const answer = await fetch(url);
   if (!answer.ok) throw new Error(answer.status === 404 ? "there is no such machine here" : `${url}: the server answers ${answer.status}`);
-  const parts = [];
+  const parts = [], since = performance.now();
   let size = 0;
   for (const reader = answer.body.getReader(); ;) {
     const { done, value } = await reader.read();
@@ -116,6 +118,7 @@ const got = async (url, came) => {
     parts.push(value);
     came?.(parts, size += value.length);
   }
+  measured(size, performance.now() - since);
   return joined(parts);
 };
 const joined = (parts) => {
@@ -188,9 +191,11 @@ async function open({ base, name, key }) {
       WebAssembly.instantiateStreaming(code, imports).then(({ instance, module }) => done(instance, module), failed);
       return {};
     },
+    stood: 0,
     piece: (part, at, into) => {
-      const [pack, from, size] = laid[part].at.get(at);
+      const since = performance.now(), [pack, from, size] = laid[part].at.get(at);
       machine.HEAPU8.set(reader.piece(laid[part].index, at, packs.now(pack, from, from + size)), into);
+      machine.stood += performance.now() - since;
       brought++;
       touched.push(part, at);
     },
@@ -233,7 +238,13 @@ async function open({ base, name, key }) {
   });
   say("runs", { pieces: laid.map((part) => [...part.at.keys()]), sizes: laid.map((part) => part.size) });
   loop();
-  // What was touched later, when the machine was tried at its push, comes while it runs.
+  // What was touched later, when the machine was tried at its push, comes once it has had its first look around: until
+  // then the line is for what it waits for.
+  for (let quiet = 0, tries = 0; quiet < 4 && tries < 150; tries++) {
+    const count = machine._ferry_count();
+    await new Promise((done) => setTimeout(done, 100));
+    quiet = machine._ferry_count() - count < 2e6 ? quiet + 1 : 0;
+  }
   for (let which = 1; which < ahead.length && !off; which++) {
     ahead[which].here = got(ahead[which].url);
     await give(which);
@@ -249,8 +260,8 @@ function loop() {
   clearTimeout(rests);
   if (off) return;
   try {
-    const since = performance.now(), rest = machine._ferry_run(12);
-    busy += performance.now() - since;
+    const since = performance.now() - machine.stood, rest = machine._ferry_run(12);
+    busy += performance.now() - machine.stood - since;
     if (rest < 0) { off = true; say("off"); return; }
     if (rest > 1) rests = setTimeout(loop, rest);
     else turn.port2.postMessage(0);

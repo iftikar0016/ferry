@@ -60,6 +60,8 @@ void Part::bring(u32 page) {
       if (missing_[piece] >> i & 1) memcpy(into + i * PAGE, bytes + i * PAGE, PAGE);
   }
   missing_[piece] = 0;
+  // That may have taken long: whoever runs the machine gets a turn before it goes on.
+  leave();
 }
 
 void Part::read(u64 at, u8 *into, u64 size) {

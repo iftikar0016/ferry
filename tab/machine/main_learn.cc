@@ -1,6 +1,7 @@
 // The board for `ferry push`: it runs a copy of the machine for a moment while ferry holds it, as a tab would, to learn
 // which pages the machine needs first. ferry starts this program and talks to it over the socket at its standard input,
-// in frames: four numbers of 32 bits (what, two more by what it is, the size) and so many bytes.
+// in frames: four numbers of 32 bits (what, two more by what it is, the size) and so many bytes. Its one argument is the
+// pace of the machine's clock.
 #include <poll.h>
 #include <sys/mman.h>
 #include <sys/random.h>
@@ -36,6 +37,9 @@ struct Frame {
 };
 
 std::deque<Frame> waiting;
+/// How much faster the machine's clock goes than this computer's. Seen from inside, a clock that goes twice as fast is a
+/// processor half as fast, and a machine does things in another order then.
+double pace = 1;
 std::vector<u32> touched;
 /// The piece that came last: its pages are touched one after another.
 u32 last_part = ~0u, last_piece = ~0u;
@@ -92,7 +96,7 @@ void host_piece(u32 part, u32 piece, u8 *into) {
   }
 }
 double host_now() {
-  return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count();
+  return pace * std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count();
 }
 double host_time() { return double(time(nullptr)) * 1000; }
 void host_said(const u8 *, u32) {}
@@ -105,7 +109,8 @@ void host_failed(const char *words) {
 }
 void host_random(u8 *into, u32 size) { if (getentropy(into, size)) abort(); }
 
-int main() {
+int main(int count, char **words) {
+  if (count > 1) pace = std::max(0.1, atof(words[1]));
   std::vector<u8> saved;
   std::vector<std::unique_ptr<Part>> parts;
   std::vector<std::string> names;
@@ -155,6 +160,6 @@ int main() {
           return 0;
       }
     }
-    rest = powered_off ? 1000 : std::max(0.0, processors_run(5));
+    rest = powered_off ? 1000 : std::max(0.0, processors_run(5 * pace)) / pace;
   }
 }

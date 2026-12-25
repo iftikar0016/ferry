@@ -111,14 +111,22 @@ impl Line {
 }
 
 /// Runs the machine with this `state` in `program` until a shell has opened and its web servers have answered, for `most`
-/// at the longest. `sources` are its memory, its assets and then its disks.
+/// at the longest. `sources` are its memory, its assets and then its disks. Its clock goes at `pace` times the usual,
+/// so that several copies do the same things in different orders: no two tabs are equally fast either.
 ///
 /// # Errors
 ///
 /// When it does not run there.
-pub async fn learn(program: &Path, state: &[u8], sources: Vec<Source>, most: Duration) -> Result<Learned> {
+pub async fn learn(
+    program: &Path,
+    state: &[u8],
+    sources: Vec<Source>,
+    pace: f64,
+    most: Duration,
+) -> Result<Learned> {
     let (ours, theirs) = UnixStream::pair()?;
     let mut command = Command::new(program);
+    command.arg(pace.to_string());
     command.stdin(Stdio::from(OwnedFd::from(theirs))).stdout(Stdio::null()).stderr(Stdio::null());
     // It runs what the machine runs, so it gets no more rights than anyone has.
     command.uid(65534).gid(65534).env_clear().current_dir("/");

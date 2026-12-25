@@ -1,7 +1,8 @@
 // The worker's side of machine/host.h: Emscripten links these into the module, which finds the real work in Module.
 addToLibrary({
   host_piece: (part, piece, into) => Module.piece(part, piece, into),
-  host_now: () => performance.now(),
+  // The machine's time stands still while it waits for a piece: its timers must not all come due meanwhile.
+  host_now: () => performance.now() - Module.stood,
   host_time: () => Date.now(),
   host_said: (at, size) => Module.said(HEAPU8.slice(at, at + size)),
   host_frame: (at, size) => Module.frame?.(HEAPU8.slice(at, at + size)),

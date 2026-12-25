@@ -7,12 +7,15 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 if (!isMainThread) {
   const file = (url) => fileURLToPath(String(url));
+  // A line like a slow one: DELAY milliseconds until an answer begins, and RATE bytes a millisecond from then on.
+  const delay = +(process.env.DELAY ?? 0), rate = +(process.env.RATE ?? Infinity);
   globalThis.postMessage = (message, moved) => parentPort.postMessage(message, moved);
   globalThis.onmessage = null;
   globalThis.fetch = async (url, { headers } = {}) => {
     if (!fs.existsSync(file(url))) return { ok: false, status: 404 };
     const range = /bytes=(\d+)-(\d+)/.exec(headers?.range ?? "");
     const bytes = range ? stretch(file(url), +range[1], +range[2] + 1) : new Uint8Array(fs.readFileSync(file(url)));
+    if (delay) await new Promise((done) => setTimeout(done, delay + bytes.length / rate));
     return new Response(bytes, { status: range ? 206 : 200, headers: { "content-type": /wasm$/.test(url) ? "application/wasm" : "application/octet-stream" } });
   };
   const stretch = (at, from, until) => {
@@ -24,7 +27,11 @@ if (!isMainThread) {
   globalThis.XMLHttpRequest = class {
     open(_, url) { this.url = url; }
     setRequestHeader(_, value) { [, this.from, this.until] = /bytes=(\d+)-(\d+)/.exec(value).map(Number); }
-    send() { this.status = 206; this.response = stretch(file(this.url), this.from, this.until + 1).buffer; }
+    send() {
+      this.status = 206;
+      this.response = stretch(file(this.url), this.from, this.until + 1).buffer;
+      if (delay) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, delay + this.response.byteLength / rate);
+    }
   };
   parentPort.on("message", (data) => globalThis.onmessage({ data }));
   await import(pathToFileURL(path.join(workerData.page, "worker.js")));
