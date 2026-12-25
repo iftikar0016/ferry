@@ -11,7 +11,7 @@ No program starts again. A counter counts on, a database keeps its clients, an o
 
 - **A running machine leaves its virtax cluster.** virtax moves machines between the workers of one cluster. As far as we know, no running machine had left one before.
 - **A real server goes on in a browser tab.** Other emulators in browsers start small systems made for them. This is an ordinary virtual machine that was running a moment ago, in the middle of its work.
-- **It starts before it has all arrived.** While a machine is pushed, a copy of it is tried out, to learn what a visitor needs first. A browser then fetches 3 to 8 MB to open a shell, out of up to 520. In another cluster, `ferry land --early` lets a machine run after its disks are there, while its memory still comes.
+- **It starts before it has all arrived.** While a machine is pushed, a copy of it is tried out, to learn what a visitor needs first. A browser then fetches 3 to 12 MB to open a shell, out of up to 520. In another cluster, `ferry land --early` lets a machine run after its disks are there, while its memory still comes.
 
 ## Try it on your own cluster
 
