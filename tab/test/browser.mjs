@@ -20,6 +20,7 @@ async function visit(number) {
       await press("Buy something");
       const inside = `document.querySelector(".view:not([hidden]) iframe")?.contentDocument`;
       took.shop = ((await until("shop", `return /-/.test(${inside}?.getElementById("badge")?.textContent ?? "") && performance.now()`)) / 1000).toFixed(1);
+      if (took.shop - took.shell > 10) console.log("   a slow shop:", await run(`return JSON.stringify([performance.now() | 0, ferry.asks.slice(0, 40).map((a) => a.join(" ")), ferry.notes])`));
       await run(`${inside}.querySelector("[data-what]").click()`);
       await until("order of mine", `return !!${inside}?.querySelector("tr.you")`);
       if (number === 1) await picture("shop");

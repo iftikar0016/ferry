@@ -99,7 +99,7 @@ const output = (command) => new Promise((done) => {
 // --- web servers inside the machine ----------------------------------------------------------------------------------
 
 /** One request to a port inside the machine, as the service worker asks for it. */
-const asks = [];
+const asks = [], notes = [];
 async function ask({ port, method, path, headers, body }) {
   const id = next++, notes = [Math.round(performance.now()), id, path, "asked"];
   asks.push(notes);
@@ -179,12 +179,14 @@ navigator.serviceWorker?.addEventListener("message", async ({ data, ports: [back
 /** What a port inside the machine serves, as a site in this page. */
 const sites = new Map();
 async function site(port) {
+  notes.push(["site", Math.round(performance.now())]);
   if (views.includes(sites.get(port))) return look(sites.get(port));
   const frame = node("iframe", { title: `What port ${port} of the machine serves` });
   const place = node("input", { value: "/", ariaLabel: "Path" });
   // A helper that has only just been put in place may lose the first thing it is asked, and then nothing arrives here.
   const go = (_, left = 6) => {
     const before = asks.length;
+    notes.push(["goes", Math.round(performance.now())]);
     frame.src = `${base}/~/${port}-${own}${place.value.startsWith("/") ? "" : "/"}${place.value}`;
     clearTimeout(again);
     again = setTimeout(() => { if (asks.length === before && left) go(null, left - 1); }, 1500);
@@ -192,7 +194,7 @@ async function site(port) {
   let again = 0;
   const form = node("form", { onsubmit: (event) => { event.preventDefault(); go(); } }, place, node("button", { type: "submit", textContent: "Go" }));
   sites.set(port, view(`Port ${port}`, node("div", { className: "site" }, form, frame), { closes: () => {} }));
-  try { await serves(); go(); } catch (error) { frame.replaceWith(message("No sites in this browser", error.message, true)); }
+  try { await serves(); notes.push(["served", Math.round(performance.now())]); go(); } catch (error) { frame.replaceWith(message("No sites in this browser", error.message, true)); }
 }
 
 /** The ports something listens on inside the machine. */
@@ -255,6 +257,7 @@ const heard = {
   },
   // Everything a copy touched when it was tried is here now, and it was asked the same things in the same order.
   settled: async () => {
+    notes.push(["settled", Math.round(performance.now())]);
     settles();
     for (const port of (await listening()).slice(0, 4))
       $("tabs").append(node("button", { type: "button", className: "more", textContent: `open port ${port}`, onclick: (event) => { event.target.remove(); site(port); } }));
@@ -279,7 +282,7 @@ const heard = {
 };
 worker.onmessage = ({ data }) => heard[data.what]?.(data);
 worker.onerror = (event) => heard.failed({ why: event.message || "The page's own code did not load." });
-window.ferry = { output, order, listening, asks };
+window.ferry = { output, order, listening, asks, notes };
 
 /** Buttons that do what a visitor could try first. */
 function tries(list) {
