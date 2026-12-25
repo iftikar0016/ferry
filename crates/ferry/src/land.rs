@@ -121,9 +121,18 @@ pub async fn land(args: Land) -> Result<()> {
     let name = args.name.clone().unwrap_or_else(|| bill.head.machine.name.clone());
 
     let mut traces = Traces::new(&client);
+    let landing = Landing {
+        client: &client,
+        here: &here,
+        store: &store,
+        link: &args.link,
+        bill: &bill,
+        network,
+        name: &name,
+        since,
+    };
     let landed = tokio::select! {
-        landed = Landing { client: &client, here: &here, store: &store, link: &args.link, bill: &bill, network, name: &name, since }
-            .land(bytes, args.keep_point, &mut traces) => landed,
+        landed = landing.land(bytes, args.keep_point, &mut traces) => landed,
         _ = tokio::signal::ctrl_c() => Err(anyhow!("stopped; the machine is not here")),
     };
     let removed = traces.remove().await.context("not everything ferry made in the cluster is removed");

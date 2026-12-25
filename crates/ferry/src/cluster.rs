@@ -141,11 +141,11 @@ pub async fn kept(client: &Client, id: &PointId) -> Result<()> {
 
 /// Waits until `id` runs, and says why when it does not within `most`.
 pub async fn running(client: &Client, id: &MachineId, most: Duration) -> Result<Machine> {
-    let until = client.machine(id).until(virtax::Phase::Running);
-    match tokio::time::timeout(most, until).await {
+    let machine = client.machine(id);
+    match tokio::time::timeout(most, machine.until(virtax::Phase::Running)).await {
         Ok(machine) => Ok(machine?),
         Err(_) => {
-            let waiting = client.machine(id).get().await?.waiting;
+            let waiting = machine.get().await?.waiting;
             bail!(
                 "the machine does not run after {} s: {}",
                 most.as_secs(),
