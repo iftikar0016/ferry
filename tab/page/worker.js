@@ -256,8 +256,9 @@ async function open({ base, name, key }) {
 
 // A turn right away costs nothing with a channel, where a timer would wait some milliseconds each time.
 const turn = new MessageChannel();
-turn.port1.onmessage = () => loop();
-let rests = 0, busy = 0;
+let rests = 0, busy = 0, turning = false;
+const soon = () => { if (!turning) { turning = true; turn.port2.postMessage(0); } };
+turn.port1.onmessage = () => { turning = false; loop(); };
 
 function loop() {
   clearTimeout(rests);
@@ -267,11 +268,11 @@ function loop() {
     busy += performance.now() - machine.stood - since;
     if (rest < 0) { off = true; say("off"); return; }
     if (rest > 1) rests = setTimeout(loop, rest);
-    else turn.port2.postMessage(0);
+    else soon();
   } catch (error) { failed(error); }
 }
 /** Something was put into the machine: it does not go on sleeping. */
-const wake = () => { if (!off && machine) { clearTimeout(rests); turn.port2.postMessage(0); } };
+const wake = () => { if (!off && machine) { clearTimeout(rests); soon(); } };
 
 let last = { at: 0, count: 0, busy: 0 };
 setInterval(() => {

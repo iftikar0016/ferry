@@ -6,12 +6,12 @@
 #                                 witness's secret; or the link and the word postgres
 set -uo pipefail
 here=$(cd "$(dirname "$0")" && pwd) links=$1 landed=0 refused=0 failed=0 number=0
-as_root() { sudo env VIRTAX_API="$VIRTAX_API" VIRTAX_API_KEY="$VIRTAX_API_KEY" "$@"; }
+as_root() { sudo --preserve-env=VIRTAX_API,VIRTAX_API_KEY,FERRY_STEPS "$@"; }
 inside() { timeout "${3:-60}" vx machine exec "$1" -- sh -c "$2" 2>&1 < /dev/null; }
 
 # Lands one link. When that takes longer than a minute, says what every thread of ferry waits for, and gives up.
 land() {
-  as_root FERRY_STEPS=1 ferry land "$1" --as "$2" --json < /dev/null &
+  FERRY_STEPS=1 as_root ferry land "$1" --as "$2" --json < /dev/null &
   local started=$! tries pid
   for tries in $(seq 1 600); do
     kill -0 $started 2> /dev/null || { wait $started; return; }

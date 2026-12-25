@@ -95,7 +95,7 @@ The page itself adds 0.6 MB.
 ## What does not work yet
 
 - **A machine has to be made ready first**, which restarts it once, or its processor has to be much like the one it lands on. Most servers show a machine more than others have.
-- **In a tab:** one processor alone, no network to the outside, and about a twentieth of a server's speed. What needs a real processor's speed, like a build of a large program, takes its time there.
+- **In a tab:** one processor alone, no network to the outside, and 30 to 60 times slower than on the server: four small jobs that took 0.09 to 0.26 s there took 3.4 to 10 s in the tab. A shell, a small web server and a database answer well. A build of a large program does not.
 - Ferry runs on the worker the machine is on, as root.
 - Machines with their memory in more than one region (grown while they ran) are refused.
 - Secrets that come from a cluster's secret store stay behind as entries, and `land` names them. What of them is in the machine's memory comes along.
