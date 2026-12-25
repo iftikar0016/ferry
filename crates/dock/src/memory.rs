@@ -67,9 +67,160 @@ struct Pages {
     size: u64,
 }
 
+#[repr(C)]
+struct Import {
+    layer: Name,
+    from: [u8; 4096],
+    failure: u32,
+    reserved: u32,
+}
+
+#[repr(C)]
+struct Create {
+    size: u64,
+    depth: u32,
+    failure: u32,
+    over: [Name; LAYERS],
+    own: Name,
+    missing: Name,
+    region: Name,
+    region_size: u64,
+    region_depth: u32,
+    reserved: u32,
+    chain: [[u8; 72]; LAYERS],
+}
+
+#[repr(C)]
+struct Map {
+    region: Name,
+    into: Name,
+    at: u64,
+    failure: u32,
+    reserved: u32,
+}
+
+#[repr(C)]
+struct Named {
+    name: Name,
+    failure: u32,
+    reserved: u32,
+}
+
+const LAYERS: usize = 64;
+
+nix::ioctl_readwrite!(import_layer, b'x', 1, Import);
+nix::ioctl_readwrite!(create_region, b'x', 2, Create);
+nix::ioctl_readwrite!(map_region, b'x', 4, Map);
+nix::ioctl_readwrite!(remove_region, b'x', 9, Named);
+nix::ioctl_readwrite!(forget_layer, b'x', 10, Named);
 nix::ioctl_readwrite!(read_pages, b'x', 14, Read);
 nix::ioctl_readwrite!(write_pages, b'x', 15, Write);
 nix::ioctl_readwrite!(list_regions, b'x', 16, Regions);
+
+fn named(text: &str) -> Result<Name> {
+    let mut name = [0; 64];
+    ensure!(!text.is_empty() && text.len() < name.len(), "{text:?} is no name for the module");
+    name[..text.len()].copy_from_slice(text.as_bytes());
+    Ok(name)
+}
+
+fn device() -> Result<File> {
+    OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(DEVICE)
+        .with_context(|| format!("cannot open {DEVICE}: ferry runs as root on a virtax worker"))
+}
+
+/// A memory of ferry's own, laid over a file: a page nobody has written is read from there when it is first touched.
+/// It is removed with this.
+pub struct Over {
+    memory: Memory,
+    name: String,
+    layer: Name,
+}
+
+impl Over {
+    /// Makes one of `size` bytes called `name`.
+    ///
+    /// # Errors
+    ///
+    /// When the module refuses.
+    pub fn new(name: &str, file: &std::path::Path, size: u64) -> Result<Self> {
+        let (module, layer) = (device()?, named(&format!("{name}-below"))?);
+        let mut asked = Box::new(Import { layer, from: [0; 4096], failure: 0, reserved: 0 });
+        let path = file.as_os_str().as_encoded_bytes();
+        ensure!(path.len() < asked.from.len(), "the path is too long");
+        asked.from[..path.len()].copy_from_slice(path);
+        // SAFETY: the module reads and writes the structure alone, which outlives the call.
+        unsafe { import_layer(module.as_raw_fd(), &mut *asked) }.context("the module does not take the file")?;
+        ensure!(asked.failure == 0, "the module does not take the file: failure {}", asked.failure);
+
+        let mut asked = Box::new(Create {
+            size,
+            depth: 1,
+            failure: 0,
+            over: [[0; 64]; LAYERS],
+            own: named(&format!("{name}-own"))?,
+            missing: [0; 64],
+            region: [0; 64],
+            region_size: 0,
+            region_depth: 0,
+            reserved: 0,
+            chain: [[0; 72]; LAYERS],
+        });
+        asked.over[0] = layer;
+        // SAFETY: as above.
+        let made = unsafe { create_region(module.as_raw_fd(), &mut *asked) };
+        if made.is_err() || asked.failure != 0 {
+            forget(&module, layer);
+            bail!("the module makes no memory over the file: {made:?}, failure {}", asked.failure);
+        }
+        let over = Self {
+            memory: Memory { module, region: asked.region, size },
+            name: name.to_owned(),
+            layer,
+        };
+        let mut asked = Map { region: over.memory.region, into: named(name)?, at: 0, failure: 0, reserved: 0 };
+        // SAFETY: as above.
+        unsafe { map_region(over.memory.module.as_raw_fd(), &mut asked) }.context("the module does not name the memory")?;
+        ensure!(asked.failure == 0, "the module does not name the memory: failure {}", asked.failure);
+        Ok(over)
+    }
+
+    /// What a monitor calls it.
+    #[must_use]
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    #[must_use]
+    pub fn memory(&self) -> &Memory {
+        &self.memory
+    }
+}
+
+fn forget(module: &File, name: Name) {
+    let mut asked = Named { name, failure: 0, reserved: 0 };
+    // SAFETY: the module reads and writes the structure alone, which outlives the call.
+    let _ = unsafe { forget_layer(module.as_raw_fd(), &mut asked) };
+}
+
+impl Drop for Over {
+    fn drop(&mut self) {
+        // A monitor that was just ended lets go of the memory a moment later.
+        for _ in 0..500 {
+            let mut asked = Named { name: self.memory.region, failure: 0, reserved: 0 };
+            // SAFETY: as above.
+            let done = unsafe { remove_region(self.memory.module.as_raw_fd(), &mut asked) };
+            if done.is_err() || asked.failure != 7 {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        forget(&self.memory.module, self.layer);
+    }
+}
 
 /// The memory of one machine that nothing runs in.
 pub struct Memory {
@@ -99,11 +250,7 @@ impl Memory {
     ///
     /// When the module is not there, or the memory is made of several regions, which ferry cannot carry.
     pub fn of(name: &str) -> Result<Self> {
-        let module = OpenOptions::new()
-            .read(true)
-            .write(true)
-            .open(DEVICE)
-            .with_context(|| format!("cannot open {DEVICE}: ferry runs as root on a virtax worker"))?;
+        let module = device()?;
         let mut found: Vec<Listed> = Vec::new();
         let mut from = 0;
         loop {
@@ -193,6 +340,49 @@ impl Memory {
         Ok(())
     }
 
+    /// Reads all of it once, for nothing but to have the module fetch every page.
+    ///
+    /// # Errors
+    ///
+    /// When the module refuses.
+    pub fn touch(&self) -> Result<()> {
+        let mut into = vec![0; 4 << 20];
+        for from in (0..self.size).step_by(into.len()) {
+            let size = into.len().min(usize::try_from(self.size - from)?);
+            self.read(from, &mut into[..size])?;
+        }
+        Ok(())
+    }
+
+    /// Makes this memory hold what `other` holds, page for page, and answers how many pages differed. Nothing may run
+    /// in either.
+    ///
+    /// # Errors
+    ///
+    /// When the module refuses.
+    pub fn become_like(&self, other: &Self) -> Result<u64> {
+        const STEP: usize = 4 << 20;
+        ensure!(self.size == other.size, "the two memories are not equally large");
+        let (mut ours, mut theirs, mut differed) = (vec![0; STEP], vec![0; STEP], 0);
+        for from in (0..self.size).step_by(STEP) {
+            let size = STEP.min(usize::try_from(self.size - from)?);
+            let (ours, theirs) = (&mut ours[..size], &mut theirs[..size]);
+            self.read(from, ours)?;
+            other.read(from, theirs)?;
+            if ours == theirs {
+                continue;
+            }
+            for (at, (our, their)) in ours.chunks(PAGE).zip(theirs.chunks(PAGE)).enumerate() {
+                if our != their {
+                    // Zeros too: something else was here.
+                    self.write(from + (at * PAGE) as u64, their)?;
+                    differed += 1;
+                }
+            }
+        }
+        Ok(differed)
+    }
+
     fn write(&self, from: u64, pages: &[u8]) -> Result<()> {
         let mut done = 0;
         while done < pages.len() {
@@ -234,5 +424,9 @@ mod tests {
         assert_eq!(size_of::<Write>(), 104);
         assert_eq!(size_of::<Listed>(), 224);
         assert_eq!(size_of::<Regions>(), 40);
+        assert_eq!(size_of::<Import>(), 4168);
+        assert_eq!(size_of::<Create>(), 8928);
+        assert_eq!(size_of::<Map>(), 144);
+        assert_eq!(size_of::<Named>(), 72);
     }
 }
