@@ -5,6 +5,7 @@ mod land;
 mod links;
 mod load;
 mod push;
+mod ready;
 mod save;
 mod say;
 mod serve;
@@ -27,6 +28,8 @@ struct Ferry {
 
 #[derive(Subcommand)]
 enum Does {
+    /// Makes a machine ready to travel: restarts it with a processor that nearly every server has
+    Ready(ready::Ready),
     /// Makes a link of a running machine, which runs on
     Push(push::Push),
     /// Lets the machine of a link go on in this cluster
@@ -74,6 +77,7 @@ fn main() -> ExitCode {
 fn run(ferry: Ferry) -> Result<()> {
     let runtime = tokio::runtime::Builder::new_multi_thread().enable_all().build()?;
     match ferry.does {
+        Does::Ready(args) => runtime.block_on(ready::ready(args)),
         Does::Push(args) => runtime.block_on(push::push(args)),
         Does::Land(args) => runtime.block_on(land::land(args)),
         Does::Look { link, json } => look(&link, json),

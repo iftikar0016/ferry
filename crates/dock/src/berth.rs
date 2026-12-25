@@ -98,6 +98,17 @@ impl Berth {
         }
     }
 
+    /// Puts another monitor's socket under this path for good, and ends the one that was here.
+    pub fn hand_over(&mut self, monitor: &Path) -> Result<()> {
+        self.end_monitor();
+        std::fs::rename(monitor, &self.path).context("the machine's own monitor cannot take its place")
+    }
+
+    /// The process of the monitor that was here.
+    pub fn monitor(&self) -> Option<i32> {
+        listener_of(&self.aside).map(Pid::as_raw)
+    }
+
     /// Whether the worker has ended the process that listens here.
     pub fn is_ended(&mut self) -> bool {
         matches!(self.post.try_wait(), Ok(Some(_)))

@@ -163,9 +163,9 @@ pub fn here() -> Result<Shown> {
 /// What a machine that was shown `machine` lacks on a worker that has `here`, in words; nothing when it can go on.
 #[must_use]
 pub fn lacks(machine: &Shown, here: &Shown) -> Vec<String> {
-    if machine.vendor != here.vendor {
+    if machine.vendor != here.vendor && !crate::is_ready(machine) {
         return vec![format!(
-            "a processor made by {}: this worker's are made by {}, and a running machine cannot change between the two",
+            "a processor made by {}: this worker's are made by {}, and only a machine made ready to travel (`ferry ready`) can change between the two",
             maker(&machine.vendor),
             maker(&here.vendor)
         )];

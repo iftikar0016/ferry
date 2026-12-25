@@ -90,6 +90,8 @@ struct Shared {
     ours: watch::Sender<Ours>,
     held: mpsc::UnboundedSender<Held>,
     filled: Mutex<Option<Filled>>,
+    /// The monitor that is to get ferry's machine, when ferry is not to hold it itself.
+    ready: Mutex<Option<PathBuf>>,
 }
 
 /// Ferry's sockets, under the paths of a worker's spare monitors.
@@ -104,8 +106,8 @@ pub struct Dock {
 /// What stands in one berth.
 struct Stand {
     shared: Arc<Shared>,
-    /// Where the monitor that was here listens now.
-    aside: PathBuf,
+    /// Where the monitor listens that gets what is passed on: the one that was here, or one ferry has started.
+    aside: Mutex<PathBuf>,
     /// The machine held here.
     holding: watch::Sender<HoldingAnswer>,
     state: Mutex<Option<Vec<u8>>>,
@@ -131,7 +133,7 @@ impl Dock {
         mend(folder)?;
         let (ours, _) = watch::channel(Ours::Asked);
         let (hand, held) = mpsc::unbounded_channel();
-        let shared = Arc::new(Shared { ours, held: hand, filled: Mutex::default() });
+        let shared = Arc::new(Shared { ours, held: hand, filled: Mutex::default(), ready: Mutex::default() });
         let berths = Arc::new(Mutex::new(Vec::new()));
         let mut seen = HashSet::new();
         for _ in 0..500 {
@@ -178,6 +180,36 @@ impl Dock {
     /// What the held machine is captured as from now on.
     pub fn fill(&self, filled: Filled) {
         *lock(&self.shared.filled) = Some(filled);
+    }
+
+    /// Has the machine this dock is for run by a monitor of virtax's that shows it only what nearly every server has.
+    /// Then ask the cluster to start it, and wait with [`Dock::expect`].
+    ///
+    /// # Errors
+    ///
+    /// When virtax's monitor does not start.
+    pub async fn make_ready(&self) -> Result<()> {
+        let (path, like) = lock(&self.berths)
+            .first()
+            .and_then(|(berth, _)| Some((berth.path.clone(), berth.monitor()?)))
+            .context("the spare monitor is gone")?;
+        let monitor = tokio::task::spawn_blocking(move || crate::ready::monitor(&path, like)).await??;
+        *lock(&self.shared.ready) = Some(monitor);
+        Ok(())
+    }
+
+    /// Leaves the machine to the monitor that has it, once it runs: the worker finds that one where it looks for it.
+    ///
+    /// # Errors
+    ///
+    /// When the monitor's socket cannot be moved into its place.
+    pub fn hand_over(&self) -> Result<()> {
+        for (berth, stand) in lock(&self.berths).iter_mut() {
+            if stand.used.swap(false, Ordering::AcqRel) {
+                berth.hand_over(&stand.passes_to())?;
+            }
+        }
+        Ok(())
     }
 
     /// Gives back every berth but the one that holds the machine.
@@ -248,7 +280,7 @@ async fn look(
         let (holding, _) = watch::channel(spare());
         let stand = Arc::new(Stand {
             shared: Arc::clone(shared),
-            aside: berth.aside.clone(),
+            aside: Mutex::new(berth.aside.clone()),
             holding,
             state: Mutex::default(),
             passes: AtomicBool::new(false),
@@ -292,7 +324,7 @@ async fn answer(
     request: hyper::Request<Incoming>,
 ) -> Result<hyper::Response<Body>, Infallible> {
     if stand.passes.load(Ordering::Acquire) {
-        return Ok(pass_on(&stand.aside, request.map(Body::new)).await);
+        return Ok(pass_on(&stand.passes_to(), request.map(Body::new)).await);
     }
     if !request.uri().path().ends_with("/Take") {
         return monitor.oneshot(request.map(Body::new)).await;
@@ -310,10 +342,15 @@ async fn answer(
         .unwrap_or_default();
     let request = hyper::Request::from_parts(head, Body::new(Full::new(bytes)));
     if stand.is_ours(&id).await {
-        return monitor.oneshot(request).await;
+        let Some(ready) = lock(&stand.shared.ready).take() else {
+            return monitor.oneshot(request).await;
+        };
+        stand.used.store(true, Ordering::Release);
+        *lock(&stand.aside) = ready;
+        let _ = stand.shared.held.send(Held { memory: String::new(), disks: Vec::new(), state: None });
     }
     stand.passes.store(true, Ordering::Release);
-    Ok(pass_on(&stand.aside, request).await)
+    Ok(pass_on(&stand.passes_to(), request).await)
 }
 
 /// Hands a call to the monitor that was here, and its answer back, as they come.
@@ -338,6 +375,10 @@ fn silent<T: Send + 'static>() -> Answers<T> {
 }
 
 impl Stand {
+    fn passes_to(&self) -> PathBuf {
+        lock(&self.aside).clone()
+    }
+
     fn busy(&self) -> Result<Busy, Status> {
         match self.holding.borrow().holding.clone() {
             Some(holding_answer::Holding::Busy(busy)) => Ok(busy),

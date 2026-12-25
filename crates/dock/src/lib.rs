@@ -16,6 +16,7 @@ pub mod blocks;
 pub mod memory;
 mod monitor;
 pub mod processor;
+mod ready;
 pub mod state;
 
 /// The messages ferry shares with virtax, generated from `proto/`.
@@ -34,6 +35,7 @@ pub(crate) mod proto {
 
 pub use berth::{POST, post};
 pub use monitor::{Dock, Filled, Held};
+pub use ready::is_ready;
 
 /// Where a worker keeps the sockets of its monitors.
 pub const MONITORS: &str = "/run/virtax/vmm";
