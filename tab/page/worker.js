@@ -4,10 +4,18 @@ import make from "./machine.js";
 import { Inside } from "./inside.js";
 
 const PIECE = 65536, PAGE = 4096;
+/// Packs are fetched in blocks of this size.
+const BLOCK = 32 << 10;
 /// When one piece of a pack is needed, what lies beside it is often needed next. This much comes with it: what the line
-/// brings in a quarter of a second, within bounds.
-let along = 128 << 10;
-const measured = (bytes, milliseconds) => { if (bytes > 1 << 16) along = Math.min(Math.max(bytes / milliseconds * 250, 32 << 10), 2 << 20); };
+/// brings in a tenth of a second, within bounds.
+let along = 128 << 10, pace = 0;
+const measured = (bytes, milliseconds) => {
+  if (bytes < 1 << 16) return;
+  pace = bytes / Math.max(milliseconds, 1) * 1000;
+  along = Math.min(Math.max(pace / 10, 32 << 10), 1 << 20);
+};
+/// On a line of at least so many bytes a second the rest of a machine of at most this size comes by itself.
+const FAST = 1 << 20, MOST = 256 << 20;
 const encoder = new TextEncoder(), decoder = new TextDecoder();
 const say = (what, more = {}, moved = []) => postMessage({ what, ...more }, moved);
 
@@ -55,54 +63,64 @@ class Reader {
   }
 }
 
-/** The packs, of which stretches are here. */
+/** The packs, of which some blocks are here. Nothing is fetched twice. */
 class Packs {
   constructor(base, packs) {
     this.base = base;
-    this.packs = packs.map((pack) => ({ ...pack, here: [] }));
+    this.packs = packs.map(({ digest, size }) => ({ digest, size, bytes: null, here: new Uint8Array(Math.ceil(size / BLOCK)) }));
+    this.whole = packs.reduce((all, { size }) => all + size, 0);
     this.fetched = 0;
     this.asked = 0;
   }
   url(pack) { return `${this.base}/packs/${this.packs[pack].digest}`; }
-  found(pack, from, until) {
-    const stretch = this.packs[pack].here.find((one) => one.from <= from && one.until >= until);
-    return stretch?.bytes.subarray(from - stretch.from, until - stretch.from);
+  /** The first stretch of missing blocks in a part of a pack, with up to `more` bytes that follow it; null when all is here. */
+  missing(pack, from, until, more = 0) {
+    const { here, size } = this.packs[pack], last = Math.ceil(until / BLOCK);
+    let first = Math.floor(from / BLOCK);
+    while (first < last && here[first]) first++;
+    if (first >= last) return null;
+    let end = first;
+    for (const most = Math.max(last, Math.ceil((from + more) / BLOCK)); end < Math.min(most, here.length) && !here[end]; end++);
+    return [first * BLOCK, Math.min(end * BLOCK, size)];
   }
   keep(pack, from, bytes) {
-    this.fetched += bytes.length;
     const held = this.packs[pack];
-    const whole = { from, until: from + bytes.length, bytes };
-    held.here = held.here.filter((one) => one.from < whole.from || one.until > whole.until);
-    held.here.push(whole);
+    held.bytes ??= new Uint8Array(held.size);
+    held.bytes.set(bytes, from);
+    held.here.fill(1, from / BLOCK, Math.ceil((from + bytes.length) / BLOCK));
+    this.fetched += bytes.length;
   }
+  part(pack, from, until) { return this.packs[pack].bytes.subarray(from, until); }
   /** A stretch of a pack, now: the machine stands still until it is here. */
   now(pack, from, until) {
-    const found = this.found(pack, from, until);
-    if (found) return found;
-    const end = Math.min(Math.max(until, from + Math.round(along)), this.packs[pack].size);
-    let why;
-    for (let tries = 0; tries < 5; tries++) {
+    for (let gap, tries = 0; (gap = this.missing(pack, from, until, along)); ) {
       try {
-        const ask = new XMLHttpRequest();
+        const ask = new XMLHttpRequest(), since = performance.now();
         ask.open("GET", this.url(pack), false);
         ask.responseType = "arraybuffer";
-        ask.setRequestHeader("range", `bytes=${from}-${end - 1}`);
+        ask.setRequestHeader("range", `bytes=${gap[0]}-${gap[1] - 1}`);
         ask.send();
         this.asked++;
-        if (ask.status === 206) this.keep(pack, from, new Uint8Array(ask.response));
-        else if (ask.status === 200) this.keep(pack, 0, new Uint8Array(ask.response));
-        else throw new Error(`the server answers ${ask.status}`);
-        return this.found(pack, from, until);
-      } catch (error) { why = error; }
+        if (ask.status !== 206 && ask.status !== 200) throw new Error(`the server answers ${ask.status}`);
+        const bytes = new Uint8Array(ask.response);
+        measured(bytes.length, performance.now() - since);
+        this.keep(pack, ask.status === 206 ? gap[0] : 0, bytes);
+      } catch (error) {
+        if (++tries === 5) throw new Error(`a piece of the machine does not come: ${error.message}`);
+      }
     }
-    throw new Error(`a piece of the machine does not come: ${why.message}`);
+    return this.part(pack, from, until);
   }
   /** The same, without holding anything up. */
   async soon(pack, from, until) {
-    if (this.found(pack, from, until)) return;
-    const answer = await fetch(this.url(pack), { headers: { range: `bytes=${from}-${until - 1}` } });
-    if (!answer.ok) throw new Error(`${this.url(pack)}: the server answers ${answer.status}`);
-    this.keep(pack, answer.status === 206 ? from : 0, new Uint8Array(await answer.arrayBuffer()));
+    for (let gap; (gap = this.missing(pack, from, until)); ) {
+      const answer = await fetch(this.url(pack), { headers: { range: `bytes=${gap[0]}-${gap[1] - 1}` } });
+      if (!answer.ok) throw new Error(`${this.url(pack)}: the server answers ${answer.status}`);
+      const bytes = new Uint8Array(await answer.arrayBuffer());
+      // Some of it may have come in another way meanwhile.
+      if (answer.status === 200) this.keep(pack, 0, bytes);
+      else if (this.missing(pack, gap[0], gap[1])) this.keep(pack, gap[0], bytes);
+    }
   }
 }
 
@@ -252,6 +270,11 @@ async function open({ base, name, key }) {
     await give(which);
   }
   say("settled");
+  // Then the rest, so that nothing holds the machine up any more, when the line is fast and the machine not too large.
+  if (pace < FAST || packs.whole > MOST || navigator.connection?.saveData) return;
+  for (let pack = 0; pack < packs.packs.length && !off; pack++)
+    for (let from = 0; from < packs.packs[pack].size && !off; from += 1 << 20)
+      await packs.soon(pack, from, Math.min(from + (1 << 20), packs.packs[pack].size)).catch(() => { pack = Infinity; });
 }
 
 // A turn right away costs nothing with a channel, where a timer would wait some milliseconds each time.

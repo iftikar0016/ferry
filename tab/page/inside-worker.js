@@ -22,7 +22,7 @@ self.addEventListener("fetch", (event) => {
 
 async function answered(request, { port, path }) {
   const pages = await self.clients.matchAll({ type: "window" });
-  const page = pages.find((one) => one.frameType === "top-level" && !meant(one.url));
+  const page = pages.find((one) => !meant(one.url));
   if (!page) return new Response("The page with the machine is closed.", { status: 503 });
   const body = ["GET", "HEAD"].includes(request.method) ? null : new Uint8Array(await request.arrayBuffer());
   const { port1, port2 } = new MessageChannel();

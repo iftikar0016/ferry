@@ -12,7 +12,7 @@ whole() {
   local said; said=$(inside "$1" "$(cat "$here/check.sh")"); echo "$2: $(tr '\n' ' ' <<<"$said")"
   [ "$(awk 'NR==1{print $1}' <<<"$said")" = "$secret" ] && [ "$(grep -o ': OK' <<<"$said" | wc -l)" = 2 ] && grep -q 'log whole' <<<"$said"
 }
-net=$(vx --json network create round | id)
+net=$(vx --json network create --name round | id)
 disk=$(vx --json disk from-image docker.io/library/alpine:3.22 --name round | id); vx disk wait "$disk"
 machine=$(vx --json machine create "$disk" --name round --memory 512M --net eth0="$net" -- sh -c "$(cat "$here/witness.sh")" | id)
 vx machine wait "$machine" running
@@ -38,11 +38,12 @@ as_root ferry land "$link" --as round-three; three=$(vx --json machine list | jq
 whole "$three" "landed, pushed from there and landed again"
 
 # What virtax does with its machines it does with this one.
-vx machine pause "$three" > /dev/null && vx machine resume "$three" > /dev/null && whole "$three" "paused and resumed"
-vx machine hibernate "$three" > /dev/null; vx machine wait "$three" hibernated > /dev/null; vx machine wake "$three" > /dev/null; vx machine wait "$three" running > /dev/null
+vx machine pause "$three" --wait > /dev/null; vx machine resume "$three" --wait > /dev/null
+whole "$three" "paused and resumed"
+vx machine hibernate "$three" --wait > /dev/null; vx machine wake "$three" --wait > /dev/null
 whole "$three" "hibernated and woken"
 point=$(vx --json machine capture "$three" --name round | id); vx point wait "$point" && whole "$three" "captured"
-vx machine stop "$three" > /dev/null; vx machine wait "$three" stopped > /dev/null; vx machine start "$three" > /dev/null; vx machine wait "$three" running > /dev/null
+vx machine stop "$three" --wait > /dev/null; vx machine start "$three" --wait > /dev/null
 sleep 3; echo "stopped and started anew: $(inside "$three" 'cat /dev/shm/count; uname -r' | tr '\n' ' ')"
 echo "nothing of ferry's is left: $(vx --json point list | jq '[.. | objects | select(.labels?.ferry?)] | length') points, $(vx --json disk list | jq '[.. | objects | select(.name? == "ferry")] | length') disks"
 as_root ferry uninstall && ! command -v ferry && echo "ferry is removed; the machines run on: $(vx --json machine list | jq '[.. | objects | select(.phase? == "running")] | length')"
