@@ -99,8 +99,10 @@ const output = (command) => new Promise((done) => {
 // --- web servers inside the machine ----------------------------------------------------------------------------------
 
 /** One request to a port inside the machine, as the service worker asks for it. */
+const asks = [];
 async function ask({ port, method, path, headers, body }) {
-  const id = next++;
+  const id = next++, notes = [Math.round(performance.now()), id, path, "asked"];
+  asks.push(notes);
   let kept = new Uint8Array(0), over = false, wakes = null;
   const joined = (a, b) => { const whole = new Uint8Array(a.length + b.length); whole.set(a); whole.set(b, a.length); return whole; };
   await new Promise((stands) => {
@@ -111,6 +113,7 @@ async function ask({ port, method, path, headers, body }) {
     });
     order("tunnel", { id, port });
   });
+  notes.push("stands", Math.round(performance.now()));
   const more = () => new Promise((wake) => { wakes = wake; if (over) wake(); });
   const head = [`${method} ${path} HTTP/1.1`, `host: localhost:${port}`, "connection: close", ...headers.filter(([name]) => !/^(host|connection|accept-encoding|content-length|origin|referer|sec-|upgrade-insecure)/i.test(name)).map(([name, value]) => `${name}: ${value}`)];
   if (body?.length) head.push(`content-length: ${body.length}`);
@@ -149,6 +152,7 @@ async function ask({ port, method, path, headers, body }) {
       else { while (!over) await more(); whole = kept; }
     }
   }
+  notes.push("answered", status, whole.length, Math.round(performance.now()));
   order("hang", { id });
   tunnels.delete(id);
   return { status, headers: answered.filter(([name]) => !/^(connection|transfer-encoding|content-length|content-security-policy|x-frame-options|strict-transport-security|set-cookie)$/.test(name)), body: whole };
@@ -267,7 +271,7 @@ const heard = {
 };
 worker.onmessage = ({ data }) => heard[data.what]?.(data);
 worker.onerror = (event) => heard.failed({ why: event.message || "The page's own code did not load." });
-window.ferry = { output, order, listening };
+window.ferry = { output, order, listening, asks };
 
 /** Buttons that do what a visitor could try first. */
 function tries(list) {

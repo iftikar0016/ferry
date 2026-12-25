@@ -5,7 +5,7 @@
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
 html { -webkit-text-size-adjust: 100%; }
-body { display: grid; height: 100dvh; grid-template-rows: auto auto minmax(0, 1fr) auto; gap: 14px; padding: 18px 20px 12px; background: var(--paper); color: var(--ink); font: 15px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+body { display: grid; grid-template-columns: minmax(0, 1fr); height: 100dvh; grid-template-rows: auto auto minmax(0, 1fr) auto; gap: 14px; padding: 18px 20px 12px; background: var(--paper); color: var(--ink); font: 15px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
 header { display: flex; justify-content: space-between; align-items: end; gap: 20px; flex-wrap: wrap; }
 h1 { margin: 0; font-size: 21px; font-weight: 650; letter-spacing: -0.01em; }
 p { margin: 0; color: var(--soft); max-width: 78ch; }

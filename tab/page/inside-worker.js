@@ -13,12 +13,14 @@ const meant = (url) => {
 
 self.addEventListener("fetch", (event) => {
   const direct = meant(event.request.url);
-  if (direct) { event.respondWith(answered(event.request, direct)); return; }
+  if (direct) { event.respondWith(answered(event.request, direct).catch(wrong)); return; }
   if (new URL(event.request.url).origin !== location.origin) return;
   // A site inside may ask for /style.css, as if it were at the top of its host: it is, on its port.
   const from = event.request.referrer && meant(event.request.referrer);
-  if (from) { const { pathname, search } = new URL(event.request.url); event.respondWith(answered(event.request, { ...from, path: pathname + search })); }
+  if (from) { const { pathname, search } = new URL(event.request.url); event.respondWith(answered(event.request, { ...from, path: pathname + search }).catch(wrong)); }
 });
+
+const wrong = (error) => new Response(`The machine's answer did not come through: ${error?.message ?? error}\n`, { status: 502, headers: { "content-type": "text/plain; charset=utf-8" } });
 
 async function answered(request, { port, of, path }) {
   const body = ["GET", "HEAD"].includes(request.method) ? null : new Uint8Array(await request.arrayBuffer());
@@ -33,7 +35,7 @@ async function answered(request, { port, of, path }) {
     if (!pages.length) done(null);
     setTimeout(done, 25000, null);
   });
-  if (!answer) return new Response("The machine did not answer. Is the page it runs in still open?\n", { status: 504, headers: { "content-type": "text/plain; charset=utf-8" } });
+  if (!answer) return new Response("The machine did not answer. Is the page it runs in still open?\n" + `(${pages.length} asked)`, { status: 504, headers: { "content-type": "text/plain; charset=utf-8" } });
   const headers = new Headers();
   for (const [name, value] of answer.headers) {
     let kept = value;
