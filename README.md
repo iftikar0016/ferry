@@ -61,28 +61,36 @@ To see it land elsewhere without a second cluster at hand, [`proof/cluster.sh`](
 
 Everything here was run, not estimated. The [proof](proof) and [tab/test](tab/test) folders have the programs.
 
-**Into another cluster.** A server of ours at Google (Intel Cascade Lake) pushed 20 running machines at different moments, and one with Postgres 17 and eight clients of pgbench at full work. They were landed in clusters that `proof/cluster.sh` had just made on computers of GitHub's.
+**Into another cluster.** A server of ours at Google (Intel Cascade Lake) pushed running machines at different moments: test machines, and Postgres 17 with eight clients of pgbench at full work. They were landed in seven clusters that `proof/cluster.sh` had just made on computers of GitHub's.
 
-| Landed on | Test machines | Postgres under load |
-|---|---|---|
-| AMD EPYC 9V45 | 20 of 20 whole, 2.5 to 4.0 s each | whole, its 8 clients went on: 4,970 transactions in the first 3 s |
-| Intel Xeon 6973P-C | 20 of 20 whole | whole, its 8 clients went on: 3,733 transactions in the first 3 s |
+| virtax there | Landed on | Test machines | Postgres under load |
+|---|---|---|---|
+| 0.1.19 | AMD EPYC 9V45 | 20 of 20 whole | 1 of 1 whole |
+| 0.1.19 | Intel Xeon 6973P-C | 20 of 20 whole | 1 of 1 whole |
+| 0.1.21 | Intel Xeon 6975P-C | 20 of 20 whole | 1 of 1 whole |
+| 0.1.21 | AMD EPYC 9V74 | 20 of 20 whole | 0 of 1: it did not answer the test, see below |
+| 0.1.21 | AMD EPYC 9V45 | 4 of 4 whole | 6 of 6 whole |
+| 0.1.21 | AMD EPYC 7763, twice | 8 of 8 whole | 12 of 12 whole |
 
-*Whole* means: the same secret in memory; a counter that goes on from where it was; the SHA-256 of a file in memory and of one on disk, read again from below the cache; and a log on disk without a gap. For Postgres: the four sums that every transaction of pgbench keeps equal are equal, its clients still work, and Postgres's own checker (`pg_amcheck --heapallindexed`) finds every table and index whole.
+A test machine of 80 MB went on after 2 to 6 s. *Whole* means: the same secret in memory; a counter that goes on from where it was; the SHA-256 of a file in memory and of one on disk, read again from below the cache; and a log on disk without a gap. For Postgres: the four sums that every transaction of pgbench keeps equal are equal, all eight clients still work, and Postgres's own checker (`pg_amcheck --heapallindexed`) finds every table and index whole.
 
-Before `ferry ready`, 80 landings on the same kinds of computers were all refused, clearly and before anything was fetched: each of them hides something our server shows. No machine was ever started that then went wrong.
+The one that is missing: a worker of 0.1.21 puts its own, newer init into a machine that comes from an older virtax, within the first seconds, and our question fell into that moment. The test then took the machine away without a second look, so we do not count it as whole. Since then the test asks again. It had to seven times in the last two clusters, and each of those machines was whole.
 
-**In a tab.** From one push, 119 everyday commands ran on the server and in the tab's machine: text tools, archives, gcc and g++, git, Python, Perl, Node, OpenSSL. So did 19 for Postgres, with a client selling in it all the while. All 138 gave the same output, letter for letter, and ended the same way. The tab runs about 185 million instructions a second on an Apple M6 (in Node 26, whose engine is Chrome's).
+Before `ferry ready`, 80 landings on the same kinds of computers were all refused, clearly and before the machine was fetched: each of them hides something our server shows.
 
-**What a tab has to fetch until a shell is open**, of machines that take up 82 to 512 MB:
+**The whole way**, in one cluster each of 0.1.20 and 0.1.21, by [`proof/round.sh`](proof/round.sh): installed by its installer, a machine made ready, pushed five times while it ran, landed five times, pushed on from where it had landed and landed again; then paused, hibernated and woken, captured, stopped and started like any other; and Ferry removed again, with nothing of it left.
 
-| Machine | Without learning | With it |
-|---|---|---|
-| Alpine | 26.8 MB in 94 requests | 3.6 MB in 3 |
-| Node 24 on Debian | 35.7 MB in 131 requests | 4.7 MB in 2 |
-| Postgres 17 on Debian | 44.2 MB in 149 requests | 5.9 MB in 2 |
+**In a tab.** From one push, 119 everyday commands ran on the server and in the tab's machine: text tools, archives, gcc and g++, git, Python, Perl, Node, OpenSSL. So did 19 for Postgres, with a client selling in it all the while. All 138 gave the same output, letter for letter, and ended the same way. Machines from an AMD server go on in a tab as well. The tab runs about 185 million instructions a second on an Apple M6 (in Node 26, whose engine is Chrome's).
 
-The page itself adds 0.6 MB.
+**How long until a shell is open in the tab.** The tab's own code, run in Node on the server, with the waits of three kinds of line put in:
+
+| Machine, and all of it pressed | 40 Mbit/s, 50 ms away | 8 Mbit/s, 150 ms | 2.4 Mbit/s, 300 ms | Fetched until then |
+|---|---|---|---|---|
+| Alpine, 82 MB | 1.6 s | 4.0 s | 16 s | 3 to 4 MB in 1 to 3 requests |
+| Node 24 on Debian, 520 MB | 3.4 s | 10 s | 30 s | 7 to 8 MB in 13 to 18 |
+| Postgres 17 on Debian, 276 MB | 3.0 s | 10 s | 30 s | 8 MB in 3 |
+
+Without learning at the push, the same three fetched 27, 36 and 44 MB in 94, 131 and 149 requests, one after another. In a Chromium beside the server the shell stood after 1 to 2 s. What is learned differs a little from push to push, and so do these numbers.
 
 **Pushing again.** 5.0 s and 1.5 MB for a machine whose first push took 7.5 s and 80 MB. Postgres under load: 7.5 s and 43 MB, after 27 s and 595 MB. The machine runs on all the while.
 
@@ -97,6 +105,7 @@ The page itself adds 0.6 MB.
 - **A machine has to be made ready first**, which restarts it once, or its processor has to be much like the one it lands on. Most servers show a machine more than others have.
 - **In a tab:** one processor alone, no network to the outside, and 30 to 60 times slower than on the server: four small jobs that took 0.09 to 0.26 s there took 3.4 to 10 s in the tab. A shell, a small web server and a database answer well. A build of a large program does not.
 - Ferry runs on the worker the machine is on, as root.
+- In the first seconds after a landing, a command run inside may get no answer while a newer virtax gives the machine its own init. Ask again.
 - Machines with their memory in more than one region (grown while they ran) are refused.
 - Secrets that come from a cluster's secret store stay behind as entries, and `land` names them. What of them is in the machine's memory comes along.
 - After a landing the machine has a new address in the new cluster. Connections to the outside have to be made again, as after any move between networks; those inside the machine go on.
