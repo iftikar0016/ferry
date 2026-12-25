@@ -22,7 +22,7 @@ inside() {
 
 # Lands one link. When that takes longer than a minute, says what every thread of ferry waits for, and gives up.
 land() {
-  FERRY_STEPS=1 as_root ferry land "$1" --as "$2" --json < /dev/null &
+  FERRY_STEPS=1 as_root ferry land "$1" --as "$2" ${EARLY:+--early} --json < /dev/null &
   local started=$! tries pid
   for tries in $(seq 1 600); do
     kill -0 $started 2> /dev/null || { wait $started; return; }
