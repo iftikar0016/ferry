@@ -1,0 +1,21 @@
+# A fresh computer with virtax and a machine called shop. Then someone follows the README that is public, word for word.
+name: stranger
+on:
+  workflow_dispatch:
+    inputs:
+      readme: { description: Address of the README, default: 'https://raw.githubusercontent.com/iftikar0016/ferry/main/README.md', type: string }
+      virtax: { description: Version of virtax, default: latest, type: string }
+permissions: { contents: read }
+jobs:
+  follow:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /usr/share/swift /opt/hostedtoolcache/CodeQL /usr/local/.ghcup /opt/microsoft
+          grep -m1 'model name' /proc/cpuinfo; proof/cluster.sh ${{ inputs.virtax }} 2>&1 | tail -4; . ~/virtax/env
+          net=$(vx --json network create --name lab | jq -r .id); disk=$(vx --json disk from-image docker.io/library/node:24-alpine --name shop | jq -r .id); vx disk wait "$disk"
+          id=$(vx --json machine create "$disk" --name shop --memory 512M --net eth0="$net" -- sh -c "$(cat demo/shop.sh)" | jq -r .id); vx machine wait "$id" running; sleep 8
+          python3 proof/stranger.py "${{ inputs.readme }}"
+          vx machine list
