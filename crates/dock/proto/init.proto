@@ -11,8 +11,8 @@ service Init {
 message Chunk { bytes bytes = 1; }
 message Terminal { uint32 columns = 1; uint32 rows = 2; }
 
-// What is typed: some bytes.
-message Typed { Chunk chunk = 1; }
+// What is typed: some bytes, or that no more come.
+message Typed { oneof typed { Chunk chunk = 1; Terminal resize = 2; bool end = 4; } }
 
 message ExecRequest {
   repeated string command = 1;

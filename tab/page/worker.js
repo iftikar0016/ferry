@@ -137,6 +137,8 @@ const program = async (name) => {
 // --- the machine -----------------------------------------------------------------------------------------------------
 
 let machine, inside, packs, brought = 0, off = false, touched = [];
+/// Whether anything that was run in the machine has written something yet.
+let spoke = false;
 const failed = (error) => { off = true; say("failed", { why: error.message, where: error.stack }); };
 const runs = new Map(), tunnels = new Map();
 
@@ -232,23 +234,24 @@ async function open({ base, name, key }) {
   machine.HEAPU8.set(state, machine._ferry_state(state.length));
   if (!machine._ferry_start()) throw new Error("the machine's state cannot be read");
   inside = new Inside({
-    open: (port, to) => machine._ferry_connect(port, to),
-    send: (port, bytes) => hand(bytes, (at, size) => machine._ferry_send(port, at, size)),
-    close: (port) => machine._ferry_close(port),
+    open: (port, to) => { machine._ferry_connect(port, to); wake(); },
+    send: (port, bytes) => { hand(bytes, (at, size) => machine._ferry_send(port, at, size)); wake(); },
+    close: (port) => { machine._ferry_close(port); wake(); },
   });
   say("runs", { pieces: laid.map((part) => [...part.at.keys()]), sizes: laid.map((part) => part.size) });
   loop();
   // What was touched later, when the machine was tried at its push, comes once it has had its first look around: until
   // then the line is for what it waits for.
-  for (let quiet = 0, tries = 0; quiet < 4 && tries < 150; tries++) {
+  for (let quiet = 0, tries = 0; quiet < 3 && tries < 200; tries++) {
     const count = machine._ferry_count();
     await new Promise((done) => setTimeout(done, 100));
-    quiet = machine._ferry_count() - count < 2e6 ? quiet + 1 : 0;
+    quiet = spoke && machine._ferry_count() - count < 3e6 ? quiet + 1 : 0;
   }
   for (let which = 1; which < ahead.length && !off; which++) {
     ahead[which].here = got(ahead[which].url);
     await give(which);
   }
+  say("settled");
 }
 
 // A turn right away costs nothing with a channel, where a timer would wait some milliseconds each time.
@@ -288,7 +291,7 @@ const does = {
   run: async ({ id, command, terminal, env }) => {
     const run = await inside.run(command, {
       terminal, env,
-      says: (bytes, errors) => say("wrote", { id, bytes: bytes.slice(), errors }),
+      says: (bytes, errors) => { spoke = true; say("wrote", { id, bytes: bytes.slice(), errors }); },
       ends: (how) => { runs.delete(id); say("ended", { id, how }); },
     });
     runs.set(id, run);
@@ -307,4 +310,4 @@ const does = {
   send: ({ id, bytes }) => tunnels.get(id)?.send(bytes),
   hang: ({ id }) => { tunnels.get(id)?.stop(); tunnels.delete(id); },
 };
-onmessage = async ({ data }) => { await does[data.does]?.(data); wake(); };
+onmessage = ({ data }) => { does[data.does]?.(data); if (data.does !== "open") wake(); };

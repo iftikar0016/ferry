@@ -245,7 +245,12 @@ async fn read(held: &Held, bill: &mut Bill, loader: &mut Loader) -> Result<()> {
     let (mut learned, mut failed) = (Vec::new(), None);
     for learning in learning {
         match learning.await? {
-            Ok(one) => learned.push(one),
+            Ok(one) => {
+                if let Some(trouble) = &one.trouble {
+                    say::step(&format!("a copy was not tried to the end: {trouble}"));
+                }
+                learned.push(one);
+            }
             Err(error) => failed = Some(error),
         }
     }

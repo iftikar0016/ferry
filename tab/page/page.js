@@ -211,10 +211,11 @@ const heard = {
     const more = node("button", { type: "button", className: "more", textContent: "+ shell", onclick: shell });
     $("tabs").append(more);
     shell();
-    setTimeout(async () => {
-      for (const port of (await listening()).slice(0, 4))
-        $("tabs").append(node("button", { type: "button", className: "more", textContent: `open port ${port}`, onclick: (event) => { event.target.remove(); site(port); } }));
-    }, 300);
+  },
+  // Everything a copy touched when it was tried is here now, and it was asked the same things in the same order.
+  settled: async () => {
+    for (const port of (await listening()).slice(0, 4))
+      $("tabs").append(node("button", { type: "button", className: "more", textContent: `open port ${port}`, onclick: (event) => { event.target.remove(); site(port); } }));
   },
   console: ({ bytes }) => consoleBox?.write(bytes),
   wrote: ({ id, bytes, errors }) => runs.get(id)?.wrote(bytes, errors),

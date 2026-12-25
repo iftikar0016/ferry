@@ -61,7 +61,30 @@ To see it land elsewhere without a second cluster at hand, [`proof/cluster.sh`](
 
 Everything here was run, not estimated. The [proof](proof) and [tab/test](tab/test) folders have the programs.
 
-RESULTS
+**Into another cluster.** A server of ours at Google (Intel Cascade Lake) pushed 20 running machines at different moments, and one with Postgres 17 and eight clients of pgbench at full work. They were landed in clusters that `proof/cluster.sh` had just made on computers of GitHub's.
+
+| Landed on | Test machines | Postgres under load |
+|---|---|---|
+| AMD EPYC 9V45 | 20 of 20 whole, 2.5 to 4.0 s each | whole, its 8 clients went on: 4,970 transactions in the first 3 s |
+| Intel Xeon 6973P-C | 20 of 20 whole | whole, its 8 clients went on: 3,733 transactions in the first 3 s |
+
+*Whole* means: the same secret in memory; a counter that goes on from where it was; the SHA-256 of a file in memory and of one on disk, read again from below the cache; and a log on disk without a gap. For Postgres: the four sums that every transaction of pgbench keeps equal are equal, its clients still work, and Postgres's own checker (`pg_amcheck --heapallindexed`) finds every table and index whole.
+
+Before `ferry ready`, 80 landings on the same kinds of computers were all refused, clearly and before anything was fetched: each of them hides something our server shows. No machine was ever started that then went wrong.
+
+**In a tab.** From one push, 119 everyday commands ran on the server and in the tab's machine: text tools, archives, gcc and g++, git, Python, Perl, Node, OpenSSL. So did 19 for Postgres, with a client selling in it all the while. All 138 gave the same output, letter for letter, and ended the same way. The tab runs about 185 million instructions a second on an Apple M6 (in Node 26, whose engine is Chrome's).
+
+**What a tab has to fetch until a shell is open**, of machines that take up 82 to 512 MB:
+
+| Machine | Without learning | With it |
+|---|---|---|
+| Alpine | 26.8 MB in 94 requests | 3.6 MB in 3 |
+| Node 24 on Debian | 35.7 MB in 131 requests | 4.7 MB in 2 |
+| Postgres 17 on Debian | 44.2 MB in 149 requests | 5.9 MB in 2 |
+
+The page itself adds 0.6 MB.
+
+**Pushing again.** 5.0 s and 1.5 MB for a machine whose first push took 7.5 s and 80 MB. Postgres under load: 7.5 s and 43 MB, after 27 s and 595 MB. The machine runs on all the while.
 
 ## What is new here
 
@@ -71,7 +94,14 @@ RESULTS
 
 ## What does not work yet
 
-LIMITS
+- **A machine has to be made ready first**, which restarts it once, or its processor has to be much like the one it lands on. Most servers show a machine more than others have.
+- **In a tab:** one processor alone, no network to the outside, and about a twentieth of a server's speed. What needs a real processor's speed, like a build of a large program, takes its time there.
+- Ferry runs on the worker the machine is on, as root.
+- Machines with their memory in more than one region (grown while they ran) are refused.
+- Secrets that come from a cluster's secret store stay behind as entries, and `land` names them. What of them is in the machine's memory comes along.
+- After a landing the machine has a new address in the new cluster. Connections to the outside have to be made again, as after any move between networks; those inside the machine go on.
+- Container registries as a place are written, and not tested against a real one yet.
+- A machine starts in another cluster only once all of it has arrived. In a tab it starts before.
 
 ## Build it
 

@@ -27,6 +27,7 @@ use tonic::Streaming;
 use tonic::transport::{Channel, Endpoint};
 
 use crate::proto::init::init_client::InitClient;
+use crate::proto::init::typed::Typed as Says;
 use crate::proto::init::{Chunk, ExecRequest, Place, Port, Terminal, TunnelRequest, Typed, Written};
 
 /// The shell a page opens (`tab/page/page.js`).
@@ -73,6 +74,8 @@ pub struct Learned {
     pub pages: Vec<(u32, u32)>,
     /// How many of them it had touched when its shell was open; all of them when none opened.
     pub opened: usize,
+    /// What it could not be asked, when something was amiss.
+    pub trouble: Option<String>,
     pieces: HashMap<(u32, u32), Vec<u8>>,
 }
 
@@ -152,10 +155,12 @@ pub async fn learn(
         .context("it does not end")??
         .map_err(|_| anyhow!("the thread that listens to it has died"))??;
     said?;
-    match looked {
-        Ok(Err(error)) if learned.pages.len() < 16 => Err(error.context("nothing in the machine answers")),
-        _ => Ok(learned),
-    }
+    let trouble = match looked {
+        Ok(Ok(())) => None,
+        Ok(Err(error)) => Some(format!("{error:#}")),
+        Err(_) => Some(format!("it was not done after {} s", most.as_secs())),
+    };
+    Ok(Learned { trouble, ..learned })
 }
 
 /// Hands the machine over and starts it.
@@ -204,7 +209,7 @@ fn hear(
                 let numbers: Vec<u32> =
                     bytes.as_chunks::<4>().0.iter().map(|number| u32::from_le_bytes(*number)).collect();
                 let pages = numbers.as_chunks::<2>().0.iter().map(|[source, page]| (*source, *page)).collect();
-                return Ok(Learned { pages, opened, pieces });
+                return Ok(Learned { pages, opened, trouble: None, pieces });
             }
             MARKED => opened = a as usize,
             FAILED => bail!("it cannot go on: {}", String::from_utf8_lossy(&bytes)),
@@ -224,16 +229,23 @@ async fn look_around(line: Line, stream: mpsc::UnboundedReceiver<(u32, Vec<u8>)>
         typed: None,
     };
     types.send(shell).await?;
+    // A page learns how large its terminal is as it opens the shell.
+    types.send(typed_in(Says::Resize(Terminal { columns: 137, rows: 41 }))).await?;
     let mut shell = init.exec(ReceiverStream::new(typed)).await?.into_inner();
     until_quiet(&mut shell).await;
     line.say(MARK, 0, 0, &[])?;
     for port in listening(&mut init).await?.into_iter().take(4) {
         let _ = timeout(Duration::from_secs(3), first_page(&mut init, port)).await;
     }
-    let ls = Typed { chunk: Some(Chunk { bytes: b"ls\r".to_vec() }) };
-    types.send(ExecRequest { typed: Some(ls), ..ExecRequest::default() }).await?;
-    until_quiet(&mut shell).await;
+    for line in ["ls /\r", "ps\r"] {
+        types.send(typed_in(Says::Chunk(Chunk { bytes: line.into() }))).await?;
+        until_quiet(&mut shell).await;
+    }
     Ok(())
+}
+
+fn typed_in(says: Says) -> ExecRequest {
+    ExecRequest { typed: Some(Typed { typed: Some(says) }), ..ExecRequest::default() }
 }
 
 /// The one connection to the machine's init.
@@ -280,11 +292,16 @@ async fn until_quiet(shell: &mut Streaming<Written>) {
 async fn listening(init: &mut InitClient<Channel>) -> Result<Vec<u16>> {
     let command = ["/bin/sh", "-c", "cat /proc/net/tcp /proc/net/tcp6 2>/dev/null"].map(str::to_owned).to_vec();
     let request = ExecRequest { command, ..ExecRequest::default() };
-    let mut answers = init.exec(tokio_stream::once(request)).await?.into_inner();
+    // The command goes on only as long as its caller holds the line, so `asks` is kept until the end.
+    let (asks, asked) = mpsc::channel(2);
+    asks.send(request).await?;
+    asks.send(typed_in(Says::End(true))).await?;
+    let mut answers = init.exec(ReceiverStream::new(asked)).await?.into_inner();
     let mut said = Vec::new();
     while let Some(written) = answers.message().await? {
         said.extend(written.output);
     }
+    drop(asks);
     Ok(ports(&String::from_utf8_lossy(&said)))
 }
 
@@ -331,7 +348,7 @@ mod tests {
     fn a_touched_page_is_found_in_its_piece() {
         let mut piece = vec![0; PIECE];
         piece[3 * PAGE] = 9;
-        let learned = Learned { pages: vec![(0, 19), (0, 40)], opened: 2, pieces: HashMap::from([((0, 1), piece)]) };
+        let learned = Learned { pages: vec![(0, 19), (0, 40)], opened: 2, trouble: None, pieces: HashMap::from([((0, 1), piece)]) };
         assert_eq!(learned.holds((0, 19)).unwrap()[0], 9);
         assert_eq!(learned.holds((0, 16)).unwrap(), &[0; PAGE]);
         assert!(learned.holds((0, 40)).is_none());
