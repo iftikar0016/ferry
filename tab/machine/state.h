@@ -9,7 +9,7 @@ namespace ferry {
 typedef uint8_t u8;
 typedef uint16_t u16;
 typedef uint32_t u32;
-typedef uint64_t u64;
+typedef unsigned long long u64;  // as Bochs has it everywhere, and not a long
 
 struct Bytes {
   const u8 *at = nullptr;
