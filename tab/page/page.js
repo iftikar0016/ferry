@@ -182,7 +182,14 @@ async function site(port) {
   if (views.includes(sites.get(port))) return look(sites.get(port));
   const frame = node("iframe", { title: `What port ${port} of the machine serves` });
   const place = node("input", { value: "/", ariaLabel: "Path" });
-  const go = () => { frame.src = `${base}/~/${port}-${own}${place.value.startsWith("/") ? "" : "/"}${place.value}`; };
+  // A helper that has only just been put in place may lose the first thing it is asked, and then nothing arrives here.
+  const go = (_, left = 6) => {
+    const before = asks.length;
+    frame.src = `${base}/~/${port}-${own}${place.value.startsWith("/") ? "" : "/"}${place.value}`;
+    clearTimeout(again);
+    again = setTimeout(() => { if (asks.length === before && left) go(null, left - 1); }, 1500);
+  };
+  let again = 0;
   const form = node("form", { onsubmit: (event) => { event.preventDefault(); go(); } }, place, node("button", { type: "submit", textContent: "Go" }));
   sites.set(port, view(`Port ${port}`, node("div", { className: "site" }, form, frame), { closes: () => {} }));
   try { await serves(); go(); } catch (error) { frame.replaceWith(message("No sites in this browser", error.message, true)); }
@@ -244,6 +251,7 @@ const heard = {
     const more = node("button", { type: "button", className: "more", textContent: "+ shell", onclick: shell });
     $("tabs").append(more);
     shell();
+    serves().catch(() => {});
   },
   // Everything a copy touched when it was tried is here now, and it was asked the same things in the same order.
   settled: async () => {
