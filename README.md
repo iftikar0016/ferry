@@ -98,7 +98,7 @@ The files themselves are encrypted. The key is only in the link, after the `#`, 
 
 Everything here was run, not estimated. The [proof](proof) and [tab/test](tab/test) folders have the programs.
 
-**Into another cluster.** A server of ours at Google (Intel Cascade Lake) pushed running machines at different moments: test machines, and Postgres 17 with eight clients of pgbench at full work. They were landed in nine clusters that `proof/cluster.sh` had just made on computers of GitHub's.
+**Into another cluster.** A server of ours at Google (Intel Cascade Lake) pushed running machines at different moments: test machines, and Postgres 17 with eight clients of pgbench at full work. They were landed in 14 clusters that `proof/cluster.sh` had just made on computers of GitHub's.
 
 | virtax there | Landed on | Test machines | Postgres under load |
 |---|---|---|---|
@@ -108,12 +108,14 @@ Everything here was run, not estimated. The [proof](proof) and [tab/test](tab/te
 | 0.1.21 | AMD EPYC 9V74 | 20 of 20 whole | 0 of 1: it did not answer the test, see below |
 | 0.1.21 | AMD EPYC 9V45, twice | 8 of 8 whole | 12 of 12 whole |
 | 0.1.21 | AMD EPYC 7763, three times | 12 of 12 whole | 18 of 18 whole |
+| 0.1.21 | AMD EPYC 7763, 9V74 and 9V45, with Ferry 0.3.0 | 60 of 60 whole | 15 of 15 whole |
+| 0.1.21 | Intel Xeon 8573C, twice, with Ferry 0.3.0 | 8 of 8 whole | 12 of 12 whole |
 
 A test machine of 80 MB went on after 2 to 6 s. *Whole* means: the same secret in memory; a counter that goes on from where it was; the SHA-256 of a file in memory and of one on disk, read again from below the cache; and a log on disk without a gap. For Postgres: the four sums that every transaction of pgbench keeps equal are equal, all eight clients still work, and Postgres's own checker (`pg_amcheck --heapallindexed`) finds every table and index whole.
 
 The one that is missing: a worker of 0.1.21 puts its own, newer init into a machine that comes from an older virtax, within the first seconds, and our question fell into that moment. The test then took the machine away without a second look, so we do not count it as whole. Since then the test asks again. It had to ten times in the five clusters after that, and each of those machines was whole.
 
-In the last two clusters one more machine stayed for seven minutes, since there are things Linux asks of its processor only every five. Both were whole, and their kernels had nothing to complain of.
+In seven of the clusters one more machine stayed for seven minutes, since there are things Linux asks of its processor only every five. All seven were whole, and their kernels had nothing to complain of.
 
 Before `ferry ready`, 80 landings on the same kinds of computers were all refused, clearly and before the machine was fetched: each of them hides something our server shows.
 
@@ -121,14 +123,14 @@ Before `ferry ready`, 80 landings on the same kinds of computers were all refuse
 
 | | Whole | Ran after | All here and an ordinary machine after | Held still for |
 |---|---|---|---|---|
-| Test machines | 20 of 20 | 2.6 s | 8.8 s | 0.7 to 1 s |
-| Postgres with eight clients at full work | 5 of 5 | 14 s | 28 s | 2.1 to 2.9 s |
+| Test machines | 40 of 40 | 2.6 to 3 s | 8.3 to 9.5 s | 0.2 to 1.5 s |
+| Postgres with eight clients at full work | 10 of 10 | 14 s | 23 to 28 s | 1.8 to 2.9 s |
 
 Over 60 Mbit/s ([`proof/early.sh`](proof/early.sh)), a machine with 167 MB to fetch ran after 4.7 s and answered its first command 6 s later. Landed the ordinary way it ran after 25 s. The same script tries what must never go wrong. A capture asked for too early waited, and a machine started from it was whole. A hibernation and a pause asked for too early were refused. A line that was dead for 12 s only made it take longer. When the line was lost for good, and when ferry was killed halfway, nothing wrong was saved, and the other machines on that worker ran on. Moving to another worker at that moment is refused in the same way, by the same check, but was not tried: that needs a cluster of two workers.
 
 **The whole way**, in one cluster each of 0.1.20 and 0.1.21, by [`proof/round.sh`](proof/round.sh): installed by its installer, a machine made ready, pushed five times while it ran, landed five times, pushed on from where it had landed and landed again; then paused, hibernated and woken, captured, stopped and started like any other; and Ferry removed again, with nothing of it left.
 
-**In a tab.** From one push, 119 everyday commands ran on the server and in the same machine open in real Chrome 159 ([`commands.yml`](.github/workflows/commands.yml)): text tools, archives, gcc and g++, git, Python, Perl, Node, OpenSSL. So did 19 for Postgres, with a client selling in it all the while. All 138 gave the same output, letter for letter, and ended the same way. That was run three times, with machines from Intel and from AMD servers. And they last: a Node and a Postgres machine each stayed open in real Chrome for 12 minutes, went on counting and selling, and their kernels had nothing to complain of. Longer times are tested faster than the clock: four machines lived an hour each in a time-lapse ([`tab/test/long.mjs`](tab/test/long.mjs), the tab's code run in Node) without a word from their kernels. The tab runs about 185 million instructions a second on an Apple M6 (in Node 26, whose engine is Chrome's).
+**In a tab.** From one push, 119 everyday commands ran on the server and in the same machine open in real Chrome 159 ([`commands.yml`](.github/workflows/commands.yml)): text tools, archives, gcc and g++, git, Python, Perl, Node, OpenSSL. So did 19 for Postgres, with a client selling in it all the while. All 138 gave the same output, letter for letter, and ended the same way. That was run four times, twice with machines from Intel servers and twice from AMD. And they last: a Node and a Postgres machine each stayed open in real Chrome for 12 minutes, went on counting and selling, and their kernels had nothing to complain of. Longer times are tested faster than the clock: four machines lived an hour each in a time-lapse ([`tab/test/long.mjs`](tab/test/long.mjs), the tab's code run in Node) without a word from their kernels. The tab runs about 185 million instructions a second on an Apple M6 (in Node 26, whose engine is Chrome's).
 
 **How long until a shell is open in the tab.** The tab's own code, run in Node on the server, with the waits of three kinds of line put in:
 
