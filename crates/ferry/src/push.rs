@@ -102,12 +102,14 @@ async fn carry(
     traces: &mut Traces,
 ) -> Result<(u32, Loaded)> {
     let mut dock = Dock::open().await?;
+    say::step("the dock is open");
     let point = client.machine(&machine.id).capture().name("ferry").label("ferry", "push").await?;
     traces.point(&point.id);
+    say::step("captured");
     let mut blocks = Vec::new();
     let mut boot = None;
     for of in &point.disks {
-        let copy = client.disk(&of.disk).copy().name("ferry").label("ferry", "push").await?;
+        let copy = client.disk(&of.disk).copy().name("ferry").label("ferry", "push").wait().await?;
         traces.disk(&copy.id);
         match of.name.as_str() {
             "boot" => boot = Some(copy.id),
@@ -115,6 +117,7 @@ async fn carry(
         }
     }
     let boot = boot.context("the machine has no disk called boot")?;
+    say::step("its disks are copied");
     let mut copy = client
         .machines()
         .create_from_point(&point.id, boot)
@@ -130,14 +133,17 @@ async fn carry(
     let copy = copy.await.context("the cluster does not make a copy of the machine to read")?;
     traces.machine(&copy.id);
     let held = dock.expect(copy.id.as_str()).await?;
+    say::step("the copy is in the dock");
 
     let mut bill = Bill { head: head(machine, here, &point, before.as_ref())?, parts: Vec::new() };
     let mut loader = Loader::new(Arc::clone(store), link.key.clone(), before.as_ref());
     let loaded = read(&held, &mut bill, &mut loader).await;
+    say::step("read whole");
     // The copy goes first: while it is there, its disks and its memory are the dock's.
     traces.remove_machines().await?;
     dock.emptied().await;
     drop(dock);
+    say::step("the copy is gone");
     loaded?;
 
     let (store, link) = (Arc::clone(store), link.clone());
@@ -145,6 +151,7 @@ async fn carry(
         let (packs, loaded) = loader.finish(&mut bill.parts)?;
         bill.head.packs = packs;
         store.keep_bill(&link.name, &bill.seal(&link.key), &bill.head.packs)?;
+        say::step("sent");
         Ok((bill.head.push, loaded))
     })
     .await?
@@ -177,6 +184,7 @@ async fn read(held: &Held, bill: &mut Bill, loader: &mut Loader) -> Result<()> {
         })
     })?;
     bill.parts.push(part);
+    say::step("its memory is read");
 
     let storage = Storage::here()?;
     for (name, volume) in &held.disks {

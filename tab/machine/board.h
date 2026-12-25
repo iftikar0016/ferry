@@ -1,0 +1,102 @@
+// The board: everything of virtax's virtual computer that is not a processor.
+#pragma once
+#include <memory>
+
+#include "host.h"
+#include "state.h"
+
+namespace ferry {
+
+/// The size of the pieces a machine is brought in.
+constexpr u32 PIECE = 65536;
+
+/// A part of the machine, such as a disk, whose pieces are brought when they are first touched. A piece nobody marked
+/// as missing holds zeros.
+class Part {
+ public:
+  Part(u32 number, u64 size, u8 *whole);
+  void miss(u32 piece);
+  /// The piece, brought here first when it is missing; null when it holds zeros and `writes` is false.
+  u8 *piece(u32 number, bool writes);
+  void read(u64 at, u8 *into, u64 size);
+  void write(u64 at, const u8 *from, u64 size);
+  u64 size() const { return size_; }
+  u32 brought() const { return brought_; }
+  /// For memory: `at` without the check, once its piece is here.
+  u8 *here(u64 at) {
+    u32 number = u32(at / PIECE);
+    if (missing_[number]) bring(number);
+    return whole_ + at;
+  }
+
+ private:
+  void bring(u32 number);
+  u32 number_, brought_ = 0;
+  u64 size_;
+  u8 *whole_;
+  std::vector<u8 *> pieces_;
+  std::vector<bool> missing_;
+};
+
+/// The machine's memory, and the read-only files virtax shows it above it.
+struct Ram {
+  std::unique_ptr<Part> memory, assets;
+  u64 assets_at = 0;
+
+  /// Where the page at a guest address is, or null when there is no memory. `writes` says what it is wanted for.
+  u8 *page(u64 address, bool writes);
+  void read(u64 address, void *into, u32 size);
+  void write(u64 address, const void *from, u32 size);
+  template <class T> T get(u64 address) {
+    T value{};
+    read(address, &value, sizeof value);
+    return value;
+  }
+  template <class T> void put(u64 address, T value) { write(address, &value, sizeof value); }
+  /// The guest address just past the last memory.
+  u64 top() const;
+};
+extern Ram ram;
+
+/// The disks, by the order of the block devices in the state.
+extern std::vector<std::unique_ptr<Part>> disks;
+
+/// Time inside: ticks of the machine's own clock, which counts `khz` a millisecond.
+struct Clock {
+  double khz = 1e6;
+  /// Follows the host's clock, or counts only what the machine does, so that every run is the same.
+  bool follows = true;
+  /// How many ticks one instruction takes when it does not follow the host's.
+  double each = 10;
+};
+extern Clock machine_clock;
+
+/// Sets the devices up as they were saved.
+void board_restore(const State &state);
+/// Reads or writes a device at a guest address where there is no memory.
+u64 board_read(u64 address, u32 size);
+void board_write(u64 address, u64 value, u32 size);
+u32 port_read(u16 port, u32 size);
+void port_write(u16 port, u32 value, u32 size);
+/// A level interrupt was finished by the processor.
+void ioapic_finished(u8 vector);
+/// Someone typed.
+void serial_typed(u8 byte);
+/// A frame came for the machine.
+void net_arrived(const u8 *bytes, u32 size);
+/// Sends an interrupt message to the processors.
+void message(u32 low, u32 high, u32 data);
+
+/// Makes the processors and gives them their state.
+void processors_restore(const State &state);
+/// Runs until about `milliseconds` have gone by, or nothing is left to do. Says how long nothing is to be done.
+double processors_run(double milliseconds);
+/// Interrupts every processor as virtax does when a machine comes back.
+void processors_nmi();
+u64 instructions();
+/// Ends the run under way.
+void leave();
+
+extern bool powered_off;
+
+}  // namespace ferry

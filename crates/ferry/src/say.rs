@@ -1,11 +1,19 @@
 //! What ferry says while it works.
 
 use std::io::{BufRead as _, IsTerminal as _, Write as _};
-use std::sync::Mutex;
+use std::sync::{Mutex, OnceLock};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use anyhow::{Result, bail};
+
+/// Says when a step was done, for whoever set FERRY_STEPS to see where the time goes.
+pub fn step(what: &str) {
+    static BEGAN: OnceLock<Option<Instant>> = OnceLock::new();
+    if let Some(began) = BEGAN.get_or_init(|| std::env::var_os("FERRY_STEPS").map(|_| Instant::now())) {
+        eprintln!("{:7.3} s  {what}", began.elapsed().as_secs_f64());
+    }
+}
 
 /// Bytes, in words.
 pub fn size(bytes: u64) -> String {

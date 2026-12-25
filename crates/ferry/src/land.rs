@@ -115,6 +115,7 @@ pub async fn land(args: Land) -> Result<()> {
         Ok((store, bill, state))
     })
     .await??;
+    say::step("it can go on here");
     let client = cluster::connect().await?;
     let here = cluster::worker_here(&client).await?;
     let network = cluster::network(&client, args.network.as_deref()).await?;
@@ -180,10 +181,13 @@ impl Landing<'_> {
         traces: &mut Traces,
     ) -> Result<(Machine, Point, u64, Duration, Duration)> {
         let mut dock = Dock::open().await?;
+        say::step("the dock is open");
         let empty = self.empty(traces).await?;
         let held = dock.expect(empty.id.as_str()).await?;
+        say::step("an empty machine is in the dock");
         let (assets, fetched) = self.fill(&held).await?;
         let laid = self.since.elapsed();
+        say::step("filled");
         dock.fill(Filled { state, assets });
         let point = self
             .client
@@ -193,12 +197,15 @@ impl Landing<'_> {
             .label("ferry", "land")
             .await?;
         traces.point(&point.id);
+        say::step("captured");
 
         let machine = self.start(&point, traces).await?;
         let machine = cluster::running(self.client, &machine.id, STARTING).await?;
         let took = self.since.elapsed();
+        say::step("it runs");
         // The point's memory is on its way to the pool from the empty machine, so that one stays until it is there.
         cluster::kept(self.client, &point.id).await?;
+        say::step("its point is kept");
         traces.keep_machine(&machine.id);
         traces.remove_machines().await?;
         dock.emptied().await;
@@ -220,6 +227,7 @@ impl Landing<'_> {
                 .create(Bytes::new(block.size))
                 .name(self.name)
                 .label("ferry", "land")
+                .wait()
                 .await?;
             traces.disk(&disk.id);
             match block.name.as_str() {
@@ -352,7 +360,7 @@ impl Landing<'_> {
         let mut boot = None;
         let mut blocks = Vec::new();
         for of in &point.disks {
-            let copy = self.client.disk(&of.disk).copy().name(self.name).await?;
+            let copy = self.client.disk(&of.disk).copy().name(self.name).wait().await?;
             traces.disk(&copy.id);
             match of.name.as_str() {
                 "boot" => boot = Some(copy.id),
