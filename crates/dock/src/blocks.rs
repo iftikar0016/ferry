@@ -2,12 +2,15 @@
 //! vhost-user, with a virtio queue in memory shared by the two.
 
 use std::fs::File;
-use std::os::fd::{AsRawFd as _, FromRawFd as _};
+use std::os::fd::{AsRawFd as _, BorrowedFd, FromRawFd as _};
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU16, Ordering, fence};
+use std::time::Duration;
 
 use anyhow::{Context as _, Result, bail, ensure};
+use nix::errno::Errno;
+use nix::poll::{PollFd, PollFlags, PollTimeout, poll};
 use sha2::{Digest as _, Sha256};
 use tonic::transport::Channel;
 use vhost::vhost_user::message::{VhostUserConfigFlags, VhostUserProtocolFeatures};
@@ -44,6 +47,9 @@ const DEVICE_WRITES: u16 = 2;
 const IN: u32 = 0;
 const OUT: u32 = 1;
 const FLUSH: u32 = 4;
+
+/// How long the storage server may take for one answer.
+const PATIENCE: Duration = Duration::from_secs(60);
 
 /// The storage server of this worker.
 #[derive(Clone)]
@@ -127,6 +133,11 @@ impl Drop for Shared {
         // SAFETY: the mapping was made by `new` with this size and is not used after this.
         unsafe { libc::munmap(self.at.cast(), SHARED) };
     }
+}
+
+fn borrowed(event: &EventFd) -> BorrowedFd<'_> {
+    // SAFETY: the descriptor is open for as long as the event it belongs to, which is lent for that long.
+    unsafe { BorrowedFd::borrow_raw(event.as_raw_fd()) }
 }
 
 /// Where the storage server serves `volume` once it is attached.
@@ -267,7 +278,7 @@ impl Disk {
         while self.answered != self.asked {
             let used = self.shared.index(USED + 2).load(Ordering::Acquire);
             if used == self.answered {
-                self.call.read()?;
+                self.called()?;
                 continue;
             }
             while self.answered != used {
@@ -281,6 +292,27 @@ impl Disk {
             }
         }
         Ok(())
+    }
+
+    /// Waits until the storage server says it has answered something.
+    fn called(&self) -> Result<()> {
+        let mut fds = [PollFd::new(borrowed(&self.call), PollFlags::POLLIN)];
+        let patience = PollTimeout::try_from(PATIENCE).unwrap_or(PollTimeout::MAX);
+        loop {
+            match poll(&mut fds, patience) {
+                Err(Errno::EINTR) => {}
+                Err(error) => return Err(error.into()),
+                Ok(0) => bail!(
+                    "virtax's storage server has not answered for {} s. It holds writes back when the worker's own disk \
+                     has less than 20 GiB free, or less than 2 % of it, and says so in its log",
+                    PATIENCE.as_secs()
+                ),
+                Ok(_) => {
+                    self.call.read()?;
+                    return Ok(());
+                }
+            }
+        }
     }
 
     fn within(&self, at: u64, size: usize) -> Result<()> {

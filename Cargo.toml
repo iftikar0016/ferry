@@ -28,7 +28,7 @@ hyper-util = { version = "0.1", features = ["tokio", "server", "client"] }
 kvm-bindings = { version = "0.14", features = ["fam-wrappers"] }
 kvm-ioctls = "0.25"
 libc = "0.2"
-nix = { version = "0.31", features = ["ioctl", "socket", "fs", "signal", "process", "mman", "user"] }
+nix = { version = "0.31", features = ["ioctl", "socket", "fs", "poll", "signal", "process", "mman", "user"] }
 prost = "0.14"
 protox = "0.10"
 rayon = "1"

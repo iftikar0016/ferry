@@ -26,6 +26,14 @@ jobs:
       - if: steps.cpu.outputs.fits
         uses: actions/checkout@v5
       - if: steps.cpu.outputs.fits
+        name: room for a worker
+        # A virtax worker holds every write back while its disk has less than 20 GiB free, and these computers come with
+        # less. What goes are kits this job has no use for, from a computer that is thrown away after it.
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /usr/share/swift /opt/hostedtoolcache/CodeQL /usr/local/.ghcup /opt/microsoft /opt/google &
+          sudo rm -rf /usr/local/share/powershell /usr/local/share/chromium /usr/share/miniconda /opt/hostedtoolcache/Java* /opt/hostedtoolcache/PyPy /opt/hostedtoolcache/go
+          wait; df -h /
+      - if: steps.cpu.outputs.fits
         name: ferry and the machines
         run: |
           gh run download ${{ inputs.run }} -n ferry -D /tmp

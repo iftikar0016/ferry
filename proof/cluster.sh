@@ -10,6 +10,8 @@ mkdir -p ~/virtax && cd ~/virtax
 
 read -r card addr < <(ip -4 route get 1.1.1.1 | awk '{for(i=1;i<NF;i++){if($i=="dev")d=$(i+1);if($i=="src")s=$(i+1)}} END{print d,s}')
 [ -e /dev/kvm ] || { echo "this computer has no /dev/kvm"; exit 1; }
+free=$(df --output=avail -B1G /var/lib | tail -1)
+[ "$free" -ge 24 ] || { echo "this computer has $free GiB free: with less than 20, a virtax worker holds every write of its machines back"; exit 1; }
 
 # The installer reaches its servers over SSH, also when the server is this computer.
 mkdir -p ~/.ssh && chmod 700 ~/.ssh && chmod go-w ~
