@@ -1,0 +1,22 @@
+# What processors do GitHub's machines have? Each part takes a few seconds.
+name: probe
+on:
+  workflow_dispatch:
+    inputs:
+      images: { description: Images, default: '["ubuntu-24.04","ubuntu-26.04"]', type: string }
+      times: { description: How many of each, default: '[1,2,3]', type: string }
+permissions: { contents: read }
+jobs:
+  look:
+    strategy:
+      fail-fast: false
+      matrix: { image: "${{ fromJSON(inputs.images) }}", time: "${{ fromJSON(inputs.times) }}" }
+    runs-on: ${{ matrix.image }}
+    timeout-minutes: 3
+    steps:
+      - run: |
+          echo "CPU $(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | xargs) | $(nproc) processors | $(free -g | awk '/Mem/{print $2}') GiB | $(df -h / | awk 'NR==2{print $4}') free | kernel $(uname -r)"
+          ls -l /dev/kvm
+          grep -m1 -o 'tsc_scaling\|vmx\|svm' /proc/cpuinfo | sort -u | xargs; grep -c tsc_scaling /proc/cpuinfo || true
+          rustc --version; cargo --version; clang --version | head -1; node --version; which emcc musl-gcc || true
+          grep -m1 flags /proc/cpuinfo
