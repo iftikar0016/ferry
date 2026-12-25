@@ -16,6 +16,7 @@ for _ in $(seq 60); do said=$(sells "$shop" 2> /dev/null || true); [ "$(jq -r '.
 jq -c '{badge, till, sold}' <<<"$said"
 said=$(as_root ferry push shop "$folder" --yes --json); jq -c 'del(.link)' <<<"$said"
 sudo chown -R "$USER" "$folder"
+cp "$here"/../tab/page/* "$folder"/
 jq --arg open "$(jq -r .link <<<"$said" | sed 's/.*#//')" '{open: $open} + .' "$here/about.json" > "$folder/about.json"
 cp "$here/../LICENSE" "$folder/LICENSE.txt"; cp "$here/../tab/LICENSE.bochs" "$folder/LICENSE.bochs.txt"; touch "$folder/.nojekyll"
 du -sh "$folder"
