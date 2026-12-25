@@ -329,6 +329,24 @@ class Carried : public bx_cpuid_t {
     return 1;
   }
   static std::map<u32, u64> kept;
+
+  /// The registers KVM answers by itself, which no saved state names, as they are in a machine nobody wrote them in. A
+  /// Linux that has long started still reads some of them: every five minutes it asks each of these banks whether the
+  /// hardware reported an error, and takes a fault for an answer as proof of broken hardware.
+  static void as_kvm() {
+    constexpr u32 BANKS = 32;
+    kept.emplace(0x179, BANKS);
+    for (u32 bank = 0; bank < BANKS; bank++) {
+      kept.emplace(0x400 + 4 * bank, ~0ull);
+      for (u32 other = 1; other < 4; other++) kept.emplace(0x400 + 4 * bank + other, 0);
+    }
+    kept.emplace(0xcd, 3 << 24), kept.emplace(0x198, 1000ull | 4ull << 40), kept.emplace(0x11e, 0xbe702111);
+    // Error control; platform; what the last branches were; system management; the energy used; the makers' own switches.
+    for (u32 quiet : {0x17au, 0x17bu, 0x17u, 0x2au, 0x34u, 0x8bu, 0x140u, 0x1a0u, 0x1d9u, 0x1dbu, 0x1dcu, 0x1ddu, 0x1deu, 0x606u, 0x611u, 0x619u, 0x639u, 0x641u,
+                      0xc0010010u, 0xc0010015u, 0xc001001au, 0xc001001du, 0xc001001fu, 0xc0010055u, 0xc0010058u, 0xc0010112u, 0xc0010117u, 0xc0010140u, 0xc0010141u,
+                      0xc0011020u, 0xc0011021u, 0xc0011022u, 0xc0011023u, 0xc0011029u, 0xc001102au})
+      kept.emplace(quiet, 0);
+  }
 };
 std::map<u32, u64> Carried::kept;
 }  // namespace
@@ -461,6 +479,7 @@ void processor(BX_CPU_C &cpu, const Processor &saved) {
   }
   // What it may write now and again, though its state does not carry it: a barrier each.
   for (u32 command : {0x49u, 0x10bu, 0x79u}) Carried::kept[command] = 0;
+  Carried::as_kvm();
   // tsc = ticks - last_reset + adjust, and it goes on from where it stood.
   cpu.tsc_last_reset = bx_pc_system.time_ticks() + u64(cpu.tsc_adjust) - tsc;
   local_apic(cpu, saved, base);

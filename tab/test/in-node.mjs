@@ -33,6 +33,13 @@ if (!isMainThread) {
       if (delay) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, delay + this.response.byteLength / rate);
     }
   };
+  // PACE: how much faster time goes, inside and out, to see in a minute what a machine does in an hour.
+  const pace = +(process.env.PACE ?? 1);
+  if (pace !== 1) {
+    const now = performance.now.bind(performance), later = globalThis.setTimeout;
+    performance.now = () => now() * pace;
+    globalThis.setTimeout = (does, milliseconds) => later(does, milliseconds / pace);
+  }
   parentPort.on("message", (data) => globalThis.onmessage({ data }));
   await import(pathToFileURL(path.join(workerData.page, "worker.js")));
 }
