@@ -1,0 +1,24 @@
+# Puts the machine that a run of `demo` made and searched on GitHub Pages.
+name: pages
+on:
+  workflow_dispatch:
+    inputs:
+      demo: { description: Run of `demo`, required: true, type: string }
+permissions: { contents: read, actions: read, pages: write, id-token: write }
+concurrency: { group: pages }
+jobs:
+  publish:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    environment: { name: github-pages, url: "${{ steps.out.outputs.page_url }}" }
+    env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          [ "$(gh run view ${{ inputs.demo }} --json conclusion,workflowName --jq '.workflowName + " " + .conclusion')" = "demo success" ] || { echo "run ${{ inputs.demo }} made no demo that passed its search"; exit 1; }
+          gh run download ${{ inputs.demo }} -n demo -D site
+          node demo/search.mjs site "$(jq -r .open site/about.json)" | tail -3
+      - uses: actions/upload-pages-artifact@v4
+        with: { path: site }
+      - id: out
+        uses: actions/deploy-pages@v4
