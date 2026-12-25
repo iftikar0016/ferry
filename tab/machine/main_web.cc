@@ -1,0 +1,72 @@
+// The board in a browser: what the page's worker calls.
+//
+// The worker first asks for room for the state and copies it in, then says how large each part is and which of its
+// pieces are missing here, and starts the machine. From then on it lets the machine run for a few milliseconds at a
+// time, and hands it what was typed in between.
+#include <emscripten.h>
+
+#include <cstdlib>
+#include <memory>
+#include <vector>
+
+#include "board.h"
+
+using namespace ferry;
+
+namespace {
+std::vector<u8> saved;
+std::vector<std::unique_ptr<Part>> parts;
+State state;
+}  // namespace
+
+extern "C" {
+
+/// Room for the saved state.
+EMSCRIPTEN_KEEPALIVE u8 *ferry_state(u32 size) {
+  saved.resize(size);
+  return saved.data();
+}
+
+/// The next part of the machine: its memory, its assets, then its disks in order. Memory and assets lie in one piece.
+/// Answers false when the tab has no room for it.
+EMSCRIPTEN_KEEPALIVE bool ferry_part(double size) {
+  u32 number = u32(parts.size());
+  u8 *whole = nullptr;
+  if (number < 2 && size > 0) {
+    // Untouched pages of a fresh allocation are zeros and take no room yet.
+    whole = static_cast<u8 *>(calloc(1, size_t(size) + PIECE));
+    if (!whole) return false;
+    whole = reinterpret_cast<u8 *>((reinterpret_cast<uintptr_t>(whole) + 4095) & ~uintptr_t(4095));
+  }
+  parts.push_back(std::make_unique<Part>(number, u64(size), whole));
+  return true;
+}
+
+EMSCRIPTEN_KEEPALIVE void ferry_missing(u32 part, u32 piece) { parts[part]->miss(piece); }
+
+/// Follows the host's clock, or counts instructions alone, so that every run is the same.
+EMSCRIPTEN_KEEPALIVE void ferry_steady() { machine_clock.follows = false; }
+
+EMSCRIPTEN_KEEPALIVE bool ferry_start() {
+  if (!read_state({saved.data(), saved.size()}, state)) return false;
+  ram.memory = std::move(parts[0]);
+  if (parts[1]->size()) ram.assets = std::move(parts[1]);
+  for (size_t i = 2; i < parts.size(); i++) disks.push_back(std::move(parts[i]));
+  processors_restore(state);
+  board_restore(state);
+  return true;
+}
+
+/// Runs for about so many milliseconds. Answers how many may pass until there is something to do; less than none once
+/// the machine is switched off.
+EMSCRIPTEN_KEEPALIVE double ferry_run(double milliseconds) { return processors_run(milliseconds); }
+
+EMSCRIPTEN_KEEPALIVE void ferry_typed(u32 byte) { serial_typed(u8(byte)); }
+
+EMSCRIPTEN_KEEPALIVE void ferry_frame(const u8 *bytes, u32 size) { net_arrived(bytes, size); }
+
+/// How many instructions were run so far.
+EMSCRIPTEN_KEEPALIVE double ferry_count() { return double(instructions()); }
+
+EMSCRIPTEN_KEEPALIVE void ferry_look() { board_look(), processors_look(); }
+}

@@ -483,6 +483,10 @@ void processors_restore(const State &state) {
   if (!machine_clock.follows) machine_clock.each = machine_clock.khz * 1000 / 100e6;
   host_began = host_now(), ticks_began = 1;
   bx_devices.pluginIOAPIC = &interrupt_controller;
+  bx_devices.pluginExtFpuIRQ = &bx_devices.stubExtFpuIRQ;
+  bx_devices.pluginPicDevice = &bx_devices.stubPic;
+  bx_devices.pluginCmosDevice = &bx_devices.stubCmos;
+  bx_devices.pluginDmaDevice = &bx_devices.stubDma;
   BX_CPU(0)->initialize();
   BX_CPU(0)->reset(BX_RESET_HARDWARE);
   // cpu_loop reads this static once it is set for good.

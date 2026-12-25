@@ -1,0 +1,49 @@
+# Lands machines pushed from another cluster in a cluster made here, on a computer of GitHub's. The machines come as one
+# file from the repository's large-file store: a folder `ferry push` wrote, and `links` with a line for each.
+name: second cluster
+on:
+  workflow_dispatch:
+    inputs:
+      oid: { description: SHA-256 of the file, required: true, type: string }
+      size: { description: Its size, required: true, type: string }
+      run: { description: Run of `check` to take ferry from, required: true, type: string }
+      virtax: { description: Version of virtax, default: 0.1.19, type: string }
+      vendor: { description: Processors wanted, default: GenuineIntel, type: string }
+      tries: { description: How many computers to ask for, default: '[1,2,3,4,5,6,7,8]', type: string }
+      image: { description: Image, default: ubuntu-26.04, type: string }
+permissions: { contents: read, actions: read }
+jobs:
+  land:
+    strategy: { fail-fast: false, matrix: { try: "${{ fromJSON(inputs.tries) }}" } }
+    runs-on: ${{ inputs.image }}
+    timeout-minutes: 30
+    env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+    steps:
+      - id: cpu
+        run: |
+          grep -m1 'model name' /proc/cpuinfo
+          grep -qm1 'vendor_id.*${{ inputs.vendor }}' /proc/cpuinfo && echo "fits=yes" >> "$GITHUB_OUTPUT" || echo "not the processors asked for: nothing to do"
+      - if: steps.cpu.outputs.fits
+        uses: actions/checkout@v5
+      - if: steps.cpu.outputs.fits
+        name: ferry and the machines
+        run: |
+          gh run download ${{ inputs.run }} -n ferry -D /tmp/ferry && sudo install -m 755 /tmp/ferry/ferry /usr/local/bin/ferry
+          curl -sSf -u "x:$GH_TOKEN" -H 'Accept: application/vnd.git-lfs+json' -H 'Content-Type: application/vnd.git-lfs+json' \
+            -d '{"operation":"download","transfers":["basic"],"objects":[{"oid":"${{ inputs.oid }}","size":${{ inputs.size }}}]}' \
+            "https://github.com/$GH_REPO.git/info/lfs/objects/batch" | jq -r '.objects[0].actions.download | "url = \"\(.href)\"", (.header // {} | to_entries[] | "header = \"\(.key): \(.value)\"")' > /tmp/from
+          curl -sSf -K /tmp/from -o /tmp/machines.tar && rm /tmp/from && echo "${{ inputs.oid }}  /tmp/machines.tar" | sha256sum -c
+          sudo mkdir -p /srv/ferry && sudo tar xf /tmp/machines.tar -C /srv/ferry && rm /tmp/machines.tar && ls -la /srv/ferry
+      - if: steps.cpu.outputs.fits
+        name: a cluster of its own
+        run: proof/cluster.sh ${{ inputs.virtax }} 2>&1 | tail -30
+      - if: steps.cpu.outputs.fits
+        name: land them
+        run: |
+          . ~/virtax/env; vx node list; vx machine list
+          sudo ferry processor | jq -c '{vendor, model, signature, tsc_khz}'
+          proof/land-all.sh /srv/ferry/links proof/check.sh
+      - if: failure()
+        run: |
+          sudo journalctl -u 'virtax-*' -n 120 --no-pager -o cat | sed 's/\x1b\[[0-9;]*m//g' | cut -c1-400 | tail -90
+          sudo dmesg | tail -20
