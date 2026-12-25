@@ -1,0 +1,260 @@
+//! Pushing: a running machine is captured, read whole while it runs on, and becomes a link.
+
+use std::sync::Arc;
+use std::time::{Instant, UNIX_EPOCH};
+
+use anyhow::{Context as _, Result, bail};
+use ferry_bill::{Bill, Block, Head, Key, Link, Machine as Carried, Net as CarriedNet, PartKind, Run};
+use ferry_dock::memory::{Memory, PAGE};
+use ferry_dock::blocks::Storage;
+use ferry_dock::{Dock, Held, assets_file, processor, state};
+use ferry_store::Store;
+use serde::Serialize;
+use virtax::{Client, EnvValue, Machine, Net, Phase, Point, WhenItEnds, Worker};
+
+use crate::cluster::{self, Traces};
+use crate::load::{Loaded, Loader};
+use crate::{links, say};
+
+/// What to push, and where to.
+#[derive(clap::Args)]
+pub struct Push {
+    /// The machine, by its name or id
+    machine: String,
+    /// Where to put it: a folder, or a repository of a container registry with a tag, as oci://ghcr.io/me/shop:tuesday
+    to: String,
+    /// The machine's name in the link; its own name when left out
+    #[arg(long = "as", value_name = "NAME")]
+    name: Option<String>,
+    /// Does not ask before making the link
+    #[arg(long)]
+    yes: bool,
+    /// Says what was done as one line of JSON
+    #[arg(long)]
+    json: bool,
+}
+
+#[derive(Serialize)]
+struct Done {
+    link: String,
+    push: u32,
+    /// Seconds from the capture to the link.
+    took: f64,
+    #[serde(flatten)]
+    loaded: Loaded,
+}
+
+pub async fn push(args: Push) -> Result<()> {
+    let client = cluster::connect().await?;
+    let machine = cluster::machine(&client, &args.machine).await?;
+    let here = cluster::worker_here(&client).await?;
+    cluster::is_here(&machine, &here.name)?;
+    if !matches!(machine.phase, Phase::Running | Phase::Paused) {
+        bail!("{} does not run yet", machine.name);
+    }
+    let name = args.name.unwrap_or_else(|| links::name_of(&machine.name, machine.id.as_str()));
+    let store = Arc::new(Store::at(&links::place(&args.to))?);
+    // The same place and name keep the same key, so that a link stays good and the next push finds its pieces.
+    let kept = links::kept(&args.to, &name)?;
+    let link = Link::new(&args.to, &name, kept.unwrap_or_else(Key::fresh))?;
+    let before = match store.bill(&link.name)? {
+        None => None,
+        Some(sealed) => Some(Bill::open(&link.key, &sealed).with_context(|| {
+            format!("{} holds another machine called {name} already; push with --as and another name", args.to)
+        })?),
+    };
+    say::may_push(&machine.name, args.yes)?;
+    links::keep(&args.to, &link)?;
+
+    let since = Instant::now();
+    let mut traces = Traces::new(&client);
+    let pushed = tokio::select! {
+        pushed = carry(&client, &machine, &here, &store, &link, before, &mut traces) => pushed,
+        _ = tokio::signal::ctrl_c() => Err(anyhow::anyhow!("stopped; the link leads to nothing new")),
+    };
+    let removed = traces.remove().await.context("not everything ferry made in the cluster is removed");
+    let (push, loaded) = pushed?;
+    removed?;
+    let took = since.elapsed().as_secs_f64();
+    if args.json {
+        println!("{}", serde_json::to_string(&Done { link: link.to_string(), push, took, loaded })?);
+    } else {
+        eprintln!(
+            "{} holds {}; {} were new, {} sent, {took:.1} s",
+            machine.name,
+            say::size(loaded.held),
+            say::size(loaded.new),
+            say::size(loaded.sent)
+        );
+        println!("{link}");
+    }
+    Ok(())
+}
+
+/// Captures `machine`, has the worker hand a copy of it to the dock, and loads that. The machine itself runs on.
+async fn carry(
+    client: &Client,
+    machine: &Machine,
+    here: &Worker,
+    store: &Arc<Store>,
+    link: &Link,
+    before: Option<Bill>,
+    traces: &mut Traces,
+) -> Result<(u32, Loaded)> {
+    let mut dock = Dock::open().await?;
+    let point = client.machine(&machine.id).capture().name("ferry").label("ferry", "push").await?;
+    traces.point(&point.id);
+    let mut blocks = Vec::new();
+    let mut boot = None;
+    for of in &point.disks {
+        let copy = client.disk(&of.disk).copy().name("ferry").label("ferry", "push").await?;
+        traces.disk(&copy.id);
+        match of.name.as_str() {
+            "boot" => boot = Some(copy.id),
+            name => blocks.push(virtax::Block::new(name, copy.id)),
+        }
+    }
+    let boot = boot.context("the machine has no disk called boot")?;
+    let mut copy = client
+        .machines()
+        .create_from_point(&point.id, boot)
+        .name("ferry")
+        .label("ferry", "push")
+        .on(&here.name);
+    for block in blocks {
+        copy = copy.block(block);
+    }
+    for net in machine.shape.nets() {
+        copy = copy.net(Net::new(&net.name, &net.network));
+    }
+    let copy = copy.await.context("the cluster does not make a copy of the machine to read")?;
+    traces.machine(&copy.id);
+    let held = dock.expect(copy.id.as_str()).await?;
+
+    let mut bill = Bill { head: head(machine, here, &point, before.as_ref())?, parts: Vec::new() };
+    let mut loader = Loader::new(Arc::clone(store), link.key.clone(), before.as_ref());
+    let loaded = read(&held, &mut bill, &mut loader).await;
+    // The copy goes first: while it is there, its disks and its memory are the dock's.
+    traces.remove_machines().await?;
+    dock.emptied().await;
+    drop(dock);
+    loaded?;
+
+    let (store, link) = (Arc::clone(store), link.clone());
+    tokio::task::spawn_blocking(move || {
+        let (packs, loaded) = loader.finish(&mut bill.parts)?;
+        bill.head.packs = packs;
+        store.keep_bill(&link.name, &bill.seal(&link.key), &bill.head.packs)?;
+        Ok((bill.head.push, loaded))
+    })
+    .await?
+}
+
+/// Reads every part of the held machine into the bill.
+async fn read(held: &Held, bill: &mut Bill, loader: &mut Loader) -> Result<()> {
+    let bytes = held.state.as_deref().context("virtax handed the machine over without its state")?;
+    let state = state::read(bytes)?;
+    bill.head.processor = processor::of(&state)?;
+    let whole = |of: Vec<u8>| {
+        move |at: u64, into: &mut [u8]| {
+            let at = usize::try_from(at)?;
+            into.copy_from_slice(&of[at..at + into.len()]);
+            Ok(())
+        }
+    };
+    bill.parts.push(loader.part(PartKind::State, "", bytes.len() as u64, whole(bytes.to_vec()))?);
+    if !state.assets.is_empty() {
+        let path = assets_file(&state.assets);
+        let assets = std::fs::read(&path).with_context(|| format!("cannot read {}", path.display()))?;
+        bill.parts.push(loader.part(PartKind::Assets, &state.assets, assets.len() as u64, whole(assets))?);
+    }
+
+    let memory = Memory::of(&held.memory)?;
+    let part = tokio::task::block_in_place(|| {
+        loader.part(PartKind::Memory, "", memory.size(), |at, into| {
+            debug_assert!(into.len().is_multiple_of(PAGE));
+            memory.read(at, into)
+        })
+    })?;
+    bill.parts.push(part);
+
+    let storage = Storage::here()?;
+    for (name, volume) in &held.disks {
+        let mut disk = storage.attach(volume, name).await?;
+        let size = disk.size();
+        let part = tokio::task::block_in_place(|| {
+            loader.part(PartKind::Disk, name, size, |at, into| disk.read(at, into))
+        })
+        .with_context(|| format!("the disk {name} is not read"))?;
+        bill.parts.push(part);
+        if let Some(block) = bill.head.machine.blocks.iter_mut().find(|block| block.name == *name) {
+            block.size = size;
+        }
+        disk.close().await?;
+    }
+    Ok(())
+}
+
+/// What the bill says of the machine before a single piece is read.
+fn head(machine: &Machine, here: &Worker, point: &Point, before: Option<&Bill>) -> Result<Head> {
+    let shape = &point.shape;
+    let taken = point.made.and_then(|made| made.duration_since(UNIX_EPOCH).ok()).unwrap_or_default();
+    let most = shape.most.clone().unwrap_or_default();
+    Ok(Head {
+        ferry: env!("CARGO_PKG_VERSION").to_owned(),
+        virtax: here.build.clone().unwrap_or_default(),
+        taken: u64::try_from(taken.as_millis())?,
+        push: before.map_or(0, |before| before.head.push) + 1,
+        machine: Carried {
+            name: machine.name.clone(),
+            kind: shape.kind.to_string(),
+            cpus: shape.cpus,
+            memory: shape.memory.get(),
+            most_cpus: most.cpus.unwrap_or(0),
+            most_memory: most.memory.map_or(0, virtax::Bytes::get),
+            blocks: shape
+                .blocks()
+                .map(|block| Block { name: block.name.clone(), size: 0, mount_at: block.mount_at.clone() })
+                .collect(),
+            nets: shape
+                .nets()
+                .map(|net| CarriedNet { name: net.name.clone(), names: net.names.clone() })
+                .collect(),
+            run: point.inside.as_ref().map(run),
+        },
+        ..Head::default()
+    })
+}
+
+/// What the machine runs when it boots. What belongs to the cluster and not to the machine stays behind, named.
+fn run(inside: &virtax::Inside) -> Run {
+    let environment = &inside.environment;
+    let mut left: Vec<String> = Vec::new();
+    let mut env = Vec::new();
+    for (name, value) in &environment.env {
+        match value {
+            EnvValue::Text(text) => env.push((name.clone(), text.clone())),
+            EnvValue::Secret(secret) => left.push(format!("the variable {name}, a secret kept in {secret}")),
+        }
+    }
+    left.extend(environment.env_from.iter().map(|store| format!("the variables from the secret store {store}")));
+    left.extend(environment.files.iter().map(|file| format!("the file {}, a secret", file.path)));
+    left.extend(inside.services.iter().map(|uses| format!("the guest service {}", uses.service)));
+    Run {
+        command: inside.run.command.clone(),
+        args: inside.run.args.clone(),
+        workdir: inside.run.workdir.clone(),
+        user: inside.run.user.clone(),
+        when_it_ends: inside.run.when_it_ends.as_ref().map(|when| {
+            match when {
+                WhenItEnds::Restart => "restart",
+                WhenItEnds::RestartOnFailure => "restart-on-failure",
+                _ => "stop",
+            }
+            .to_owned()
+        }),
+        stop_signal: inside.run.stop_signal.clone(),
+        env,
+        left,
+    }
+}

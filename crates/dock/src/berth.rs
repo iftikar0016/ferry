@@ -1,0 +1,151 @@
+//! A berth: the place of one spare monitor, with ferry's socket under its path for a while.
+//!
+//! The monitor's own socket is moved aside, not closed: a moved socket goes on taking connections under its new name.
+//! Both moves are renames over the old name, so that at no moment there is no socket at the path the worker knows.
+//!
+//! When a worker wants a monitor gone it asks the kernel which process listens on the socket, and ends *that process*.
+//! So ferry's sockets are listened on by a process of their own, the [`post`], which does nothing else and may be
+//! ended at any time.
+
+use std::io::Read as _;
+use std::os::fd::{AsRawFd as _, OwnedFd};
+use std::os::unix::net::UnixListener;
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+
+use anyhow::{Context as _, Result, ensure};
+use nix::sys::signal::{Signal, kill};
+use nix::sys::socket::{AddressFamily, SockFlag, SockType, UnixAddr, bind, socket};
+use nix::unistd::Pid;
+
+/// The argument that makes ferry's own program a [`post`].
+pub const POST: &str = "__post";
+
+/// The name a monitor's own socket has while ferry's is under its path. The worker looks at `.sock` alone.
+const ASIDE: &str = "ferry-aside";
+const MAKING: &str = "ferry-making";
+
+pub struct Berth {
+    /// The path the worker knows.
+    pub path: PathBuf,
+    /// Where the monitor's own socket is meanwhile.
+    pub aside: PathBuf,
+    post: Child,
+    left: bool,
+}
+
+/// Listens on the socket that is this process's standard input, says so, and waits to be ended.
+pub fn post() -> ! {
+    // SAFETY: plain system calls on this process's own descriptors, with no memory shared.
+    unsafe {
+        libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGKILL);
+        if libc::listen(0, 128) != 0 {
+            libc::_exit(1);
+        }
+        libc::write(1, b"!".as_ptr().cast(), 1);
+        loop {
+            libc::pause();
+        }
+    }
+}
+
+impl Berth {
+    /// Puts ferry's socket under `path`, where a spare monitor listens, and the monitor's own aside.
+    pub fn take(path: &Path) -> Result<(Self, UnixListener)> {
+        let (aside, making) = (path.with_extension(ASIDE), path.with_extension(MAKING));
+        for old in [&aside, &making] {
+            let _ = std::fs::remove_file(old);
+        }
+        let fd: OwnedFd = socket(AddressFamily::Unix, SockType::Stream, SockFlag::SOCK_CLOEXEC, None)?;
+        bind(fd.as_raw_fd(), &UnixAddr::new(&making)?)
+            .with_context(|| format!("cannot make a socket at {}", making.display()))?;
+        let mut post = Command::new("/proc/self/exe")
+            .arg(POST)
+            .stdin(Stdio::from(fd.try_clone()?))
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .context("cannot start the process that listens")?;
+        let mut said = [0];
+        post.stdout
+            .take()
+            .context("the process that listens says nothing")?
+            .read_exact(&mut said)
+            .context("the process that listens does not listen")?;
+        // Two names for the monitor's socket, then ferry's over the first: the path is never without a socket.
+        std::fs::hard_link(path, &aside)
+            .with_context(|| format!("cannot put {} aside", path.display()))?;
+        std::fs::rename(&making, path)?;
+        let listener = UnixListener::from(fd);
+        listener.set_nonblocking(true)?;
+        Ok((Self { path: path.to_owned(), aside, post, left: false }, listener))
+    }
+
+    /// Puts the monitor's own socket back under its path.
+    pub fn give_back(&mut self) {
+        if !std::mem::replace(&mut self.left, true) {
+            let _ = std::fs::rename(&self.aside, &self.path);
+        }
+    }
+
+    /// Ends the monitor that was here: the worker took its place for used, and does not know it any more.
+    pub fn end_monitor(&mut self) {
+        if !std::mem::replace(&mut self.left, true) {
+            if let Some(pid) = listener_of(&self.aside) {
+                let _ = kill(pid, Signal::SIGTERM);
+            }
+            let _ = std::fs::remove_file(&self.aside);
+        }
+    }
+
+    /// Whether the worker has ended the process that listens here.
+    pub fn is_ended(&mut self) -> bool {
+        matches!(self.post.try_wait(), Ok(Some(_)))
+    }
+}
+
+impl Drop for Berth {
+    fn drop(&mut self) {
+        self.give_back();
+        let _ = self.post.kill();
+        let _ = self.post.wait();
+    }
+}
+
+/// The process that listens on the socket at `path`.
+fn listener_of(path: &Path) -> Option<Pid> {
+    let stream = std::os::unix::net::UnixStream::connect(path).ok()?;
+    let peer = nix::sys::socket::getsockopt(&stream, nix::sys::socket::sockopt::PeerCredentials).ok()?;
+    Some(Pid::from_raw(peer.pid()))
+}
+
+/// Puts back what a ferry that was killed left aside in `folder`.
+pub fn mend(folder: &Path) -> Result<()> {
+    let entries = std::fs::read_dir(folder)
+        .with_context(|| format!("{} is not there: is this a virtax worker?", folder.display()))?;
+    for entry in entries.flatten() {
+        let aside = entry.path();
+        let extension = aside.extension().and_then(|extension| extension.to_str());
+        if extension == Some(MAKING) {
+            let _ = std::fs::remove_file(&aside);
+        }
+        if extension != Some(ASIDE) {
+            continue;
+        }
+        let path = aside.with_extension("sock");
+        let answers = |path: &Path| std::os::unix::net::UnixStream::connect(path).is_ok();
+        ensure!(!answers(&path), "another ferry is at work on this worker");
+        match path.exists() && answers(&aside) {
+            // The worker still knows the path, and its monitor still waits.
+            true => std::fs::rename(&aside, &path)?,
+            // The worker gave the path up long ago: the monitor waits for nobody.
+            false => {
+                if let Some(pid) = listener_of(&aside) {
+                    let _ = kill(pid, Signal::SIGTERM);
+                }
+                let _ = std::fs::remove_file(&aside);
+            }
+        }
+    }
+    Ok(())
+}

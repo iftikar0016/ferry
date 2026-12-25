@@ -1,0 +1,25 @@
+// How a monitor asks virtax's storage server for a disk, as far as ferry needs it. The names and numbers are virtax's.
+syntax = "proto3";
+
+package virtax.storage;
+
+service Storage {
+  rpc Attach(AttachRequest) returns (AttachAnswer);
+  rpc Detach(DetachRequest) returns (DetachAnswer);
+}
+
+message AttachRequest {
+  string volume = 1;
+  string as = 2;
+}
+
+message AttachAnswer {
+  uint64 attachment = 2;
+}
+
+message DetachRequest {
+  string volume = 1;
+  uint64 attachment = 2;
+}
+
+message DetachAnswer {}

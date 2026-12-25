@@ -1,0 +1,32 @@
+# Builds ferry and runs the tests that need no cluster.
+name: check
+on:
+  push:
+    paths-ignore: ['**.md']
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: "check-${{ github.ref }}", cancel-in-progress: true }
+env: { CARGO_TERM_COLOR: never, CARGO_INCREMENTAL: "0" }
+jobs:
+  check:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - run: sudo apt-get install -y -qq musl-tools >/dev/null && rustup target add x86_64-unknown-linux-musl
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: check-${{ github.sha }}
+          restore-keys: check-
+      - run: cargo build --release --target x86_64-unknown-linux-musl --bin ferry
+      - run: cargo test --release --target x86_64-unknown-linux-musl --workspace
+      - run: ls -l target/x86_64-unknown-linux-musl/release/ferry && target/x86_64-unknown-linux-musl/release/ferry --version
+      - uses: actions/upload-artifact@v4
+        with: { name: ferry, path: target/x86_64-unknown-linux-musl/release/ferry, retention-days: 3, compression-level: 6 }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: lock, path: Cargo.lock, retention-days: 3 }

@@ -1,0 +1,27 @@
+[package]
+name = "ferry-bill"
+description = "What a carried machine is made of: its pieces, how they are sealed, and the bill that lists them"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[features]
+default = ["press"]
+# Making pieces, which only a worker does. Reading them needs no C code, so that a browser can.
+press = ["dep:zstd", "dep:getrandom"]
+
+[dependencies]
+base64.workspace = true
+blake3.workspace = true
+chacha20poly1305.workspace = true
+getrandom = { workspace = true, optional = true }
+ruzstd = { version = "0.8", default-features = false }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+zstd = { workspace = true, optional = true }
+
+[lints]
+workspace = true

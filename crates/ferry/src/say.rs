@@ -1,0 +1,93 @@
+//! What ferry says while it works.
+
+use std::io::{BufRead as _, IsTerminal as _, Write as _};
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{Duration, Instant};
+
+use anyhow::{Result, bail};
+
+/// Bytes, in words.
+pub fn size(bytes: u64) -> String {
+    let units = [("GiB", 30), ("MiB", 20), ("KiB", 10)];
+    match units.iter().find(|(_, shift)| bytes >> shift > 0) {
+        Some((unit, shift)) => {
+            let whole = bytes as f64 / (1u64 << shift) as f64;
+            if whole < 10.0 { format!("{whole:.1} {unit}") } else { format!("{whole:.0} {unit}") }
+        }
+        None => format!("{bytes} bytes"),
+    }
+}
+
+/// A line that shows how far something has come, on a terminal alone.
+pub struct Progress {
+    what: &'static str,
+    of: u64,
+    done: AtomicU64,
+    said: Mutex<Instant>,
+    shows: bool,
+}
+
+impl Progress {
+    pub fn new(what: &'static str, of: u64) -> Self {
+        Self {
+            what,
+            of,
+            done: AtomicU64::new(0),
+            said: Mutex::new(Instant::now()),
+            shows: std::io::stderr().is_terminal(),
+        }
+    }
+
+    pub fn add(&self, more: u64) {
+        let done = self.done.fetch_add(more, Ordering::Relaxed) + more;
+        if !self.shows {
+            return;
+        }
+        if let Ok(mut said) = self.said.try_lock()
+            && said.elapsed() > Duration::from_millis(100)
+        {
+            *said = Instant::now();
+            eprint!("\r{} {} of {}\x1b[K", self.what, size(done), size(self.of));
+            let _ = std::io::stderr().flush();
+        }
+    }
+
+    pub fn end(&self) {
+        if self.shows {
+            eprint!("\r\x1b[K");
+        }
+    }
+}
+
+/// Asks before a machine becomes a link. Without a terminal there is nobody to ask, so `--yes` has to say it.
+pub fn may_push(name: &str, yes: bool) -> Result<()> {
+    eprintln!("Whoever has this link has {name}: everything in its memory and on its disks, passwords and keys included.");
+    if yes {
+        return Ok(());
+    }
+    if !std::io::stdin().is_terminal() {
+        bail!("nobody is here to say yes: add --yes if that is what you want");
+    }
+    eprint!("Make the link? [y/N] ");
+    std::io::stderr().flush()?;
+    let mut answer = String::new();
+    std::io::stdin().lock().read_line(&mut answer)?;
+    match answer.trim().to_lowercase().as_str() {
+        "y" | "yes" => Ok(()),
+        _ => bail!("nothing was pushed"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::size;
+
+    #[test]
+    fn sizes_are_said_in_the_largest_unit_that_fits() {
+        assert_eq!(size(12), "12 bytes");
+        assert_eq!(size(64 << 10), "64 KiB");
+        assert_eq!(size(3 << 19), "1.5 MiB");
+        assert_eq!(size(10 << 30), "10 GiB");
+    }
+}

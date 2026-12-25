@@ -1,0 +1,37 @@
+[package]
+name = "ferry-dock"
+description = "Holds a virtax machine still, on its worker, to read all of it or to fill it"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+ferry-bill.workspace = true
+http.workspace = true
+http-body-util.workspace = true
+hyper.workspace = true
+hyper-util.workspace = true
+kvm-bindings.workspace = true
+kvm-ioctls.workspace = true
+libc.workspace = true
+nix.workspace = true
+prost.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tokio-stream.workspace = true
+tonic.workspace = true
+tonic-prost.workspace = true
+tower.workspace = true
+vhost.workspace = true
+vmm-sys-util.workspace = true
+
+[build-dependencies]
+protox.workspace = true
+tonic-prost-build.workspace = true
+
+[lints]
+workspace = true

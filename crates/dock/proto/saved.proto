@@ -1,0 +1,38 @@
+// What virtax keeps of a machine held still beside its memory, as far as ferry reads it. The numbers are virtax's; the
+// raw bytes are the kernel's own structures (linux/kvm.h).
+syntax = "proto3";
+
+package virtax.vmm.saved;
+
+message State {
+  uint32 architecture = 1;
+  uint32 cpus = 2;
+  uint64 memory = 3;
+  repeated Processor processors = 4;
+  Chips chips = 5;
+  string assets = 12;
+}
+
+message Processor {
+  repeated bytes cpuid = 1;
+  bytes mp_state = 2;
+  bytes regs = 3;
+  bytes sregs = 4;
+  bytes xsave = 5;
+  bytes xcrs = 6;
+  bytes debug_regs = 7;
+  bytes lapic = 8;
+  repeated Msr msrs = 9;
+  bytes events = 10;
+  uint32 tsc_khz = 11;
+}
+
+message Msr {
+  uint32 index = 1;
+  uint64 data = 2;
+}
+
+message Chips {
+  bytes clock = 1;
+  repeated bytes irqchips = 2;
+}

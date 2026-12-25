@@ -1,0 +1,118 @@
+//! ferry: a running virtax machine becomes a link.
+
+mod cluster;
+mod land;
+mod links;
+mod load;
+mod push;
+mod say;
+mod serve;
+mod unload;
+
+use std::process::ExitCode;
+
+use anyhow::{Context as _, Result};
+use clap::{Parser, Subcommand};
+use ferry_bill::{Link, PartKind};
+
+/// A running virtax machine becomes a link. In another virtax cluster it goes on at full speed, and in a browser
+/// anyone can step inside it.
+#[derive(Parser)]
+#[command(version, max_term_width = 100)]
+struct Ferry {
+    #[command(subcommand)]
+    does: Does,
+}
+
+#[derive(Subcommand)]
+enum Does {
+    /// Makes a link of a running machine, which runs on
+    Push(push::Push),
+    /// Lets the machine of a link go on in this cluster
+    Land(land::Land),
+    /// Says what a link holds
+    Look {
+        /// The link
+        link: Link,
+        /// Everything the bill says, as JSON
+        #[arg(long)]
+        json: bool,
+    },
+    /// Says whether the machine of a link can go on on this worker, and changes nothing
+    Fits {
+        /// The link
+        link: Link,
+    },
+    /// Says what this worker's processors can show a machine, as JSON
+    Processor,
+    /// Serves a folder of machines to browsers and other clusters
+    Serve(serve::Serve),
+}
+
+/// The exit code of a clear refusal, apart from a failure.
+const REFUSED: u8 = 3;
+
+fn main() -> ExitCode {
+    if std::env::args_os().nth(1).is_some_and(|first| first == ferry_dock::POST) {
+        ferry_dock::post();
+    }
+    match run(Ferry::parse()) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("ferry: {error:#}");
+            match error.downcast_ref::<land::Refused>() {
+                Some(_) => ExitCode::from(REFUSED),
+                None => ExitCode::FAILURE,
+            }
+        }
+    }
+}
+
+fn run(ferry: Ferry) -> Result<()> {
+    let runtime = tokio::runtime::Builder::new_multi_thread().enable_all().build()?;
+    match ferry.does {
+        Does::Push(args) => runtime.block_on(push::push(args)),
+        Does::Land(args) => runtime.block_on(land::land(args)),
+        Does::Look { link, json } => look(&link, json),
+        Does::Fits { link } => {
+            let (store, bill) = land::bill(&link)?;
+            let part = bill.part(PartKind::State, "").context("the bill names no state")?;
+            land::fits(&bill, &land::whole(&store, &link, &bill, part)?)?;
+            println!("{} can go on here", bill.head.machine.name);
+            Ok(())
+        }
+        Does::Processor => {
+            println!("{}", serde_json::to_string(&ferry_dock::processor::here()?)?);
+            Ok(())
+        }
+        Does::Serve(args) => serve::serve(args),
+    }
+}
+
+fn look(link: &Link, json: bool) -> Result<()> {
+    let (_, bill) = land::bill(link)?;
+    if json {
+        println!("{}", serde_json::to_string_pretty(&bill.head)?);
+        return Ok(());
+    }
+    let (head, machine) = (&bill.head, &bill.head.machine);
+    println!("{} ({}), push {}", machine.name, machine.kind, head.push);
+    println!("  {} processors, {} of memory, virtax {}", machine.cpus, say::size(machine.memory), head.virtax);
+    println!("  ran on {}", head.processor.model);
+    for part in &bill.parts {
+        let held = part.rows.len() as u64 * ferry_bill::PIECE as u64;
+        let kind = match part.kind {
+            PartKind::Memory => "memory".to_owned(),
+            PartKind::Disk => format!("disk {}", part.name),
+            PartKind::State => "processors and devices".to_owned(),
+            PartKind::Assets => "virtax's own files".to_owned(),
+        };
+        println!("  {kind}: {} of {}", say::size(held.min(part.size)), say::size(part.size));
+    }
+    let packs: u64 = head.packs.iter().map(|pack| pack.size).sum();
+    println!("  {} in {} packs", say::size(packs), head.packs.len());
+    for left in machine.run.iter().flat_map(|run| &run.left) {
+        println!("  without {left}");
+    }
+    Ok(())
+}

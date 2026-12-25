@@ -1,0 +1,86 @@
+// How a virtax worker talks to the monitor of a machine, as far as ferry needs it. Written for ferry after what
+// virtax 0.1.19 and 0.1.20 send; the names of the package, the service and its calls and the numbers of the fields are
+// virtax's, and what ferry does not read is left out. A message that is only handed back is kept as bytes.
+syntax = "proto3";
+
+package virtax.vmm;
+
+service Vmm {
+  rpc Holding(Unread) returns (HoldingAnswer);
+  rpc Hold(Unread) returns (Unread);
+  rpc Take(TakeRequest) returns (Busy);
+  rpc Start(StartRequest) returns (Busy);
+  rpc Stop(Unread) returns (Busy);
+  rpc Pause(Unread) returns (Busy);
+  rpc Resume(Unread) returns (Busy);
+  rpc Throttle(Unread) returns (Busy);
+  rpc Save(Unread) returns (Saved);
+  rpc Seen(Unread) returns (Seen);
+  rpc Gain(Unread) returns (Busy);
+  rpc Changes(Unread) returns (stream HoldingAnswer);
+  rpc Console(stream Unread) returns (stream Characters);
+  rpc Call(stream CallRequest) returns (stream Characters);
+  rpc Telemetry(Unread) returns (stream Unread);
+}
+
+message Unread {}
+
+message HoldingAnswer {
+  oneof holding {
+    Unread spare = 1;
+    Busy busy = 2;
+  }
+}
+
+message Busy {
+  bytes holding = 1;  // the Machine, as it was handed over
+  uint32 phase = 2;
+  uint64 boots = 3;
+}
+
+message TakeRequest {
+  bytes machine = 1;  // a Machine
+  Fittings fittings = 2;
+}
+
+message Fittings {
+  optional string memory = 4;
+  optional Saved state = 6;
+}
+
+message Machine {
+  string id = 1;
+  repeated Block blocks = 2;
+}
+
+message Block {
+  string name = 1;
+  string volume = 2;
+}
+
+message StartRequest {
+  optional bool paused = 1;
+}
+
+message Saved {
+  bytes bytes = 1;
+}
+
+message Seen {
+  string assets = 1;
+  string file = 2;
+}
+
+message Characters {
+  bytes bytes = 1;
+}
+
+message CallRequest {
+  string method = 1;
+  Characters said = 2;
+}
+
+// What virtax's init answers when it is told what to run.
+message Begun {
+  string began = 1;
+}
