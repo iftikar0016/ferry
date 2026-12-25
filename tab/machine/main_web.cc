@@ -63,6 +63,15 @@ EMSCRIPTEN_KEEPALIVE double ferry_run(double milliseconds) { return processors_r
 
 EMSCRIPTEN_KEEPALIVE void ferry_typed(u32 byte) { serial_typed(u8(byte)); }
 
+/// A connection into the machine from the host's `port` to its own `to`, and what is said on it.
+EMSCRIPTEN_KEEPALIVE void ferry_connect(u32 port, u32 to) { stream_open(port, to); }
+EMSCRIPTEN_KEEPALIVE void ferry_send(u32 port, const u8 *bytes, u32 size) { stream_send(port, bytes, size); }
+EMSCRIPTEN_KEEPALIVE void ferry_close(u32 port) { stream_close(port); }
+
+/// Room for bytes the worker hands over.
+EMSCRIPTEN_KEEPALIVE u8 *ferry_room(u32 size) { return static_cast<u8 *>(malloc(size)); }
+EMSCRIPTEN_KEEPALIVE void ferry_free(u8 *at) { free(at); }
+
 EMSCRIPTEN_KEEPALIVE void ferry_frame(const u8 *bytes, u32 size) { net_arrived(bytes, size); }
 
 /// How many instructions were run so far.

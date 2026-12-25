@@ -69,6 +69,7 @@ double host_now() {
 double host_time() { return steady ? frozen : double(time(nullptr)) * 1000; }
 void host_said(const u8 *bytes, u32 size) { fwrite(bytes, 1, size, stdout); fflush(stdout); }
 void host_frame(const u8 *, u32) {}
+void host_stream(u32, u32, const u8 *, u32) {}
 void host_note(const char *words) { if (notes) fprintf(stderr, "[%s]\n", words); }
 void host_failed(const char *words) { fprintf(stderr, "\n[the machine cannot go on: %s]\n", words); exit(1); }
 void host_random(u8 *into, u32 size) { if (getentropy(into, size)) abort(); }

@@ -13,18 +13,21 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
-      - run: sudo apt-get install -y -qq musl-tools >/dev/null && rustup target add x86_64-unknown-linux-musl
+      - run: sudo apt-get install -y -qq musl-tools >/dev/null && rustup target add x86_64-unknown-linux-musl wasm32-unknown-unknown
       - uses: actions/cache/restore@v4
         with: { path: "~/.cargo/registry\ntarget", key: "check-${{ github.sha }}", restore-keys: check- }
       - run: cargo check --release --target x86_64-unknown-linux-musl --workspace --all-targets
       - run: cargo build --release --target x86_64-unknown-linux-musl --bin ferry
       - run: cargo test --release --target x86_64-unknown-linux-musl --workspace
+      - run: cargo build --profile page --target wasm32-unknown-unknown -p ferry-page && ls -l target/wasm32-unknown-unknown/page/ferry_page.wasm
       - run: ls -l target/x86_64-unknown-linux-musl/release/ferry && target/x86_64-unknown-linux-musl/release/ferry --version
       - uses: actions/cache/save@v4
         if: always()
         with: { path: "~/.cargo/registry\ntarget", key: "check-${{ github.sha }}" }
       - uses: actions/upload-artifact@v4
         with: { name: ferry, path: target/x86_64-unknown-linux-musl/release/ferry, retention-days: 3, compression-level: 6 }
+      - uses: actions/upload-artifact@v4
+        with: { name: page, path: target/wasm32-unknown-unknown/page/ferry_page.wasm, retention-days: 3 }
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: lock, path: Cargo.lock, retention-days: 3 }

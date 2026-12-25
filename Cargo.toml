@@ -1,6 +1,8 @@
 [workspace]
 resolver = "3"
-members = ["crates/bill", "crates/store", "crates/dock", "crates/ferry"]
+members = ["crates/bill", "crates/store", "crates/dock", "crates/ferry", "crates/page"]
+# The page is built for browsers, apart from the rest.
+default-members = ["crates/ferry"]
 
 [workspace.package]
 version = "0.1.0"
@@ -52,6 +54,14 @@ all = { level = "warn", priority = -1 }
 [profile.release]
 codegen-units = 16
 strip = "symbols"
+
+# What the browser fetches: small, and fast enough.
+[profile.page]
+inherits = "release"
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
 
 # What is given out.
 [profile.dist]

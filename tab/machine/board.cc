@@ -7,6 +7,7 @@
 #include <cstdio>
 #include <cstring>
 #include <deque>
+#include <map>
 
 namespace ferry {
 
@@ -159,6 +160,8 @@ u8 clock_read() {
 }
 
 // --- the PCI bus and its virtio devices -----------------------------------------------------------------------------
+
+void stream_came(const std::vector<u8> &frame);
 
 struct Virtio {
   Device is;
@@ -318,12 +321,15 @@ struct Virtio {
     u16 head;
     u32 count = 0;
     if (is.kind == NET && number % 2 == 0) { receive(); return; }
-    if (is.kind == VSOCK && number != 1) return;
+    if (is.kind == VSOCK && number == 0) { receive(); return; }
+    if (is.kind == VSOCK && number == 2) return;
+    std::vector<std::vector<u8>> came;
     do {
       while (next(q, head, buffers)) {
         u32 size = 0;
         if (is.kind == BLOCK) size = block(buffers);
         else if (is.kind == NET) transmit(buffers);
+        else if (is.kind == VSOCK) came.push_back(gathered(buffers));
         else if (is.kind == ASSETS) { if (!buffers.empty() && buffers.back().writes) { ram.put<u32>(buffers.back().at, 0); size = 4; } }
         done(q, head, size);
         count++;
@@ -331,6 +337,20 @@ struct Virtio {
       listen(q);
     } while (running() && q.enabled && q.size && ram.get<u16>(q.avail + 2) != q.next_avail);
     tell(q, count);
+    for (const std::vector<u8> &one : came) stream_came(one);
+  }
+
+  /// Tells the machine that every connection it had is gone, for the host they went to is.
+  void connections_gone() {
+    if (is.queues.size() < 3) return;
+    std::vector<Buffer> buffers;
+    u16 head;
+    Queue &q = is.queues[2];
+    if (!next(q, head, buffers) || buffers.empty()) return;
+    ram.put<u32>(buffers[0].at, 0);
+    done(q, head, 4);
+    listen(q);
+    tell(q, 1);
   }
 
   u32 block(const std::vector<Buffer> &buffers) {
@@ -374,13 +394,18 @@ struct Virtio {
     return size + 1;
   }
 
-  void transmit(const std::vector<Buffer> &buffers) {
+  std::vector<u8> gathered(const std::vector<Buffer> &buffers) {
     std::vector<u8> frame;
     for (const Buffer &part : buffers) {
       size_t at = frame.size();
       frame.resize(at + part.size);
       ram.read(part.at, frame.data() + at, part.size);
     }
+    return frame;
+  }
+
+  void transmit(const std::vector<Buffer> &buffers) {
+    std::vector<u8> frame = gathered(buffers);
     if (frame.size() > 12) host_frame(frame.data() + 12, u32(frame.size() - 12));
   }
 
@@ -449,6 +474,102 @@ struct Virtio {
 std::vector<std::unique_ptr<Virtio>> devices;
 u32 pci_address;
 
+// --- connections into the machine ------------------------------------------------------------------------------------
+
+enum StreamOp : u16 { REQUEST = 1, RESPONSE, RST, SHUTDOWN, RW, CREDIT_UPDATE, CREDIT_REQUEST };
+
+/// The head of every packet on the vsock.
+struct Packet {
+  u64 from_cid, to_cid;
+  u32 from_port, to_port, size;
+  u16 kind, op;
+  u32 flags, room, taken;
+} __attribute__((packed));
+static_assert(sizeof(Packet) == 44);
+
+struct Stream {
+  u32 to = 0;
+  bool stands = false;
+  /// How much the machine has room for, how much of ours it took, and how much we sent.
+  u32 room = 0, taken = 0, sent = 0, came = 0, told = 0;
+  std::deque<u8> waiting;
+};
+std::map<u32, Stream> streams;
+constexpr u32 STREAM_ROOM = 1 << 20;
+/// What fits in one of the machine's buffers with the head, whichever kernel it runs.
+constexpr u32 STREAM_MOST = 3400;
+
+Virtio *vsock() {
+  for (auto &device : devices)
+    if (device->is.kind == VSOCK) return device.get();
+  return nullptr;
+}
+
+void packet(u32 port, u32 to, u16 op, const u8 *bytes = nullptr, u32 size = 0, u32 flags = 0) {
+  Virtio *device = vsock();
+  if (!device) return;
+  Packet head{2, 3, port, to, size, 1, op, flags, STREAM_ROOM, 0};
+  auto found = streams.find(port);
+  if (found != streams.end()) head.taken = found->second.told = found->second.came;
+  std::vector<u8> frame(sizeof head + size);
+  memcpy(frame.data(), &head, sizeof head);
+  if (size) memcpy(frame.data() + sizeof head, bytes, size);
+  device->frames.push_back(std::move(frame));
+  device->receive();
+}
+
+/// Sends what waits, as far as the machine has room for it.
+void stream_flows(u32 port, Stream &stream) {
+  while (stream.stands && !stream.waiting.empty()) {
+    u32 free = stream.room - (stream.sent - stream.taken), size = u32(std::min<size_t>({stream.waiting.size(), free, STREAM_MOST}));
+    if (!size || free > stream.room) return;
+    std::vector<u8> bytes(stream.waiting.begin(), stream.waiting.begin() + size);
+    stream.waiting.erase(stream.waiting.begin(), stream.waiting.begin() + size);
+    stream.sent += size;
+    packet(port, stream.to, RW, bytes.data(), size);
+  }
+}
+
+void stream_ends(u32 port) {
+  if (streams.erase(port)) host_stream(port, 3, nullptr, 0);
+}
+
+void stream_came(const std::vector<u8> &frame) {
+  if (frame.size() < sizeof(Packet)) return;
+  Packet head;
+  memcpy(&head, frame.data(), sizeof head);
+  u32 port = head.to_port;
+  auto found = streams.find(port);
+  if (found == streams.end()) {
+    if (head.op != RST) packet(port, head.from_port, RST);
+    return;
+  }
+  Stream &stream = found->second;
+  stream.room = head.room, stream.taken = head.taken;
+  switch (head.op) {
+    case RESPONSE:
+      stream.stands = true;
+      host_stream(port, 1, nullptr, 0);
+      break;
+    case RW: {
+      u32 size = std::min<u32>(head.size, u32(frame.size() - sizeof head));
+      stream.came += size;
+      host_stream(port, 2, frame.data() + sizeof head, size);
+      break;
+    }
+    case SHUTDOWN:
+      if ((head.flags & 3) == 3) packet(port, stream.to, RST), stream_ends(port);
+      return;
+    case RST: stream_ends(port); return;
+    case CREDIT_REQUEST: packet(port, stream.to, CREDIT_UPDATE); break;
+  }
+  // The stream may be gone by what the host did.
+  found = streams.find(port);
+  if (found == streams.end()) return;
+  if (found->second.came - found->second.told > STREAM_ROOM / 4) packet(port, found->second.to, CREDIT_UPDATE);
+  stream_flows(port, found->second);
+}
+
 Virtio *in_slot(u32 bus, u32 slot, u32 function) {
   if (bus || function) return nullptr;
   for (auto &device : devices)
@@ -505,6 +626,27 @@ void net_arrived(const u8 *bytes, u32 size) {
     device->receive();
     return;
   }
+}
+
+void stream_open(u32 port, u32 to) {
+  streams[port] = Stream{};
+  streams[port].to = to;
+  packet(port, to, REQUEST);
+}
+
+void stream_send(u32 port, const u8 *bytes, u32 size) {
+  auto found = streams.find(port);
+  if (found == streams.end()) return;
+  found->second.waiting.insert(found->second.waiting.end(), bytes, bytes + size);
+  stream_flows(port, found->second);
+}
+
+void stream_close(u32 port) {
+  auto found = streams.find(port);
+  if (found == streams.end()) return;
+  packet(port, found->second.to, SHUTDOWN, nullptr, 0, 3);
+  packet(port, found->second.to, RST);
+  streams.erase(found);
 }
 
 u64 board_read(u64 address, u32 size) {
@@ -631,6 +773,7 @@ void board_restore(const State &state) {
   for (auto &device : devices)
     for (u32 i = 0; i < device->is.queues.size(); i++)
       if (device->running()) device->kicked(i);
+  if (Virtio *device = vsock()) device->connections_gone();
   serial.tell();
 }
 

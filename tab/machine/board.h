@@ -91,6 +91,11 @@ void processors_look();
 void serial_typed(u8 byte);
 /// A frame came for the machine.
 void net_arrived(const u8 *bytes, u32 size);
+/// Connections into the machine over its vsock, as virtax itself makes them to the init inside. Each has a port of the
+/// host's for its name; what becomes of it is told to `host_stream`.
+void stream_open(u32 port, u32 to);
+void stream_send(u32 port, const u8 *bytes, u32 size);
+void stream_close(u32 port);
 /// Sends an interrupt message to the processors.
 void message(u32 low, u32 high, u32 data);
 

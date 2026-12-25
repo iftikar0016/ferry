@@ -14,6 +14,8 @@ double host_time(void);
 void host_said(const uint8_t *bytes, uint32_t size);
 /// The machine sent this frame.
 void host_frame(const uint8_t *bytes, uint32_t size);
+/// Something happened to the connection the host opened from `port`: 1 it stands, 2 these bytes came, 3 it is over.
+void host_stream(uint32_t port, uint32_t what, const uint8_t *bytes, uint32_t size);
 /// Something the machine did that this board does not know, in words. It goes on.
 void host_note(const char *words);
 /// The machine cannot go on, in words.

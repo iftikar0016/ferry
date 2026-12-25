@@ -5,6 +5,7 @@ mod land;
 mod links;
 mod load;
 mod push;
+mod save;
 mod say;
 mod serve;
 mod unload;
@@ -43,6 +44,8 @@ enum Does {
         /// The link
         link: Link,
     },
+    /// Writes the machine of a link into a folder, as whole files
+    Save(save::Save),
     /// Says what this worker's processors can show a machine, as JSON
     Processor,
     /// Serves a folder of machines to browsers and other clusters
@@ -85,6 +88,7 @@ fn run(ferry: Ferry) -> Result<()> {
             println!("{}", serde_json::to_string(&ferry_dock::processor::here()?)?);
             Ok(())
         }
+        Does::Save(args) => save::save(args),
         Does::Serve(args) => serve::serve(args),
     }
 }
