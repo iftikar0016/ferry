@@ -119,7 +119,8 @@ async fn carry(
     let mut blocks = Vec::new();
     let mut boot = None;
     for of in &point.disks {
-        let copy = client.disk(&of.disk).copy().name("ferry").label("ferry", "push").wait().await?;
+        let copying = client.disk(&of.disk).copy().name("ferry").label("ferry", "push").wait();
+        let copy = cluster::within(cluster::MAKING, "the cluster does not copy a disk", copying).await?;
         traces.disk(&copy.id);
         match of.name.as_str() {
             "boot" => boot = Some(copy.id),

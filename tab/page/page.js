@@ -200,6 +200,7 @@ const heard = {
     $("facts").hidden = false;
     for (const part of parts) if (part.kind === "memory") $("mapped").textContent = `Each dot is 64 KiB of its ${mib(part.size)} of memory. Bright ones were fetched because the machine touched them.`;
   },
+  comes: ({ size, of }) => { $("fetched").textContent = mib(size); $("speed").textContent = `${Math.floor((size / of) * 100)} % of its start`; },
   runs: ({ pieces, sizes }) => {
     drawn(pieces, sizes);
     const box = node("div");

@@ -1,0 +1,23 @@
+# Postgres in the tab must answer as on the server, while the client that came along with it keeps working. For a machine
+# made from docker.io/library/postgres:17 with proof/postgres-small.sh as its command.
+psql -h 127.0.0.1 -U postgres -Atc 'select version()'
+psql -h 127.0.0.1 -U postgres bench -Atc 'select count(*), sum(aid), min(bid), max(bid) from pgbench_accounts'
+psql -h 127.0.0.1 -U postgres bench -Atc 'select sum(n * n), avg(n)::numeric(20, 6), stddev(n)::numeric(20, 6) from generate_series(1, 50000) n'
+psql -h 127.0.0.1 -U postgres bench -Atc "select md5(string_agg(md5(n::text), '' order by md5(n::text))) from generate_series(1, 5000) n"
+psql -h 127.0.0.1 -U postgres bench -c 'create table ferry_people (id serial primary key, name text unique, born date, at jsonb)' -c "insert into ferry_people (name, born, at) select 'p' || n, date '1970-01-01' + n, jsonb_build_object('n', n, 'even', n % 2 = 0) from generate_series(1, 3000) n" -c 'create index on ferry_people using gin (at)' -c 'analyze ferry_people'
+psql -h 127.0.0.1 -U postgres bench -c "select extract(year from born) as year, count(*), max(name) from ferry_people where at @> '{\"even\": true}' group by 1 order by 1 limit 5"
+psql -h 127.0.0.1 -U postgres bench -c 'explain (costs off) select * from ferry_people where id = 7' -c 'select * from ferry_people where id = 7'
+
+psql -h 127.0.0.1 -U postgres bench -Atc 'select count(*) from pgbench_accounts a join pgbench_accounts b on a.aid = b.aid + 1 where a.aid < 20000'
+psql -h 127.0.0.1 -U postgres bench -Atc "begin; create table ferry_gone (a int); insert into ferry_gone values (1); rollback; select to_regclass('ferry_gone') is null"
+psql -h 127.0.0.1 -U postgres bench -Atc 'select 1 / 0' 2>&1
+psql -h 127.0.0.1 -U postgres bench -Atc "select to_char(timestamp '2026-12-25 12:00', 'Day DD Month YYYY'), regexp_replace('ferry', '(.)\1', '<\1>'), 2 ^ 0.5, 1e308::float8, 'NaN'::float8"
+psql -h 127.0.0.1 -U postgres bench -Atc "with recursive f(a, b) as (select 0::numeric, 1::numeric union all select b, a + b from f where b < 1e40) select max(a) from f"
+psql -h 127.0.0.1 -U postgres bench -Atc "do \$\$ declare s bigint := 0; begin for i in 1..200000 loop s := s + i % 7; end loop; raise notice '%', s; end \$\$" 2>&1
+pg_dump -h 127.0.0.1 -U postgres --schema-only -t pgbench_accounts bench | grep -vE '^--|restrict' | md5sum
+a=$(psql -h 127.0.0.1 -U postgres bench -Atc 'select count(*) from pgbench_history'); sleep 4; b=$(psql -h 127.0.0.1 -U postgres bench -Atc 'select count(*) from pgbench_history'); [ $b -gt $a ] && echo the client that came along still sells
+
+psql -h 127.0.0.1 -U postgres bench -Atc "begin isolation level repeatable read; select (select sum(abalance) from pgbench_accounts) = (select sum(delta) from pgbench_history) and (select sum(tbalance) from pgbench_tellers) = (select sum(bbalance) from pgbench_branches) and (select sum(delta) from pgbench_history) = (select sum(bbalance) from pgbench_branches)" | tail -1
+pg_amcheck -h 127.0.0.1 -U postgres -d bench --heapallindexed && echo every table and index is whole
+psql -h 127.0.0.1 -U postgres bench -Atc 'vacuum full pgbench_tellers' -c 'reindex table pgbench_branches' -c 'checkpoint' -c 'select count(*) from pgbench_tellers'
+kill -9 $(head -1 /var/lib/postgresql/data/postmaster.pid); sleep 1; psql -h 127.0.0.1 -U postgres -Atc 'select 1' >/dev/null 2>&1 || echo Postgres is killed

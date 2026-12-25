@@ -33,10 +33,10 @@ postgres() {
 
 while read -r link before secret; do
   [ -n "$link" ] || continue
-  number=$((number + 1)); said=$(as_root ferry land "$link" --as "carried-$number" --json 2>&1 < /dev/null); code=$?
+  number=$((number + 1)); said=$(as_root FERRY_STEPS=1 timeout 240 ferry land "$link" --as "carried-$number" --json 2>&1 < /dev/null); code=$?
   if [ $code = 3 ]; then refused=$((refused + 1)); echo "$number refused: $said"; continue; fi
   machine=$(grep '^{' <<<"$said" | jq -r .machine) took=$(grep '^{' <<<"$said" | jq -r .took)
-  if [ $code != 0 ] || [ -z "$machine" ]; then failed=$((failed + 1)); echo "$number FAILED to land: $said"; continue; fi
+  if [ $code != 0 ] || [ -z "$machine" ]; then failed=$((failed + 1)); echo "$number FAILED to land ($code): $said"; [ "$failed" = 3 ] && break; continue; fi
   if [ "$before" = postgres ]; then postgres "$machine"; else witness "$machine" "$before" "$secret"; fi
   if [ "$good" = yes ]; then landed=$((landed + 1)); else failed=$((failed + 1)); fi
   printf '%2d %-10s %.1f s; %s\n' "$number" "$([ "$good" = yes ] && echo whole || echo "FAILED: $good")" "$took" "$told"

@@ -56,7 +56,7 @@ if [ "$kind" = web ]; then
   em++ $flags $(cat "$objects/list") $(own main_web) --js-library machine/host.js -o "$out/machine.js" \
     -sMODULARIZE -sEXPORT_ES6 -sEXPORT_NAME=machine -sENVIRONMENT=worker,node -sFILESYSTEM=0 -sASSERTIONS=0 \
     -sALLOW_MEMORY_GROWTH -sMAXIMUM_MEMORY=4GB -sINITIAL_MEMORY=64MB -sSTACK_SIZE=2MB \
-    -sEXPORTED_RUNTIME_METHODS=HEAPU8 -sINCOMING_MODULE_JS_API=wasmBinary,locateFile
+    -sEXPORTED_RUNTIME_METHODS=HEAPU8 -sINCOMING_MODULE_JS_API=instantiateWasm
   ls -l "$out/machine.js" "$out/machine.wasm"
 else
   $CXX -O3 ${STATIC:+-static} $(cat "$objects/list") $(own main_native) -o "$out/machine"

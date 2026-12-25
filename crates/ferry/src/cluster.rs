@@ -97,11 +97,6 @@ impl Traces {
         self.points.retain(|point| point != id);
     }
 
-    /// Lets the disks stay, which belong to a machine now that stays.
-    pub fn keep_disks(&mut self) {
-        self.disks.clear();
-    }
-
     /// Lets the machine `id` stay.
     pub fn keep_machine(&mut self, id: &MachineId) {
         self.machines.retain(|machine| machine != id);
@@ -111,7 +106,7 @@ impl Traces {
     pub async fn remove_machines(&mut self) -> Result<()> {
         for id in std::mem::take(&mut self.machines) {
             let machine = self.client.machine(&id);
-            machine.stop().force().wait().await?;
+            within(MAKING, "the copy ferry made does not stop", machine.stop().force().wait()).await?;
             machine.remove().disks(RemoveDisks::All).await?;
         }
         Ok(())
@@ -130,9 +125,25 @@ impl Traces {
     }
 }
 
+/// Waits for what the cluster was asked for, and says `what` does not come when it does not within `most`.
+pub async fn within<T, E: Into<anyhow::Error>>(
+    most: Duration,
+    what: &str,
+    waiting: impl IntoFuture<Output = Result<T, E>>,
+) -> Result<T> {
+    match tokio::time::timeout(most, waiting.into_future()).await {
+        Ok(came) => came.map_err(Into::into),
+        Err(_) => bail!("{what} within {} s", most.as_secs()),
+    }
+}
+
+/// How long the cluster may take to keep a point or to make a disk.
+pub const KEEPING: Duration = Duration::from_secs(300);
+pub const MAKING: Duration = Duration::from_secs(60);
+
 /// Waits until the point `id` is kept in the cluster's pool, whole.
 pub async fn kept(client: &Client, id: &PointId) -> Result<Point> {
-    let point = client.point(id).ready().await?;
+    let point = within(KEEPING, "the cluster does not keep the point", client.point(id).ready()).await?;
     match &point.state {
         PointState::Ready => Ok(point),
         PointState::Failed { why } => bail!("the cluster could not keep the point: {why}"),

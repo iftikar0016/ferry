@@ -221,14 +221,15 @@ impl Landing<'_> {
         let mut boot = None;
         let mut blocks = Vec::new();
         for block in &carried.blocks {
-            let disk = self
+            let making = self
                 .client
                 .disks()
                 .create(Bytes::new(block.size))
                 .name(self.name)
                 .label("ferry", "land")
-                .wait()
-                .await?;
+                .wait();
+            let lacks = format!("the cluster finds no room for a disk of {}", say::size(block.size));
+            let disk = cluster::within(cluster::MAKING, &lacks, making).await?;
             traces.disk(&disk.id);
             match block.name.as_str() {
                 "boot" => boot = Some(disk.id),
@@ -360,7 +361,8 @@ impl Landing<'_> {
         let mut boot = None;
         let mut blocks = Vec::new();
         for of in &point.disks {
-            let copy = self.client.disk(&of.disk).copy().name(self.name).wait().await?;
+            let copying = self.client.disk(&of.disk).copy().name(self.name).wait();
+            let copy = cluster::within(cluster::MAKING, "the cluster does not copy a disk", copying).await?;
             traces.disk(&copy.id);
             match of.name.as_str() {
                 "boot" => boot = Some(copy.id),

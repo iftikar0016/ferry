@@ -33,7 +33,6 @@ pub struct Loaded {
 }
 
 pub struct Loader {
-    store: Arc<Store>,
     key: Key,
     known: HashMap<Name, Place>,
     packs: Vec<PackRef>,
@@ -61,7 +60,6 @@ impl Loader {
             })
             .collect();
         Self {
-            store,
             key,
             known,
             packs: before.map(|bill| bill.head.packs.clone()).unwrap_or_default(),
@@ -190,11 +188,6 @@ impl Loader {
             row.place.pack = moved[&row.place.pack];
         }
         Ok((packs, self.loaded))
-    }
-
-    /// The place everything is sent to.
-    pub fn store(&self) -> Arc<Store> {
-        Arc::clone(&self.store)
     }
 }
 

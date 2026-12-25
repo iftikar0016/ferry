@@ -27,6 +27,7 @@ from=$releases/latest; [ "$version" = latest ] || from=$releases/releases/$versi
 curl -fsSL -o virtax-install "$from/virtax-install-linux-x86_64"
 curl -fsSL "$from/SHA256SUMS" | grep ' virtax-install-linux-x86_64$' | sed 's/ [^ ]*$/ virtax-install/' | sha256sum -c --quiet
 chmod +x virtax-install
+# The pool is a file that takes room only as it is written, and a pool gives room to a worker by the 64 GiB.
 cat > cluster.toml <<TOML
 [release]
 url = "$releases"
@@ -52,7 +53,7 @@ name = "ctl-0"
 name = "worker-0"
 [worker.storage.pools.local]
 file = "/var/lib/virtax/pool.img"
-size = "${POOL:-8GiB}"
+size = "${POOL:-128GiB}"
 [[ingress]]
 name = "ingress-0"
 addresses = ["$addr"]

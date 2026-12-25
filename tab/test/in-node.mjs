@@ -13,7 +13,7 @@ if (!isMainThread) {
     if (!fs.existsSync(file(url))) return { ok: false, status: 404 };
     const range = /bytes=(\d+)-(\d+)/.exec(headers?.range ?? "");
     const bytes = range ? stretch(file(url), +range[1], +range[2] + 1) : new Uint8Array(fs.readFileSync(file(url)));
-    return { ok: true, status: range ? 206 : 200, arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length) };
+    return new Response(bytes, { status: range ? 206 : 200, headers: { "content-type": /wasm$/.test(url) ? "application/wasm" : "application/octet-stream" } });
   };
   const stretch = (at, from, until) => {
     const fd = fs.openSync(at), bytes = new Uint8Array(Math.min(until, fs.fstatSync(fd).size) - from);
