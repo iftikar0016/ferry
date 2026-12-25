@@ -48,7 +48,7 @@ jobs:
     needs: server
     strategy:
       fail-fast: false
-      matrix: { what: ["node 1/4", "node 2/4", "node 3/4", "node 4/4", "postgres 1/3", "postgres 2/3", "postgres 3/3", "stays node", "stays postgres"] }
+      matrix: { what: ["node 1/4", "node 2/4", "node 3/4", "node 4/4", "postgres 1/3", "postgres 2/3", "postgres 3/3", "stays node", "stays postgres", "lives node", "lives postgres"] }
     runs-on: ubuntu-26.04
     timeout-minutes: 40
     steps:
@@ -63,4 +63,6 @@ jobs:
             postgres) PART=$2 node tab/test/commands.mjs ${{ inputs.browser }} "$(at postgres)" tab/test/postgres.txt /tmp/both/postgres.json;;
             stays) [ "$2" = node ] && asks='curl -s localhost:8080/state | sed "s/.*count.:\([0-9]*\).*/\1/"' || asks="psql -h 127.0.0.1 -U postgres bench -Atc 'select count(*) from pgbench_history'"
                    node tab/test/stay.mjs ${{ inputs.browser }} "$(at "$2")" ${{ inputs.minutes }} "$asks";;
+            # An hour of its own in a time-lapse, by the tab's code in Node.
+            lives) PACE=20 node tab/test/long.mjs /tmp/both /tmp/both "$(cat "/tmp/both/$2.key")" 60;;
           esac

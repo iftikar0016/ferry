@@ -89,7 +89,7 @@ The files themselves are encrypted. The key is only in the link, after the `#`, 
 
 `ferry land LINK --early` lets the machine run while its memory still arrives. What it touches first is fetched first.
 
-- **While it arrives, it is called `NAME-empty`.** You can use it with `vx machine exec`. When all of it is here, it is held still for about a second and becomes an ordinary machine called `NAME`, with a new address.
+- **While it arrives, it is called `NAME-empty`.** You can use it with `vx machine exec`. When all of it is here, it is held still for one to three seconds and becomes an ordinary machine called `NAME`, with a new address.
 - **virtax cannot capture, hibernate, pause or move it before that,** so no half-arrived memory is ever saved. A capture you ask for too early waits. If you ask for one of the others, the landing is given up, and Ferry says so.
 - **If the connection is lost for good, the landing is given up too.** What the machine did in the meantime is then gone. The one you pushed still runs where it was. So let it do real work only once it is called `NAME`.
 - Its disks come first and whole. A machine with a large disk gains less.
@@ -124,7 +124,7 @@ Before `ferry ready`, 80 landings on the same kinds of computers were all refuse
 | Test machines | 20 of 20 | 2.6 s | 8.8 s | 0.7 to 1 s |
 | Postgres with eight clients at full work | 5 of 5 | 14 s | 28 s | 2.1 to 2.9 s |
 
-Over 60 Mbit/s ([`proof/early.sh`](proof/early.sh)), a machine of 167 MB ran after 4.7 s and answered its first command 6 s later. Landed the ordinary way it ran after 25 s. The same script tries what must never go wrong. A capture asked for too early waited, and a machine started from it was whole. A hibernation and a pause asked for too early were refused. A line that was dead for 12 s only made it take longer. When the line was lost for good, and when ferry was killed halfway, nothing wrong was saved, and the other machines on that worker ran on. Moving to another worker at that moment is refused in the same way, by the same check, but was not tried: that needs a cluster of two workers.
+Over 60 Mbit/s ([`proof/early.sh`](proof/early.sh)), a machine with 167 MB to fetch ran after 4.7 s and answered its first command 6 s later. Landed the ordinary way it ran after 25 s. The same script tries what must never go wrong. A capture asked for too early waited, and a machine started from it was whole. A hibernation and a pause asked for too early were refused. A line that was dead for 12 s only made it take longer. When the line was lost for good, and when ferry was killed halfway, nothing wrong was saved, and the other machines on that worker ran on. Moving to another worker at that moment is refused in the same way, by the same check, but was not tried: that needs a cluster of two workers.
 
 **The whole way**, in one cluster each of 0.1.20 and 0.1.21, by [`proof/round.sh`](proof/round.sh): installed by its installer, a machine made ready, pushed five times while it ran, landed five times, pushed on from where it had landed and landed again; then paused, hibernated and woken, captured, stopped and started like any other; and Ferry removed again, with nothing of it left.
 
