@@ -47,11 +47,11 @@ async function visit(number) {
       await press("Buy something");
       await until("second shop", `return /-/.test(${inside}?.getElementById("badge")?.textContent ?? "")`);
       for (let times = 0; times < 3; times++) { await run(`${inside}.querySelector("[data-what]").click()`); await wait(1500); }
-      const there = await run(`return ${inside}.querySelectorAll("tr.you").length`);
+      await until("orders in the second tab", `return ${inside}.querySelectorAll("tr.you").length >= 3`);
       await back();
       await wait(2500);
       const here = await run(`return ${inside}.querySelectorAll("tr.you").length`);
-      if (there < 3 || here > 1) throw new Error(`two tabs mix: ${there} orders of mine in the second, ${here} in the first`);
+      if (here > 1) throw new Error(`two tabs mix: ${here} orders of mine in the first, where I made one`);
       took.again = "a second tab is a machine of its own";
     }
     return `${is}: shell after ${took.shell} s with ${fetched}${took.shop ? `, its shop after ${took.shop} s` : ""}${took.again ? `, ${took.again}` : ""}`;
