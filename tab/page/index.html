@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>A machine in this tab</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path d='M2 9h12l-2 4H4zM5 4h6v4H5z' fill='%23ffb454'/></svg>">
+<link rel="stylesheet" href="page.css">
+<header>
+  <div>
+    <h1 id="name">Opening the machine…</h1>
+    <p id="line">Its processor, its devices and its memory are being set up in this tab.</p>
+  </div>
+  <dl id="facts" hidden>
+    <div><dt>fetched</dt><dd id="fetched">0</dd></div>
+    <div><dt>of</dt><dd id="whole">0</dd></div>
+    <div><dt>speed</dt><dd id="speed">asleep</dd></div>
+  </dl>
+</header>
+<main>
+  <nav id="tabs" role="tablist" aria-label="What to look at"></nav>
+  <section id="views"></section>
+</main>
+<footer>
+  <canvas id="map" width="256" height="1" aria-hidden="true"></canvas>
+  <p><span id="mapped">Each dot is 64 KiB of its memory; bright ones were fetched because the machine touched them.</span>
+    <span>What happens here stays in this tab: the machine this was taken from does not notice, and closing the tab ends it.</span></p>
+</footer>
+<script type="module" src="page.js"></script>
+</html>

@@ -1,0 +1,42 @@
+// Answers for the web servers inside the machine: what is asked of `~/PORT/…` under this page goes to that port of the
+// machine, which runs in the page, and comes back from there.
+const scope = new URL(registration.scope).pathname;
+self.addEventListener("install", () => self.skipWaiting());
+self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
+
+/** The port and the path an address means, when it is one of these. */
+const meant = (url) => {
+  const { pathname, search, origin } = new URL(url);
+  const found = origin === location.origin && pathname.startsWith(`${scope}~/`) && /^(\d+)(\/.*)?$/.exec(pathname.slice(scope.length + 2));
+  return found ? { port: +found[1], path: (found[2] ?? "/") + search } : null;
+};
+
+self.addEventListener("fetch", (event) => {
+  const direct = meant(event.request.url);
+  if (direct) { event.respondWith(answered(event.request, direct)); return; }
+  if (new URL(event.request.url).origin !== location.origin) return;
+  // A site inside may ask for /style.css, as if it were at the top of its host: it is, on its port.
+  const from = event.request.referrer && meant(event.request.referrer);
+  if (from) { const { pathname, search } = new URL(event.request.url); event.respondWith(answered(event.request, { port: from.port, path: pathname + search })); }
+});
+
+async function answered(request, { port, path }) {
+  const pages = await self.clients.matchAll({ type: "window" });
+  const page = pages.find((one) => one.frameType === "top-level" && !meant(one.url));
+  if (!page) return new Response("The page with the machine is closed.", { status: 503 });
+  const body = ["GET", "HEAD"].includes(request.method) ? null : new Uint8Array(await request.arrayBuffer());
+  const { port1, port2 } = new MessageChannel();
+  const answer = await new Promise((done) => {
+    port1.onmessage = ({ data }) => done(data);
+    page.postMessage({ ferry: "ask", port, path, method: request.method, headers: [...request.headers], body }, [port2]);
+  });
+  const headers = new Headers();
+  for (const [name, value] of answer.headers) {
+    let kept = value;
+    if (name === "location") { const to = new URL(value, `http://localhost:${port}${path}`); if (to.hostname === "localhost") kept = `${scope}~/${to.port || port}${to.pathname}${to.search}`; }
+    try { headers.append(name, kept); } catch { /* a header a browser does not take */ }
+  }
+  headers.set("cross-origin-embedder-policy", "require-corp");
+  headers.set("cross-origin-resource-policy", "same-origin");
+  return new Response([204, 304].includes(answer.status) ? null : answer.body, { status: answer.status, headers });
+}

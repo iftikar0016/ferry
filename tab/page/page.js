@@ -1,0 +1,243 @@
+// The page: it shows what the worker says and hands on what is typed. The key of the machine is in the part of the
+// address behind the #, which the browser sends to nobody.
+import { Terminal } from "./terminal.js";
+
+const $ = (id) => document.getElementById(id);
+const base = new URL(".", location.href).href.replace(/\/$/, "");
+const encoder = new TextEncoder(), decoder = new TextDecoder();
+const mib = (bytes) => (bytes < 10 << 20 ? (bytes / 1048576).toFixed(1) : Math.round(bytes / 1048576).toLocaleString("en")) + " MiB";
+const node = (tag, more = {}, ...children) => { const made = Object.assign(document.createElement(tag), more); made.append(...children); return made; };
+
+const worker = new Worker(new URL("worker.js", import.meta.url), { type: "module" });
+const order = (does, more = {}, moved = []) => worker.postMessage({ does, ...more }, moved);
+let next = 1;
+const runs = new Map(), tunnels = new Map();
+
+// --- what there is to look at ----------------------------------------------------------------------------------------
+
+const views = [];
+function view(title, element, { closes } = {}) {
+  const one = { element: node("div", { className: "view", role: "tabpanel" }, element), closes };
+  one.tab = node("button", { type: "button", role: "tab", onclick: () => look(one) }, title);
+  if (closes) one.tab.append(node("span", { textContent: " ×", title: "Close", onclick: (event) => { event.stopPropagation(); shut(one); } }));
+  views.push(one);
+  $("views").append(one.element);
+  $("tabs").insertBefore(one.tab, $("tabs").querySelector(".more"));
+  look(one);
+  return one;
+}
+function look(at) {
+  for (const one of views) { one.element.hidden = one !== at; one.tab.setAttribute("aria-selected", one === at); }
+  at.focus?.();
+}
+function shut(one) {
+  one.closes?.();
+  one.element.remove();
+  one.tab.remove();
+  views.splice(views.indexOf(one), 1);
+  if (views.length) look(views.at(-1));
+}
+function message(title, text, bad) {
+  return node("div", { className: `message${bad ? " bad" : ""}` }, node("h2", { textContent: title }), node("p", { textContent: text }));
+}
+
+/** A shell inside the machine, through virtax's own way in. */
+function shell() {
+  const id = next++, box = node("div");
+  let size = { columns: 80, rows: 24 }, begun = false;
+  const one = view(`Shell ${id}`, box, { closes: () => order("stop", { id }) });
+  const terminal = new Terminal(box, {
+    label: "Shell in the machine",
+    typed: (bytes) => order("type", { id, bytes }),
+    resized: (to) => { size = to; if (begun) order("resize", { id, terminal: to }); },
+  });
+  one.focus = () => terminal.focus();
+  runs.set(id, {
+    wrote: (bytes) => terminal.write(bytes),
+    ended: (how) => {
+      if (how === null) terminal.write(encoder.encode("\r\n\x1b[2mThe machine did not answer. Has it no shell? The console may tell.\x1b[0m\r\n"));
+      else terminal.write(encoder.encode(`\r\n\x1b[2mThe shell has ended (${how}).\x1b[0m\r\n`));
+    },
+  });
+  begun = true;
+  order("run", { id, terminal: size, env: { TERM: "xterm-256color" }, command: ["/bin/sh", "-c", "cd ~ 2>/dev/null; if command -v bash >/dev/null; then exec bash -il; else exec sh -il; fi"] });
+  terminal.focus();
+}
+
+/** The whole of what a command writes. */
+const output = (command) => new Promise((done) => {
+  const id = next++;
+  let text = "";
+  runs.set(id, { wrote: (bytes, errors) => { if (!errors) text += decoder.decode(bytes); }, ended: (how) => done({ how, text }) });
+  order("run", { id, command });
+});
+
+// --- web servers inside the machine ----------------------------------------------------------------------------------
+
+/** One request to a port inside the machine, as the service worker asks for it. */
+async function ask({ port, method, path, headers, body }) {
+  const id = next++;
+  let kept = new Uint8Array(0), over = false, wakes = null;
+  const joined = (a, b) => { const whole = new Uint8Array(a.length + b.length); whole.set(a); whole.set(b, a.length); return whole; };
+  await new Promise((stands) => {
+    tunnels.set(id, {
+      stands,
+      came: (bytes) => { kept = joined(kept, bytes); wakes?.(); },
+      closed: () => { over = true; stands(); wakes?.(); },
+    });
+    order("tunnel", { id, port });
+  });
+  const more = () => new Promise((wake) => { wakes = wake; if (over) wake(); });
+  const head = [`${method} ${path} HTTP/1.1`, `host: localhost:${port}`, "connection: close", ...headers.filter(([name]) => !/^(host|connection|accept-encoding|content-length|origin|referer|sec-|upgrade-insecure)/i.test(name)).map(([name, value]) => `${name}: ${value}`)];
+  if (body?.length) head.push(`content-length: ${body.length}`);
+  order("send", { id, bytes: encoder.encode(head.join("\r\n") + "\r\n\r\n") });
+  if (body?.length) order("send", { id, bytes: body });
+  const line = (from) => { for (let i = from; i + 1 < kept.length; i++) if (kept[i] === 13 && kept[i + 1] === 10) return i; return -1; };
+  const until = async (size) => { while (kept.length < size && !over) await more(); return kept.length >= size; };
+
+  let ends = -1;
+  while (true) {
+    for (let i = 0; i + 3 < kept.length; i++) if (kept[i] === 13 && kept[i + 1] === 10 && kept[i + 2] === 13 && kept[i + 3] === 10) { ends = i; break; }
+    if (ends >= 0) break;
+    if (over) return { status: 502, headers: [["content-type", "text/plain; charset=utf-8"]], body: encoder.encode(`Nothing answers on port ${port} in the machine.`) };
+    await more();
+  }
+  const [first, ...lines] = decoder.decode(kept.subarray(0, ends)).split("\r\n");
+  const answered = lines.map((text) => [text.slice(0, text.indexOf(":")).trim().toLowerCase(), text.slice(text.indexOf(":") + 1).trim()]);
+  const said = (name) => answered.find(([one]) => one === name)?.[1];
+  kept = kept.slice(ends + 4);
+  let whole = new Uint8Array(0);
+  const status = parseInt(first.split(" ")[1], 10);
+  if (method !== "HEAD" && status !== 204 && status !== 304) {
+    if (/chunked/i.test(said("transfer-encoding") ?? "")) {
+      while (true) {
+        let end;
+        while ((end = line(0)) < 0 && !over) await more();
+        if (end < 0) break;
+        const size = parseInt(decoder.decode(kept.subarray(0, end)), 16);
+        if (!size || !(await until(end + 2 + size + 2))) break;
+        whole = joined(whole, kept.subarray(end + 2, end + 2 + size));
+        kept = kept.slice(end + 4 + size);
+      }
+    } else {
+      const size = said("content-length");
+      if (size !== undefined) { await until(+size); whole = kept.slice(0, +size); }
+      else { while (!over) await more(); whole = kept; }
+    }
+  }
+  order("hang", { id });
+  tunnels.delete(id);
+  return { status, headers: answered.filter(([name]) => !/^(connection|transfer-encoding|content-length|content-security-policy|x-frame-options|strict-transport-security|set-cookie)$/.test(name)), body: whole };
+}
+
+let served;
+async function serves() {
+  if (!("serviceWorker" in navigator)) throw new Error("this browser lets no page answer for a web server");
+  served ??= (async () => {
+    await navigator.serviceWorker.register(new URL("inside-worker.js", import.meta.url), { scope: `${base}/` });
+    await navigator.serviceWorker.ready;
+    if (!navigator.serviceWorker.controller) await new Promise((is) => navigator.serviceWorker.addEventListener("controllerchange", is, { once: true }));
+  })();
+  return served;
+}
+navigator.serviceWorker?.addEventListener("message", async ({ data, ports: [back] }) => {
+  if (data?.ferry !== "ask") return;
+  const answer = await ask(data).catch((error) => ({ status: 502, headers: [], body: encoder.encode(error.message) }));
+  back.postMessage(answer, [answer.body.buffer]);
+});
+
+/** What a port inside the machine serves, as a site in this page. */
+async function site(port) {
+  const frame = node("iframe", { title: `What port ${port} of the machine serves` });
+  const place = node("input", { value: "/", ariaLabel: "Path" });
+  const go = () => { frame.src = `${base}/~/${port}${place.value.startsWith("/") ? "" : "/"}${place.value}`; };
+  const form = node("form", { onsubmit: (event) => { event.preventDefault(); go(); } }, place, node("button", { type: "submit", textContent: "Go" }));
+  view(`Port ${port}`, node("div", { className: "site" }, form, frame), { closes: () => {} });
+  try { await serves(); go(); } catch (error) { frame.replaceWith(message("No sites in this browser", error.message, true)); }
+}
+
+/** The ports something listens on inside the machine. */
+async function listening() {
+  const { text } = await output(["/bin/sh", "-c", "cat /proc/net/tcp /proc/net/tcp6 2>/dev/null"]);
+  const ports = new Set();
+  for (const line of text.split("\n")) {
+    const [, local, , state] = line.trim().split(/\s+/);
+    if (state === "0A") ports.add(parseInt(local.split(":").at(-1), 16));
+  }
+  return [...ports].filter((port) => ![22, 53, 5432, 3306, 6379].includes(port)).sort((a, b) => a - b);
+}
+
+// --- the machine -----------------------------------------------------------------------------------------------------
+
+let whole = 0, consoleBox, map;
+
+/** How long ago, in words. */
+function ago(then) {
+  const seconds = Math.max(1, (Date.now() - then) / 1000);
+  for (const [unit, size] of [["day", 86400], ["hour", 3600], ["minute", 60], ["second", 1]])
+    if (seconds >= size) { const n = Math.floor(seconds / size); return `${n} ${unit}${n > 1 ? "s" : ""} ago`; }
+}
+
+function drawn(pieces, sizes) {
+  const canvas = $("map"), count = Math.ceil(sizes[0] / 65536), columns = 512;
+  canvas.width = columns;
+  canvas.height = Math.max(8, Math.ceil(count / columns));
+  const pen = canvas.getContext("2d");
+  pen.fillStyle = "#11161b";
+  pen.fillRect(0, 0, columns, canvas.height);
+  map = (at, color) => { pen.fillStyle = color; pen.fillRect(at % columns, Math.floor(at / columns), 1, 1); };
+  for (const at of pieces[0]) map(at, "#2c3640");
+}
+
+const heard = {
+  bill: ({ head, parts }) => {
+    const { machine, processor, taken } = head;
+    document.title = `${machine.name} in this tab`;
+    $("name").textContent = `${machine.name} goes on in this tab`;
+    $("line").textContent = `It was running under virtax on ${processor.model || "a server"} and was taken ${ago(taken)}: same memory, same disks, same programs. No server runs it now.`;
+    whole = head.packs.reduce((size, pack) => size + pack.size, 0);
+    $("whole").textContent = mib(whole);
+    $("facts").hidden = false;
+    for (const part of parts) if (part.kind === "memory") $("mapped").textContent = `Each dot is 64 KiB of its ${mib(part.size)} of memory. Bright ones were fetched because the machine touched them.`;
+  },
+  runs: ({ pieces, sizes }) => {
+    drawn(pieces, sizes);
+    const box = node("div");
+    const one = view("Console", box);
+    consoleBox = new Terminal(box, { label: "The machine's console", typed: (bytes) => order("typed", { bytes }) });
+    one.focus = () => consoleBox.focus();
+    consoleBox.write(encoder.encode("\x1b[2mWhat the machine writes to its console from here on.\x1b[0m\r\n"));
+    const more = node("button", { type: "button", className: "more", textContent: "+ shell", onclick: shell });
+    $("tabs").append(more);
+    shell();
+    setTimeout(async () => {
+      for (const port of (await listening()).slice(0, 4))
+        $("tabs").append(node("button", { type: "button", className: "more", textContent: `open port ${port}`, onclick: (event) => { event.target.remove(); site(port); } }));
+    }, 300);
+  },
+  console: ({ bytes }) => consoleBox?.write(bytes),
+  wrote: ({ id, bytes, errors }) => runs.get(id)?.wrote(bytes, errors),
+  ended: ({ id, how }) => { runs.get(id)?.ended(how); runs.delete(id); },
+  tunnel: ({ id }) => tunnels.get(id)?.stands(),
+  came: ({ id, bytes }) => tunnels.get(id)?.came(bytes),
+  closed: ({ id }) => tunnels.get(id)?.closed(),
+  goes: ({ speed, works, fetched, touched }) => {
+    $("fetched").textContent = mib(fetched);
+    $("speed").textContent = works < 0.02 ? "asleep" : `${Math.round(speed)} million/s`;
+    $("speed").title = "Instructions of the machine, run in software";
+    for (let i = 0; i < touched.length; i += 2) if (touched[i] === 0) map?.(touched[i + 1], "#3ddc97");
+  },
+  note: ({ words }) => console.debug(words),
+  off: () => { $("line").textContent = "The machine switched itself off. Load the page again to have it as it was taken."; $("speed").textContent = "off"; },
+  failed: ({ why }) => { $("name").textContent = "The machine cannot go on here"; $("line").textContent = ""; $("facts").hidden = !whole; view("What happened", message("The machine cannot go on here", why, true)); },
+};
+worker.onmessage = ({ data }) => heard[data.what]?.(data);
+worker.onerror = (event) => heard.failed({ why: event.message || "The page's own code did not load." });
+window.ferry = { output, order, listening };
+
+const [name, key] = location.hash.slice(1).split(".");
+if (!name) {
+  $("name").textContent = "No machine in this address";
+  $("line").textContent = "A link that ferry made ends in # and the machine's name and key. This one has lost that part.";
+} else order("open", { base, name, key: key ?? "" });
+window.addEventListener("hashchange", () => location.reload());

@@ -91,8 +91,9 @@ impl Berth {
     /// Ends the monitor that was here: the worker took its place for used, and does not know it any more.
     pub fn end_monitor(&mut self) {
         if !std::mem::replace(&mut self.left, true) {
+            // Killed, not asked: asked to end, it would remove the socket at its path first, which is another's by now.
             if let Some(pid) = listener_of(&self.aside) {
-                let _ = kill(pid, Signal::SIGTERM);
+                let _ = kill(pid, Signal::SIGKILL);
             }
             let _ = std::fs::remove_file(&self.aside);
         }
