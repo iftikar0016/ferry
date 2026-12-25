@@ -1,0 +1,22 @@
+--- a/bochs/cpu/cpuid.h
++++ b/bochs/cpu/cpuid.h
+@@ -134,7 +134,7 @@
+   // returns the CPUID leaf for the function/subfunction pair, the return value is the number
+   // of subleafs to enumerate (used to dump the leaf): for subfunction 0 of a leaf with
+   // subleafs the number of valid subleafs, 0 for a leaf without subleafs or subfunction > 0
+-  unsigned get_cpuid_leaf(Bit32u function, Bit32u subfunction, cpuid_function_t *leaf) const;
++  virtual unsigned get_cpuid_leaf(Bit32u function, Bit32u subfunction, cpuid_function_t *leaf) const;
+ 
+   void dump_cpuid(void) const;
+ 
+--- a/bochs/cpu/init.cc
++++ b/bochs/cpu/init.cc
+@@ -248,7 +248,7 @@
+ 
+   // user defined MSRs, must be loaded after init_MSRs() to skip MSRs already defined
+   const char *msrs_filename = SIM->get_param_string(BXPN_CONFIGURABLE_MSRS_PATH)->getptr();
+-  load_MSRs(msrs_filename);
++  if (msrs_filename[0]) load_MSRs(msrs_filename);
+ 
+   // ignore bad MSRS if user asked for it
+   BX_CPU_THIS_PTR ignore_bad_msrs = SIM->get_param_bool(BXPN_IGNORE_BAD_MSRS)->get();

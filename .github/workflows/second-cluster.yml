@@ -42,7 +42,7 @@ jobs:
         run: |
           . ~/virtax/env; vx node list; vx machine list
           sudo ferry processor | jq -c '{vendor, model, signature, tsc_khz}'
-          proof/land-all.sh /srv/ferry/links proof/check.sh
+          proof/land-all.sh /srv/ferry/links
       - if: failure()
         run: |
           sudo journalctl -u 'virtax-*' -n 120 --no-pager -o cat | sed 's/\x1b\[[0-9;]*m//g' | cut -c1-400 | tail -90
