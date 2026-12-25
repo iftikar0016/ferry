@@ -108,6 +108,7 @@ impl Arriving {
         self.memory.lay(from, pages)?;
         let ready = {
             let mut state = lock(&self.state);
+            ensure!(!state.given_up, "nobody waits for this any more");
             let first = from / PAGE as u64;
             for page in first..first + (pages.len() / PAGE) as u64 {
                 let (word, bit) = ((page / 64) as usize, 1 << (page % 64));

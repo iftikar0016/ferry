@@ -266,11 +266,10 @@ impl Landing<'_> {
         let name = format!("ferry-{}", std::process::id());
         let shown = Shown::new(&arriving, Path::new(&format!("/run/{name}")))?;
         let over = Over::new(&name, &shown.file(), arriving.memory().size())?;
-        let runs = dock.run_early(held, over.name(), state, assets.as_ref()).await?;
-        let began = self.since.elapsed();
-        eprintln!("{}-empty runs already, after {:.1} s; the rest arrives", self.name, began.as_secs_f64());
-        let early = Early { runs, _shown: shown, over };
+        let mut early = Early { runs: None, _shown: shown, over };
 
+        // It needs pages from its first moment on, so all that fetches is at work before it starts. These are threads of
+        // their own: when the landing ends, nobody waits for what a lost line still owes them.
         let (failing, mut failed) = tokio::sync::mpsc::unbounded_channel();
         for _ in 0..WANTERS {
             let (arriving, failing) = (Arc::clone(&arriving), failing.clone());
@@ -288,28 +287,47 @@ impl Landing<'_> {
                 }
             });
         }
-        drop(failing);
-        let rest = {
+        let (done, mut rest) = tokio::sync::oneshot::channel();
+        {
             let (arriving, link, bill) = (Arc::clone(&arriving), self.link.clone(), Arc::clone(self.bill));
-            tokio::task::spawn_blocking(move || -> Result<u64> {
-                let store = Store::at(&link.base)?;
-                let part = bill.part(PartKind::Memory, "").context("the bill names no memory")?;
-                let lay = |at: u64, piece: &[u8]| arriving.lay(at, &whole_pages(piece));
-                bring(&store, &link.key, &bill, &[Target { part, lay: &lay }], &|_| {})
-            })
-        };
+            std::thread::spawn(move || {
+                let brings = || -> Result<u64> {
+                    let store = Store::at(&link.base)?;
+                    let part = bill.part(PartKind::Memory, "").context("the bill names no memory")?;
+                    let lay = |at: u64, piece: &[u8]| arriving.lay(at, &whole_pages(piece));
+                    bring(&store, &link.key, &bill, &[Target { part, lay: &lay }], &|_| {})
+                };
+                match brings() {
+                    Ok(more) => {
+                        let _ = done.send(more);
+                    }
+                    Err(error) => {
+                        let _ = failing.send(error);
+                        // The channel stays open: that it is lost is said by the error alone.
+                        std::mem::forget(done);
+                    }
+                }
+            });
+        }
         let lost = "the rest of the machine does not arrive; it is not here, and nothing of it was kept";
-        let more = tokio::select! {
-            more = rest => more?.context(lost)?,
+        let runs = tokio::select! {
+            runs = dock.run_early(held, early.over.name(), state, assets.as_ref()) => runs?,
             Some(error) = failed.recv() => return Err(error.context(lost)),
-            () = early.runs.ended() => bail!("the machine ended while it was still arriving"),
+        };
+        let runs = early.runs.insert(runs);
+        let began = self.since.elapsed();
+        eprintln!("{}-empty runs already, after {:.1} s; the rest arrives", self.name, began.as_secs_f64());
+        let more = tokio::select! {
+            more = &mut rest => more.context("the thread that fetches died")?,
+            Some(error) = failed.recv() => return Err(error.context(lost)),
+            () = runs.ended() => bail!("the machine ended while it was still arriving"),
         };
         anyhow::ensure!(arriving.is_whole(), "not all of its memory has arrived");
         say::step("all of it is here");
         // Read once while it runs, so that the module has every page when it is read again.
         tokio::task::block_in_place(|| early.over.memory().touch())?;
         let still = self.since.elapsed();
-        let state = early.runs.hold().await?;
+        let state = runs.hold().await?;
         let changed = tokio::task::block_in_place(|| arriving.memory().become_like(early.over.memory()))?;
         say::step(&format!("held still; {changed} pages were changed"));
         Ok((state, assets, first + disks + more, began, still, early))
@@ -540,7 +558,7 @@ const WANTERS: usize = 4;
 /// A machine that runs early and what it stands on, in the order they are to end: first the machine, then the file its
 /// memory comes from, then that memory.
 struct Early {
-    runs: Runs,
+    runs: Option<Runs>,
     _shown: Shown,
     over: Over,
 }

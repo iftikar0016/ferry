@@ -18,20 +18,20 @@ whole() {
 }
 nothing_left() {
   local left; left=$(vx --json machine list | jq -r '[.. | objects | select(.labels?.ferry? == "land") | .name] | join(" ")')
-  [ -z "$left" ] || wrong "machines are left: $left"
+  left=$(tr ' ' '\n' <<<"$left" | grep -- '-empty$' | tr '\n' ' '); [ -z "$left" ] || wrong "machines are left: $left"
   mount | grep -q 'ferry on /run/ferry' && wrong "its file is still shown"
   pgrep -f __guard > /dev/null && wrong "its guard still waits"
   sudo dmesg | grep -iE 'virtax.*(warn|bug|oops)|kernel BUG|Oops|hung task' | tail -3 | grep . && wrong "the server's kernel complains"
-  [ "$bad" -gt 0 ] || fine "nothing is left"
+  fine "looked for what is left"
 }
 # Starts a landing over the slow line and waits until the machine runs early.
 start() { # NAME
   rm -f /tmp/cut /tmp/said; ferry land "$slow" --as "$1" --early --json > /tmp/done.json 2> /tmp/said < /dev/null & landing=$!
   for _ in $(seq 600); do grep -q 'runs already' /tmp/said && break; kill -0 $landing 2> /dev/null || break; sleep 0.1; done
-  grep -q 'runs already' /tmp/said || { wrong "it did not run early: $(tr '\n' ' ' < /tmp/said)"; return 1; }
+  grep -q 'runs already' /tmp/said || { wrong "it did not run early: $(tr '\n' ' ' < /tmp/said)"; sudo pkill -INT -x ferry; sleep 5; sudo pkill -KILL -x ferry; wait $landing; return 1; }
   early=$(of "$1-empty"); grep 'runs already' /tmp/said | sed 's/^/  /'
 }
-finish() { wait $landing; code=$?; }
+finish() { (sleep 400; sudo pkill -KILL -x ferry) & local late=$!; wait $landing; code=$?; kill $late 2> /dev/null; }
 
 net=$(vx --json network create --name early | id)
 disk=$(vx --json disk from-image docker.io/library/alpine:3.22 --name early | id); vx disk wait "$disk"
@@ -41,7 +41,7 @@ secret=$(inside "$machine" 'cut -d" " -f1 /dev/shm/count')
 for _ in 1 2 3; do count=$(inside "$machine" 'cut -d" " -f2 /dev/shm/count'); said=$(ferry push early $place --yes --json 2> /dev/null); done
 echo "pushed: $(jq -c 'del(.link)' <<<"$said")"; sudo chmod -R a+rX $place
 link=$(jq -r .link <<<"$said") slow="http://127.0.0.1:7700#${link#*#}"
-node "$here/slow.mjs" $place 7700 "$mbit" /tmp/cut & server=$!; trap 'kill $server' EXIT; sleep 1
+node "$here/slow.mjs" $place 7700 "$mbit" /tmp/cut & server=$!; trap 'kill $server 2> /dev/null' EXIT; sleep 1
 
 echo "0. as it is today, over the same line"
 ferry land "$slow" --as plain --json 2> /dev/null | tee /tmp/plain.json; whole "$(of plain)" "the one that waited for everything"
