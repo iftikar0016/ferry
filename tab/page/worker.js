@@ -98,7 +98,8 @@ class Packs {
         const ask = new XMLHttpRequest(), since = performance.now();
         ask.open("GET", this.url(pack), false);
         ask.responseType = "arraybuffer";
-        ask.timeout = STILL;
+        // What a piece should take, with much to spare, and twice that each time it is asked for again.
+        ask.timeout = Math.min(3000 + (pace ? (gap[1] - gap[0]) / pace * 5000 : 5000), 20000) * 2 ** tries;
         ask.setRequestHeader("range", `bytes=${gap[0]}-${gap[1] - 1}`);
         ask.send();
         this.asked++;
@@ -107,7 +108,7 @@ class Packs {
         measured(bytes.length, performance.now() - since);
         this.keep(pack, ask.status === 206 ? gap[0] : 0, bytes);
       } catch (error) {
-        if (++tries === 5) throw new Error(`a piece of the machine does not come: ${error.message}`);
+        if (++tries === 6) throw new Error(`a piece of the machine does not come: ${error.message}`);
       }
     }
     return this.part(pack, from, until);
@@ -126,12 +127,12 @@ class Packs {
 }
 
 /** How long a file may stand still before it is asked for anew: a line can lose an answer without anyone being told. */
-const STILL = 10000;
+const STILL = 6000;
 /** All of a file. `came` is told what is here of it each time more comes, as a list of parts, and how much that is. */
 const got = async (url, came, tries = 5) => {
   const stops = new AbortController();
   let still = 0;
-  const comes = () => { clearTimeout(still); still = setTimeout(() => stops.abort(), STILL); };
+  const comes = () => { clearTimeout(still); still = setTimeout(() => stops.abort(), STILL * 2 ** (5 - tries)); };
   comes();
   try {
     const answer = await fetch(url, { signal: stops.signal });

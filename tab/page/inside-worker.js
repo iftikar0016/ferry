@@ -33,9 +33,10 @@ async function answered(request, { port, of, path }) {
       page.postMessage({ ferry: "ask", port, of, path, method: request.method, headers: [...request.headers], body }, [port2]);
     }
     if (!pages.length) done(null);
-    setTimeout(done, 60000, null);
+    setTimeout(done, 40000, null);
   });
-  if (!answer) return new Response("The machine did not answer. Is the page it runs in still open?\n" + `(${pages.length} asked)`, { status: 504, headers: { "content-type": "text/plain; charset=utf-8" } });
+  // A page inside is asked for again by itself: the machine may only be waiting for a piece of its own.
+  if (!answer) return new Response(`<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="2"><p style="font:15px system-ui">The machine has not answered yet. It is asked again. (${pages.length} asked)</p>`, { status: 504, headers: { "content-type": "text/html; charset=utf-8" } });
   const headers = new Headers();
   for (const [name, value] of answer.headers) {
     let kept = value;
