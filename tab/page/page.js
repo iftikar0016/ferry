@@ -91,8 +91,8 @@ function shell() {
 /** The whole of what a command writes. */
 const output = (command) => new Promise((done) => {
   const id = next++;
-  let text = "";
-  runs.set(id, { wrote: (bytes, errors) => { if (!errors) text += decoder.decode(bytes); }, ended: (how) => done({ how, text }) });
+  const said = [[], []], words = (parts) => { const all = new TextDecoder(); return parts.map((part) => all.decode(part, { stream: true })).join("") + all.decode(); };
+  runs.set(id, { wrote: (bytes, errors) => said[+errors].push(bytes), ended: (how) => done({ how, text: words(said[0]), errors: words(said[1]) }) });
   order("run", { id, command });
 });
 
