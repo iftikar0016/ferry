@@ -43,7 +43,7 @@ const literal = (text) => new RegExp(text.replace(/[^0-9A-Za-z]/g, (c) => `\\x${
 });
 
 /** What was looked at and is nobody's: examples in npm's own help, and the link to Ferry. */
-const known = [/\/Users\/claudia\/projects\/my-cool-pkg/, /"\/Users\/[a-z]+\/(a\/)?b\/a\/z"/, /password@hostname\.com/, /https:\/\/github\.com\/[\w-]+\/ferry/];
+const known = [/\/Users\/[a-z]+\/projects\/my-cool-pkg/, /"\/Users\/[a-z]+\/(a\/)?b\/a\/z"/, /password@hostname\.com/, /https:\/\/github\.com\/[\w-]+\/ferry/];
 
 const found = new Map();
 let searched = 0;
