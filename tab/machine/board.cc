@@ -165,7 +165,7 @@ void stream_came(const std::vector<u8> &frame);
 
 struct Virtio {
   Device is;
-  Part *disk = nullptr;
+  std::unique_ptr<Part> own;
   u8 space[4096] = {};
   u32 msix = 0;
   std::deque<std::vector<u8>> frames;
@@ -365,13 +365,13 @@ struct Virtio {
       bytes.resize(part.size);
       switch (kind) {
         case 0:
-          disk->read(at, bytes.data(), part.size);
+          own->read(at, bytes.data(), part.size);
           ram.write(part.at, bytes.data(), part.size);
           at += part.size, size += part.size;
           break;
         case 1:
           ram.read(part.at, bytes.data(), part.size);
-          disk->write(at, bytes.data(), part.size);
+          own->write(at, bytes.data(), part.size);
           at += part.size;
           break;
         case 8:
@@ -383,7 +383,7 @@ struct Virtio {
           for (u32 range = 0; range + 16 <= part.size; range += 16) {
             u64 from = ram.get<u64>(part.at + range) * 512, left = u64(ram.get<u32>(part.at + range + 8)) * 512;
             static const u8 zeros[4096] = {};
-            for (; left; ) { u32 some = u32(std::min<u64>(left, sizeof zeros)); disk->write(from, zeros, some); from += some, left -= some; }
+            for (; left; ) { u32 some = u32(std::min<u64>(left, sizeof zeros)); own->write(from, zeros, some); from += some, left -= some; }
           }
           break;
         case 4: break;
@@ -716,7 +716,6 @@ void board_restore(const State &state) {
 
   static const u32 ids[] = {2, 1, 19, 27, 24, 5};
   static const u32 classes[] = {0x018000, 0x020000, 0x078000, 0x058000, 0x050000, 0x00ff00};
-  size_t next_disk = 0;
   for (const Device &device : state.devices) {
     auto made = std::make_unique<Virtio>();
     made->is = device;
@@ -729,7 +728,14 @@ void board_restore(const State &state) {
       ram.assets_from = (20 + plan + 4095) & ~4095ull;
       ram.assets_at = device.device_config.get<u64>(0);
     }
-    if (device.kind == BLOCK && next_disk < disks.size()) made->disk = disks[next_disk++].get();
+    if (device.kind == BLOCK) {
+      for (auto &one : disks)
+        if (one.second && (one.first == device.name || one.first.empty())) {
+          made->own = std::move(one.second);
+          break;
+        }
+      if (!made->own) host_failed(("the disk " + device.name + " did not come with the machine").c_str());
+    }
     u8 *space = made->space;
     memcpy(space, device.config.at, std::min<size_t>(device.config.size, sizeof made->space));
     // What the driver read once and the state may leave out: who made it, its class, and its capabilities.

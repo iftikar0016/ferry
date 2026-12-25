@@ -59,8 +59,8 @@ struct Ram {
 };
 extern Ram ram;
 
-/// The disks, by the order of the block devices in the state.
-extern std::vector<std::unique_ptr<Part>> disks;
+/// The disks, by the names the machine has for them, such as `boot`. One without a name is any that is left.
+extern std::vector<std::pair<std::string, std::unique_ptr<Part>>> disks;
 
 /// Time inside: ticks of the machine's own clock, which counts `khz` a millisecond.
 struct Clock {

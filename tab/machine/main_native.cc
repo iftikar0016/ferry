@@ -100,7 +100,7 @@ int main(int count, char **words) {
     File disk = opened(folder + "/disk" + std::to_string(i));
     if (disk.fd < 0) break;
     parts.push_back(disk);
-    disks.push_back(part(u32(parts.size() - 1), nullptr));
+    disks.emplace_back("", part(u32(parts.size() - 1), nullptr));
   }
   processors_restore(state);
   board_restore(state);

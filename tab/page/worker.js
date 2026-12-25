@@ -1,0 +1,224 @@
+// The machine lives here, in a worker of the page: its processor and devices, the pieces it is made of, and the way
+// into it. The page only shows what this says.
+import make from "./machine.js";
+import { Inside } from "./inside.js";
+
+const PIECE = 65536;
+/// How much of a pack is fetched when one piece of it is needed: what lies beside it is often needed next.
+const AHEAD = 256 << 10;
+const encoder = new TextEncoder(), decoder = new TextDecoder();
+const say = (what, more = {}, moved = []) => postMessage({ what, ...more }, moved);
+
+// --- the bill and the pieces -----------------------------------------------------------------------------------------
+
+/** The Rust half: the same code a virtax worker reads bills and pieces with. */
+class Reader {
+  constructor(exports) { this.x = exports; }
+  hand(...parts) {
+    const at = this.x.room(parts.reduce((size, part) => size + part.length, 0));
+    const memory = new Uint8Array(this.x.memory.buffer);
+    parts.reduce((to, part) => (memory.set(part, to), to + part.length), at);
+  }
+  answer(at) {
+    const bytes = new Uint8Array(this.x.memory.buffer, at || this.x.answer(), this.x.answered());
+    if (!at) throw new Error(decoder.decode(bytes));
+    return bytes;
+  }
+  open(key, bill) {
+    this.hand(encoder.encode(key), bill);
+    return JSON.parse(decoder.decode(this.answer(this.x.unlock(key.length))));
+  }
+  pieces(part) {
+    const bytes = this.answer(this.x.pieces(part)).slice();
+    return new Uint32Array(bytes.buffer);
+  }
+  piece(part, at, sealed) {
+    this.hand(sealed);
+    return this.answer(this.x.piece(part, at));
+  }
+}
+
+/** The packs, of which stretches are here. */
+class Packs {
+  constructor(base, packs) {
+    this.base = base;
+    this.packs = packs.map((pack) => ({ ...pack, here: [] }));
+    this.fetched = 0;
+    this.asked = 0;
+  }
+  url(pack) { return `${this.base}/packs/${this.packs[pack].digest}`; }
+  found(pack, from, until) {
+    const stretch = this.packs[pack].here.find((one) => one.from <= from && one.until >= until);
+    return stretch?.bytes.subarray(from - stretch.from, until - stretch.from);
+  }
+  keep(pack, from, bytes) {
+    this.fetched += bytes.length;
+    const held = this.packs[pack];
+    const whole = { from, until: from + bytes.length, bytes };
+    held.here = held.here.filter((one) => one.from < whole.from || one.until > whole.until);
+    held.here.push(whole);
+  }
+  /** A stretch of a pack, now: the machine stands still until it is here. */
+  now(pack, from, until) {
+    const found = this.found(pack, from, until);
+    if (found) return found;
+    const end = Math.min(Math.max(until, from + AHEAD), this.packs[pack].size);
+    let why;
+    for (let tries = 0; tries < 5; tries++) {
+      try {
+        const ask = new XMLHttpRequest();
+        ask.open("GET", this.url(pack), false);
+        ask.responseType = "arraybuffer";
+        ask.setRequestHeader("range", `bytes=${from}-${end - 1}`);
+        ask.send();
+        this.asked++;
+        if (ask.status === 206) this.keep(pack, from, new Uint8Array(ask.response));
+        else if (ask.status === 200) this.keep(pack, 0, new Uint8Array(ask.response));
+        else throw new Error(`the server answers ${ask.status}`);
+        return this.found(pack, from, until);
+      } catch (error) { why = error; }
+    }
+    throw new Error(`a piece of the machine does not come: ${why.message}`);
+  }
+  /** The same, without holding anything up. */
+  async soon(pack, from, until) {
+    if (this.found(pack, from, until)) return;
+    const answer = await fetch(this.url(pack), { headers: { range: `bytes=${from}-${until - 1}` } });
+    if (!answer.ok) throw new Error(`${this.url(pack)}: the server answers ${answer.status}`);
+    this.keep(pack, answer.status === 206 ? from : 0, new Uint8Array(await answer.arrayBuffer()));
+  }
+}
+
+const got = async (url) => {
+  const answer = await fetch(url);
+  if (!answer.ok) throw new Error(answer.status === 404 ? "there is no such machine here" : `${url}: the server answers ${answer.status}`);
+  return new Uint8Array(await answer.arrayBuffer());
+};
+
+// --- the machine -----------------------------------------------------------------------------------------------------
+
+let machine, inside, packs, brought = 0, off = false;
+const runs = new Map(), tunnels = new Map();
+
+async function open({ base, name, key }) {
+  const [reader, code, bill] = await Promise.all([
+    got(new URL("page.wasm", import.meta.url)).then((bytes) => WebAssembly.instantiate(bytes, {})).then(({ instance }) => new Reader(instance.exports)),
+    got(new URL("machine.wasm", import.meta.url)),
+    got(`${base}/${name}.bill`),
+  ]);
+  const { head, parts } = reader.open(key, bill);
+  say("bill", { head, parts });
+  packs = new Packs(base, head.packs);
+  const of = (kind) => parts.map((part, index) => ({ ...part, index })).filter((part) => part.kind === kind);
+  const [memory] = of("memory"), [saved] = of("state"), [assets] = of("assets");
+  if (head.machine.cpus > 1) throw new Error(`this machine has ${head.machine.cpus} processors, and this page can run one with one alone so far`);
+
+  // Which pieces each part has, and where they lie.
+  const laid = [memory, assets, ...of("disk")].map((part) => ({ size: 0, name: "", index: -1, ...part, at: new Map() }));
+  for (const part of laid) {
+    if (part.index < 0) continue;
+    const numbers = reader.pieces(part.index);
+    for (let i = 0; i < numbers.length; i += 4) part.at.set(numbers[i], [numbers[i + 1], numbers[i + 2], numbers[i + 3]]);
+  }
+  const state = new Uint8Array(saved.size), pieces = reader.pieces(saved.index);
+  for (let i = 0; i < pieces.length; i += 4) {
+    const [at, pack, from, size] = pieces.subarray(i, i + 4);
+    await packs.soon(pack, from, from + size);
+    state.set(reader.piece(saved.index, at, packs.now(pack, from, from + size)), at * PIECE);
+  }
+
+  machine = await make({
+    wasmBinary: code,
+    piece: (part, at, into) => {
+      const [pack, from, size] = laid[part].at.get(at);
+      machine.HEAPU8.set(reader.piece(laid[part].index, at, packs.now(pack, from, from + size)), into);
+      brought++;
+      touched.push(part, at);
+    },
+    said: (bytes) => say("console", { bytes }),
+    note: (words) => say("note", { words }),
+    stream: (port, what, bytes) => inside.heard(port, what, bytes),
+  });
+  const hand = (bytes, does) => {
+    const at = machine._ferry_room(bytes.length);
+    machine.HEAPU8.set(bytes, at);
+    const answer = does(at, bytes.length);
+    machine._ferry_free(at);
+    return answer;
+  };
+  machine.HEAPU8.set(state, machine._ferry_state(state.length));
+  laid.forEach((part, number) => {
+    const fits = hand(encoder.encode(part.name || " "), (at) => machine._ferry_part(part.size, at, part.name.length));
+    if (!fits) throw new Error("this browser has no room for a machine as large as this");
+    for (const at of part.at.keys()) machine._ferry_missing(number, at);
+  });
+  if (!machine._ferry_start()) throw new Error("the machine's state cannot be read");
+  inside = new Inside({
+    open: (port, to) => machine._ferry_connect(port, to),
+    send: (port, bytes) => hand(bytes, (at, size) => machine._ferry_send(port, at, size)),
+    close: (port) => machine._ferry_close(port),
+  });
+  say("runs", { pieces: laid.map((part) => [...part.at.keys()]), sizes: laid.map((part) => part.size) });
+  loop();
+}
+
+// A turn right away costs nothing with a channel, where a timer would wait some milliseconds each time.
+const turn = new MessageChannel();
+turn.port1.onmessage = () => loop();
+let rests = 0, touched = [], busy = 0;
+
+function loop() {
+  clearTimeout(rests);
+  if (off) return;
+  try {
+    const since = performance.now(), rest = machine._ferry_run(12);
+    busy += performance.now() - since;
+    if (rest < 0) { off = true; say("off"); return; }
+    if (rest > 1) rests = setTimeout(loop, rest);
+    else turn.port2.postMessage(0);
+  } catch (error) {
+    off = true;
+    say("failed", { why: error.message });
+  }
+}
+/** Something was put into the machine: it does not go on sleeping. */
+const wake = () => { if (!off && machine) { clearTimeout(rests); turn.port2.postMessage(0); } };
+
+let last = { at: 0, count: 0, busy: 0 };
+setInterval(() => {
+  if (!machine || off) return;
+  const at = performance.now(), count = machine._ferry_count();
+  say("goes", {
+    speed: (count - last.count) / 1000 / Math.max(busy - last.busy, 0.001), works: (busy - last.busy) / (at - last.at),
+    brought: brought * PIECE, fetched: packs.fetched, asked: packs.asked, touched,
+  });
+  touched = [];
+  last = { at, count, busy };
+}, 500);
+
+const does = {
+  open: (order) => open(order).catch((error) => say("failed", { why: error.message })),
+  typed: ({ bytes }) => bytes.forEach((byte) => machine._ferry_typed(byte)),
+  run: async ({ id, command, terminal, env }) => {
+    const run = await inside.run(command, {
+      terminal, env,
+      says: (bytes, errors) => say("wrote", { id, bytes: bytes.slice(), errors }),
+      ends: (how) => { runs.delete(id); say("ended", { id, how }); },
+    });
+    runs.set(id, run);
+  },
+  type: ({ id, bytes }) => runs.get(id)?.type(bytes),
+  resize: ({ id, terminal }) => runs.get(id)?.resize(terminal),
+  stop: ({ id }) => runs.get(id)?.stop(),
+  tunnel: async ({ id, port }) => {
+    const tunnel = await inside.tunnel(port, {
+      says: (bytes) => say("came", { id, bytes: bytes.slice() }),
+      ends: (answered) => { tunnels.delete(id); say("closed", { id, answered }); },
+    });
+    tunnels.set(id, tunnel);
+    say("tunnel", { id });
+  },
+  send: ({ id, bytes }) => tunnels.get(id)?.send(bytes),
+  hang: ({ id }) => { tunnels.get(id)?.stop(); tunnels.delete(id); },
+};
+onmessage = async ({ data }) => { await does[data.does]?.(data); wake(); };

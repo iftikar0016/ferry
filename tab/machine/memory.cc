@@ -8,7 +8,7 @@
 namespace ferry {
 
 Ram ram;
-std::vector<std::unique_ptr<Part>> disks;
+std::vector<std::pair<std::string, std::unique_ptr<Part>>> disks;
 
 /// Memory above 3 GiB continues at 4 GiB, as virtax lays it out.
 constexpr u64 LOW_END = 0xc0000000, HIGH = 1ull << 32;

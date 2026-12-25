@@ -16,6 +16,7 @@ using namespace ferry;
 namespace {
 std::vector<u8> saved;
 std::vector<std::unique_ptr<Part>> parts;
+std::vector<std::string> names;
 State state;
 }  // namespace
 
@@ -27,9 +28,9 @@ EMSCRIPTEN_KEEPALIVE u8 *ferry_state(u32 size) {
   return saved.data();
 }
 
-/// The next part of the machine: its memory, its assets, then its disks in order. Memory and assets lie in one piece.
-/// Answers false when the tab has no room for it.
-EMSCRIPTEN_KEEPALIVE bool ferry_part(double size) {
+/// The next part of the machine: its memory, its assets, then its disks, each by the name the machine has for it, as so
+/// many bytes in `name`. Memory and assets lie in one piece. Answers false when the tab has no room for it.
+EMSCRIPTEN_KEEPALIVE bool ferry_part(double size, const char *name, u32 length) {
   u32 number = u32(parts.size());
   u8 *whole = nullptr;
   if (number < 2 && size > 0) {
@@ -39,6 +40,7 @@ EMSCRIPTEN_KEEPALIVE bool ferry_part(double size) {
     whole = reinterpret_cast<u8 *>((reinterpret_cast<uintptr_t>(whole) + 4095) & ~uintptr_t(4095));
   }
   parts.push_back(std::make_unique<Part>(number, u64(size), whole));
+  names.emplace_back(name, length);
   return true;
 }
 
@@ -51,7 +53,7 @@ EMSCRIPTEN_KEEPALIVE bool ferry_start() {
   if (!read_state({saved.data(), saved.size()}, state)) return false;
   ram.memory = std::move(parts[0]);
   if (parts[1]->size()) ram.assets = std::move(parts[1]);
-  for (size_t i = 2; i < parts.size(); i++) disks.push_back(std::move(parts[i]));
+  for (size_t i = 2; i < parts.size(); i++) disks.emplace_back(names[i], std::move(parts[i]));
   processors_restore(state);
   board_restore(state);
   return true;

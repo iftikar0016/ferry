@@ -48,7 +48,7 @@ impl Page {
         std::ptr::null()
     }
 
-    fn open(&mut self, key: usize) -> *const u8 {
+    fn unlock(&mut self, key: usize) -> *const u8 {
         let Some(key) = self
             .room
             .get(..key)
@@ -110,8 +110,8 @@ pub extern "C" fn answer() -> *const u8 {
 
 /// Opens the bill in the room, which begins with the link's key, `key` bytes long. Answers what it says, as JSON.
 #[unsafe(no_mangle)]
-pub extern "C" fn open(key: usize) -> *const u8 {
-    PAGE.with_borrow_mut(|page| page.open(key))
+pub extern "C" fn unlock(key: usize) -> *const u8 {
+    PAGE.with_borrow_mut(|page| page.unlock(key))
 }
 
 /// Every piece of a part that is not zeros: for each, four numbers of 32 bits: which piece it is, its pack, where in the
@@ -188,7 +188,7 @@ mod tests {
         let sealed_bill = key.seal([&[0], &bill.to_bytes()[..]].concat());
 
         hand(&[key.written().as_bytes(), &sealed_bill].concat());
-        let said = answered_with(open(43)).unwrap();
+        let said = answered_with(unlock(43)).unwrap();
         assert!(String::from_utf8(said).unwrap().contains("shop"));
         assert_eq!(answered_with(pieces(0)).unwrap().len(), 16);
         hand(&sealed);
@@ -201,8 +201,8 @@ mod tests {
         assert!(answered_with(piece(0, 5)).unwrap_err().contains("changed since"));
 
         hand(&[Key::new([8; 32]).written().as_bytes(), &sealed_bill].concat());
-        assert!(answered_with(open(43)).unwrap_err().contains("another key"));
+        assert!(answered_with(unlock(43)).unwrap_err().contains("another key"));
         hand(b"short");
-        assert!(answered_with(open(43)).unwrap_err().contains("not whole"));
+        assert!(answered_with(unlock(43)).unwrap_err().contains("not whole"));
     }
 }
