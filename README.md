@@ -1,64 +1,90 @@
 # Ferry
 
-**A running [virtax](https://virtax.dev) machine becomes a link.** In another virtax cluster it goes on where it was, at full speed. In a browser tab anyone can step inside it, with nothing to install and no server that runs it.
+Ferry turns a running [virtax](https://virtax.dev) machine into a link.
 
-```
-$ sudo ferry push shop /srv/machines
-Whoever has this link has shop: everything in its memory and on its disks, passwords and keys included.
-Make the link? [y/N] y
-shop holds 422 MiB; 406 MiB were new, 150 MiB sent, 8.2 s
-A page needs 3.5 MiB of it to go on
-/srv/machines#shop.eXA2yFlNucQM9iuc…
+- **Open the link in a browser,** and the machine goes on right there in the tab. Nothing to install, and no server behind it.
+- **Give the link to another virtax cluster,** and the machine goes on there at full speed.
 
-$ sudo ferry land http://…/#shop.eXA2yFlNucQM9iuc…        # on another worker, of this cluster or of any other
-shop goes on here after 4.7 s; 140 MiB fetched
-```
+No program starts again. A counter counts on, a database keeps its clients, an open file stays open. The machine you pushed keeps running and notices nothing.
 
-The same address, opened in a browser, is the machine: its memory, its disks, its programs in the middle of what they did.
+## What is new
 
-Not an image of it: no program starts again. A counter counts on from where it was, a database goes on with its clients still connected, an open file is still open. The machine that was pushed runs on and notices nothing.
+- **A running machine leaves its virtax cluster.** virtax moves machines between the workers of one cluster. As far as we know, no running machine had left one before.
+- **A real server goes on in a browser tab.** Other emulators in browsers start small systems made for them. This is an ordinary virtual machine that was running a moment ago, in the middle of its work.
+- **It opens before it has all arrived.** While a machine is pushed, a copy of it is tried out, to learn what a visitor needs first. A browser then fetches 3 to 8 MB to open a shell, out of up to 520.
 
-## What it does
+## Try it on your own cluster
 
-| | |
-|---|---|
-| `ferry ready MACHINE` | Restarts a machine once, with a processor that nearly every server has, so that it can go on elsewhere |
-| `ferry push MACHINE PLACE` | Makes a link of a running machine. `PLACE` is a folder any web server can serve, or a container registry |
-| `ferry land LINK` | Lets the machine go on in this cluster, as an ordinary virtax machine. It is put on the network you name, or on the cluster's only one; where there is none or more than one, `land` makes one called `ferry`, which stays |
-| `ferry look LINK`, `ferry fits LINK` | Says what a link holds, and whether it can go on here, before anything is fetched |
-| `ferry serve FOLDER` | A small web server for a folder of machines |
+You need a virtax worker on x86-64 and a machine that runs on it. Here the machine is called `shop`. Do all of this on the worker.
 
-**A link gives away everything.** Whoever has it has the machine's memory and disks: passwords, keys and customers included. Ferry says so and asks before it makes one. What lies in the folder or the registry is sealed (XChaCha20-Poly1305) with a key that is only in the link, behind the `#`, which a browser sends to nobody.
-
-## Run it
-
-On a worker of a virtax cluster, x86-64:
+**1. Install Ferry.** It is one program with a few files beside it. It starts nothing and changes nothing of virtax's.
 
 ```
 curl -fsSL https://github.com/iftikar0016/ferry/releases/latest/download/install.sh | sudo sh
-export VIRTAX_API=… VIRTAX_API_KEY=…
-sudo -E ferry ready shop
-sudo -E ferry push shop /srv/machines
-ferry serve /srv/machines --listen 0.0.0.0:7600
 ```
 
-`sudo ferry uninstall` removes it. It changes nothing of virtax: no setting, no restart, no module.
+**2. Say which cluster it is,** the same way as for `vx`: the address of its API, and a key.
 
-To see it land elsewhere without a second cluster at hand, [`proof/cluster.sh`](proof/cluster.sh) makes one of any throwaway computer that has KVM; [our tests](.github/workflows/second-cluster.yml) do so on GitHub's.
+```
+export VIRTAX_API=10.0.0.1 VIRTAX_API_KEY=your-key
+```
 
-## How it works
+**3. Make the machine ready to travel.** This restarts it once, with a processor that nearly every server has.
 
-**Getting a running machine out of virtax whole.** virtax can capture a machine to a point and start others from it, inside one cluster. It has no way to take one out. A virtax worker keeps a few monitors waiting, each behind a socket, and hands one of them a machine when it is needed. Ferry puts a socket of its own in the place of one, for the seconds a push takes, and asks the cluster for a copy of the machine. The worker hands that copy to Ferry as it would to its own monitor: the state of the processors, the memory (read through virtax's own kernel module, by its public interface) and the disks (over vhost-user, from virtax's own storage server). No machine stops for it.
+```
+ferry ready shop
+```
 
-**Putting it into another.** The same the other way round. Ferry asks the second cluster for an empty machine of the same shape, is handed it, fills its memory and disks, and then has *the cluster* capture it. That makes a genuine virtax point, and virtax's own monitor starts the machine from it. What lands is a machine like any other: it can be captured, moved, hibernated and pushed on.
+**4. Make the link.** Ferry asks first, because a link gives everything away (see below). The machine keeps running.
 
-**Going on with another processor.** A machine is shown what its server's processor can do when it starts, and may rely on that ever after. Two servers of the same make and year, in two clouds, differ in what they hide. `ferry ready` starts a machine under virtax's own monitor with a filter that shows it x86-64-v3 and little more. Before it lands anywhere, Ferry compares what the machine was shown with what is there, then has KVM take the very state on trial. What cannot go on is refused before anything is fetched, in words, with an exit code of its own.
+```
+ferry push shop ~/machines
+```
 
-**The browser.** The page runs the processor of [Bochs](https://bochs.sourceforge.io), compiled to WebAssembly, with a board of our own around it: the devices virtax's monitor gives a machine (disk, network card, vsock, memory, clock, interrupt controllers), taken up in the middle of what they were doing. It gets into the machine the way virtax does, by gRPC to the init that virtax puts into every machine, so a shell needs nothing prepared inside. A web server in the machine is shown beside the shell.
+The last line it prints is the link, such as `/home/you/machines#shop.eXA2yFlNucQM…`.
 
-**Starting before it is all there.** A machine that goes on touches little of what it holds, scattered all over it. While a push reads the machine, a throwaway copy of it runs for a few seconds in the same software processor, opens a shell and asks its web servers for a page. Every page of memory and disk it touched goes into one small file, which the browser fetches first. The rest comes when it is touched.
+**5. Open it in a browser.** This shows the folder on port 7600. Then open `http://localhost:7600/#shop.eXA2yFlNucQM…`, with the part after the `#` from your link.
 
-**Only what changed.** Memory and disks are cut into pieces of 64 KiB, named by a keyed hash. The next push under the same link finds the pieces that are there and sends the others.
+```
+ferry serve ~/machines
+```
+
+From another computer, add `--listen 0.0.0.0:7600`. A browser shows web sites inside a machine only over `https` or on `localhost`; the shell works everywhere. Any other web server does as well: the folder is plain files.
+
+**6. Let it go on in a cluster,** this one or any other. The link can be a folder or a web address.
+
+```
+ferry land '/home/you/machines#shop.eXA2yFlNucQM…' --as shop-2
+```
+
+`vx machine list` now shows `shop-2`, a machine like any other.
+
+**7. Remove Ferry again.** Your machines stay.
+
+```
+ferry uninstall
+```
+
+Two more commands: `ferry look LINK` says what a link holds, and `ferry fits LINK` whether that machine can go on here.
+
+## A link gives everything away
+
+Whoever has the link has the machine: its memory and its disks, with every password and key in them. Ferry says so and asks before it makes one.
+
+The files themselves are encrypted. The key is only in the link, after the `#`, and a browser sends that part to no server.
+
+## What it cannot do
+
+- **The machine has to be made ready first**, which restarts it once. Without that it goes on only where the processor is much like its own.
+- **In a tab, only machines with one processor run.** They have no network to the outside, and they are 30 to 60 times slower than on the server: four small jobs that took 0.09 to 0.26 s there took 3.4 to 10 s in the tab. A shell, a small web server and a database answer well. Building a large program does not.
+- **The tab needs a browser from the last few years:** Chrome or Edge 112, Firefox 121, Safari 18.2, or newer.
+- **In a cluster, a machine starts only once all of it has arrived.** In a tab it starts before.
+- **It gets a new address in the new cluster.** Connections to the outside have to be made again. Those inside the machine go on.
+- Ferry runs as root, on the worker the machine is on.
+- Machines whose memory was made larger while they ran are refused.
+- Secrets from a cluster's secret store do not come along as entries, and `land` names them. What of them is in the machine's memory does.
+- Right after a landing, a command run inside may get no answer for a few seconds, while a newer virtax gives the machine its own init. Run it again.
+- Pushing to a container registry is written, but not tested against a real one.
 
 ## What was measured
 
@@ -85,7 +111,7 @@ Before `ferry ready`, 80 landings on the same kinds of computers were all refuse
 
 **The whole way**, in one cluster each of 0.1.20 and 0.1.21, by [`proof/round.sh`](proof/round.sh): installed by its installer, a machine made ready, pushed five times while it ran, landed five times, pushed on from where it had landed and landed again; then paused, hibernated and woken, captured, stopped and started like any other; and Ferry removed again, with nothing of it left.
 
-**In a tab.** From one push, 119 everyday commands ran on the server and in the tab's machine. The tab's own code ran in Node for this, not in a browser: text tools, archives, gcc and g++, git, Python, Perl, Node, OpenSSL. So did 19 for Postgres, with a client selling in it all the while. All 138 gave the same output, letter for letter, and ended the same way. Machines from an AMD server go on in a tab as well. And they last: four machines lived an hour each in a time-lapse ([`tab/test/long.mjs`](tab/test/long.mjs)) without a word from their kernels. The tab runs about 185 million instructions a second on an Apple M6 (in Node 26, whose engine is Chrome's).
+**In a tab.** From one push, 119 everyday commands ran on the server and in the same machine open in real Chrome 159 ([`commands.yml`](.github/workflows/commands.yml)): text tools, archives, gcc and g++, git, Python, Perl, Node, OpenSSL. So did 19 for Postgres, with a client selling in it all the while. All 138 gave the same output, letter for letter, and ended the same way. Machines from an AMD server go on in a tab as well. And they last: four machines lived an hour each in a time-lapse ([`tab/test/long.mjs`](tab/test/long.mjs), the tab's code run in Node) without a word from their kernels. The tab runs about 185 million instructions a second on an Apple M6 (in Node 26, whose engine is Chrome's).
 
 **How long until a shell is open in the tab.** The tab's own code, run in Node on the server, with the waits of three kinds of line put in:
 
@@ -99,23 +125,19 @@ Without learning at the push, the same three fetched 27, 36 and 44 MB in 94, 131
 
 **Pushing again.** A test machine whose first push sent 88 MB in 5.6 s sent 5 to 5.5 MB in about 4 s each time after: 1 to 1.5 MB that had changed, and a new start for the page. Postgres under full load sent 595 MB in 27 s the first time, and 43 MB in 7.5 s the third. The machine runs on all the while.
 
-## What is new here
+## How it works
 
-- As far as we know, a running machine of virtax has never left its cluster before.
-- A production virtual machine (KVM, a real server's processor, any OCI image) that goes on in a browser tab from where it was. Emulators in browsers start their own machines, made for them; this one was running on a server a moment ago, and nothing in it was made for a browser.
-- Learning at the push, by running the machine, which of its pages a stranger will need first.
+**Getting a running machine out of virtax whole.** virtax can capture a machine to a point and start others from it, inside one cluster. It has no way to take one out. A virtax worker keeps a few monitors waiting, each behind a socket, and hands one of them a machine when it is needed. Ferry puts a socket of its own in the place of one, for the seconds a push takes, and asks the cluster for a copy of the machine. The worker hands that copy to Ferry as it would to its own monitor: the state of the processors, the memory (read through virtax's own kernel module, by its public interface) and the disks (over vhost-user, from virtax's own storage server). No machine stops for it.
 
-## What does not work yet
+**Putting it into another.** The same the other way round. Ferry asks the second cluster for an empty machine of the same shape, is handed it, fills its memory and disks, and then has *the cluster* capture it. That makes a genuine virtax point, and virtax's own monitor starts the machine from it. What lands is a machine like any other: it can be captured, moved, hibernated and pushed on.
 
-- **A machine has to be made ready first**, which restarts it once, or its processor has to be much like the one it lands on. Most servers show a machine more than others have.
-- **In a tab:** one processor alone, no network to the outside, and 30 to 60 times slower than on the server: four small jobs that took 0.09 to 0.26 s there took 3.4 to 10 s in the tab. A shell, a small web server and a database answer well. A build of a large program does not.
-- Ferry runs on the worker the machine is on, as root.
-- In the first seconds after a landing, a command run inside may get no answer while a newer virtax gives the machine its own init. Ask again.
-- Machines with their memory in more than one region (grown while they ran) are refused.
-- Secrets that come from a cluster's secret store stay behind as entries, and `land` names them. What of them is in the machine's memory comes along.
-- After a landing the machine has a new address in the new cluster. Connections to the outside have to be made again, as after any move between networks; those inside the machine go on.
-- Container registries as a place are written, and not tested against a real one yet.
-- A machine starts in another cluster only once all of it has arrived. In a tab it starts before.
+**Going on with another processor.** A machine is shown what its server's processor can do when it starts, and may rely on that ever after. Two servers of the same make and year, in two clouds, differ in what they hide. `ferry ready` starts a machine under virtax's own monitor with a filter that shows it x86-64-v3 and little more. Before it lands anywhere, Ferry compares what the machine was shown with what is there, then has KVM take the very state on trial. What cannot go on is refused before anything is fetched, in words, with an exit code of its own.
+
+**The browser.** The page runs the processor of [Bochs](https://bochs.sourceforge.io), compiled to WebAssembly, with a board of our own around it: the devices virtax's monitor gives a machine (disk, network card, vsock, memory, clock, interrupt controllers), taken up in the middle of what they were doing. It gets into the machine the way virtax does, by gRPC to the init that virtax puts into every machine, so a shell needs nothing prepared inside. A web server in the machine is shown beside the shell.
+
+**Starting before it is all there.** A machine that goes on touches little of what it holds, scattered all over it. While a push reads the machine, a throwaway copy of it runs for a few seconds in the same software processor, opens a shell and asks its web servers for a page. Every page of memory and disk it touched goes into one small file, which the browser fetches first. The rest comes when it is touched.
+
+**Only what changed.** Memory and disks are cut into pieces of 64 KiB, named by a keyed hash. The next push under the same link finds the pieces that are there and sends the others.
 
 ## Build it
 
