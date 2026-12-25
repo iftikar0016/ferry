@@ -200,6 +200,8 @@ impl Dock {
     /// What the held machine is captured as from now on.
     pub fn fill(&self, filled: Filled) {
         *lock(&self.shared.filled) = Some(filled);
+        // Nothing runs in it any more: ferry answers for it again.
+        self.shared.early.send_replace(Early::No);
     }
 
     /// Has the machine this dock is for run by a monitor of virtax's that shows it only what nearly every server has.

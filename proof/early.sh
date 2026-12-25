@@ -50,7 +50,8 @@ ferry land "$slow" --as plain --json 2> /dev/null | tee /tmp/plain.json; whole "
 
 echo "1. it runs early, and nothing can be taken of it before it is here"
 if start one; then
-  inside "$early" 'cat /dev/shm/count; uname -n' | tr '\n' ' '; echo
+  asked=$(date +%s%3N); for _ in $(seq 60); do said=$(inside "$early" 'cat /dev/shm/count; uname -n' 20); grep -q "$secret" <<<"$said" && break; sleep 0.25; done
+  echo "  its first answer $(($(date +%s%3N) - asked)) ms after that: $(tr '\n' ' ' <<<"$said")"
   [ "$(inside "$early" 'cut -d" " -f1 /dev/shm/count')" = "$secret" ] && fine "it answers while it arrives" || { wrong "it does not answer while it arrives"; tell; }
   for what in capture hibernate pause; do
     if [ $what = capture ]; then said=$(timeout 20 vx --json machine capture "$early" --name too-early 2>&1); else said=$(timeout 6 vx machine $what "$early" --wait 2>&1); fi
@@ -89,7 +90,7 @@ if start four; then
   sudo pkill -KILL -x ferry; finish; sleep 5
   pgrep -f __guard > /dev/null && wrong "the guard has not ended"
   vx machine list | sed 's/^/  /'
-  for left in $(vx --json machine list | jq -r '.. | objects | select(.labels?.ferry? == "land") | .id'); do timeout 60 vx machine stop "$left" --force --wait > /dev/null 2>&1; vx machine remove "$left" > /dev/null 2>&1; done
+  for left in $(vx --json machine list | jq -r '.. | objects | select(.name? == "four-empty") | .id'); do timeout 60 vx machine stop "$left" --force --wait > /dev/null 2>&1; vx machine remove "$left" > /dev/null 2>&1; done
   whole "$(of one)" "its neighbour on the same worker"
   start five && { finish; [ $code = 0 ] && whole "$(of five)" "the next landing after that" || wrong "the next does not land: $(tail -3 /tmp/said | tr '\n' ' ')"; }
 fi

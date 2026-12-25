@@ -21,7 +21,7 @@ use virtax::{Block, Bytes, Client, Machine, Most, Net, NetworkId, Point, Size, W
 
 use crate::cluster::{self, Traces};
 use crate::say::{self, Progress};
-use crate::unload::{Target, bring};
+use crate::unload::{Pace, Target, bring, bring_at};
 
 /// How long a landed machine is given to run.
 const STARTING: Duration = Duration::from_secs(120);
@@ -295,7 +295,8 @@ impl Landing<'_> {
                     let store = Store::at(&link.base)?;
                     let part = bill.part(PartKind::Memory, "").context("the bill names no memory")?;
                     let lay = |at: u64, piece: &[u8]| arriving.lay(at, &whole_pages(piece));
-                    bring(&store, &link.key, &bill, &[Target { part, lay: &lay }], &|_| {})
+                    let turn = || arriving.let_pass();
+                    bring_at(Pace::beside(&turn), &store, &link.key, &bill, &[Target { part, lay: &lay }], &|_| {})
                 };
                 match brings() {
                     Ok(more) => {

@@ -132,6 +132,47 @@ fn device() -> Result<File> {
         .with_context(|| format!("cannot open {DEVICE}: ferry runs as root on a virtax worker"))
 }
 
+/// Every region the module has.
+fn listed(module: &File) -> Result<Vec<Listed>> {
+    let mut found: Vec<Listed> = Vec::new();
+    let mut from = 0;
+    loop {
+        // SAFETY: a Listed is plain numbers and bytes, for which zeros are a value.
+        let mut entries: Vec<Listed> = vec![unsafe { std::mem::zeroed() }; 512];
+        let mut asked = Regions {
+            entries: entries.as_mut_ptr() as u64,
+            capacity: entries.len() as u64,
+            from,
+            count: 0,
+            total: 0,
+        };
+        // SAFETY: the module writes at most `capacity` entries where `entries` points, which outlives the call.
+        unsafe { list_regions(module.as_raw_fd(), &mut asked) }
+            .context("virtax's kernel module does not list its regions")?;
+        let count = usize::try_from(asked.count)?.min(entries.len());
+        found.extend_from_slice(&entries[..count]);
+        from += asked.count;
+        if asked.count == 0 || from >= asked.total {
+            return Ok(found);
+        }
+    }
+}
+
+/// Removes the memories a ferry that was killed left in the module.
+fn mend(module: &File) -> Result<()> {
+    for entry in listed(module)? {
+        let name = std::str::from_utf8(text(&entry.memory)).unwrap_or_default();
+        let of = name.strip_prefix("ferry-").and_then(|pid| pid.parse::<u32>().ok());
+        if of.is_some_and(|pid| !std::path::Path::new(&format!("/proc/{pid}")).exists()) {
+            let mut asked = Named { name: entry.region, failure: 0, reserved: 0 };
+            // SAFETY: the module reads and writes the structure alone, which outlives the call.
+            let _ = unsafe { remove_region(module.as_raw_fd(), &mut asked) };
+            forget(module, named(&format!("{name}-below"))?);
+        }
+    }
+    Ok(())
+}
+
 /// A memory of ferry's own, laid over a file: a page nobody has written is read from there when it is first touched.
 /// It is removed with this.
 pub struct Over {
@@ -148,6 +189,7 @@ impl Over {
     /// When the module refuses.
     pub fn new(name: &str, file: &std::path::Path, size: u64) -> Result<Self> {
         let (module, layer) = (device()?, named(&format!("{name}-below"))?);
+        mend(&module)?;
         let mut asked = Box::new(Import { layer, from: [0; 4096], failure: 0, reserved: 0 });
         let path = file.as_os_str().as_encoded_bytes();
         ensure!(path.len() < asked.from.len(), "the path is too long");
@@ -251,28 +293,8 @@ impl Memory {
     /// When the module is not there, or the memory is made of several regions, which ferry cannot carry.
     pub fn of(name: &str) -> Result<Self> {
         let module = device()?;
-        let mut found: Vec<Listed> = Vec::new();
-        let mut from = 0;
-        loop {
-            // SAFETY: a Listed is plain numbers and bytes, for which zeros are a value.
-            let mut entries: Vec<Listed> = vec![unsafe { std::mem::zeroed() }; 512];
-            let mut asked = Regions {
-                entries: entries.as_mut_ptr() as u64,
-                capacity: entries.len() as u64,
-                from,
-                count: 0,
-                total: 0,
-            };
-            // SAFETY: the module writes at most `capacity` entries where `entries` points, which outlives the call.
-            unsafe { list_regions(module.as_raw_fd(), &mut asked) }
-                .context("virtax's kernel module does not list its regions")?;
-            let count = usize::try_from(asked.count)?.min(entries.len());
-            found.extend(entries[..count].iter().filter(|entry| text(&entry.memory) == name.as_bytes()));
-            from += asked.count;
-            if asked.count == 0 || from >= asked.total {
-                break;
-            }
-        }
+        let found: Vec<Listed> =
+            listed(&module)?.into_iter().filter(|entry| text(&entry.memory) == name.as_bytes()).collect();
         match found[..] {
             [one] => Ok(Self { module, region: one.region, size: one.size }),
             [] => bail!("virtax's kernel module has no memory called {name}"),

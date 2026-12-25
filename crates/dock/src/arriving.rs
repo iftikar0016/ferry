@@ -151,6 +151,19 @@ impl Arriving {
         }
     }
 
+    /// Lets what the machine waits for go first, for a while.
+    pub fn let_pass(&self) {
+        for _ in 0..100 {
+            {
+                let state = lock(&self.state);
+                if state.waiting.is_empty() || state.given_up {
+                    return;
+                }
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+    }
+
     /// Nothing more comes. Everything that waits gets an error, never zeros. The machine must be ended before.
     pub fn give_up(&self) {
         let waiting = {
@@ -334,6 +347,7 @@ impl Shown {
     ///
     /// When the kernel has no FUSE, or refuses it.
     pub fn new(arriving: &Arc<Arriving>, folder: &Path) -> Result<Self> {
+        mend();
         let kernel = OpenOptions::new()
             .read(true)
             .write(true)
@@ -359,6 +373,22 @@ impl Shown {
     #[must_use]
     pub fn file(&self) -> PathBuf {
         self.folder.join("memory")
+    }
+}
+
+/// Takes away what a ferry that was killed left in `/run`.
+fn mend() {
+    let left = std::fs::read_dir("/run").into_iter().flatten().flatten().filter(|entry| {
+        let name = entry.file_name();
+        let of = name.to_str().and_then(|name| name.strip_prefix("ferry-")).and_then(|pid| pid.parse::<u32>().ok());
+        of.is_some_and(|pid| !Path::new(&format!("/proc/{pid}")).exists())
+    });
+    for entry in left {
+        if let Ok(at) = CString::new(entry.path().as_os_str().as_encoded_bytes()) {
+            // SAFETY: a string that ends in a zero and outlives the call.
+            unsafe { libc::umount2(at.as_ptr(), libc::MNT_DETACH) };
+        }
+        let _ = std::fs::remove_dir(entry.path());
     }
 }
 
