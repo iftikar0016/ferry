@@ -64,7 +64,7 @@ To see it land elsewhere without a second cluster at hand, [`proof/cluster.sh`](
 
 Everything here was run, not estimated. The [proof](proof) and [tab/test](tab/test) folders have the programs.
 
-**Into another cluster.** A server of ours at Google (Intel Cascade Lake) pushed running machines at different moments: test machines, and Postgres 17 with eight clients of pgbench at full work. They were landed in seven clusters that `proof/cluster.sh` had just made on computers of GitHub's.
+**Into another cluster.** A server of ours at Google (Intel Cascade Lake) pushed running machines at different moments: test machines, and Postgres 17 with eight clients of pgbench at full work. They were landed in nine clusters that `proof/cluster.sh` had just made on computers of GitHub's.
 
 | virtax there | Landed on | Test machines | Postgres under load |
 |---|---|---|---|
@@ -72,12 +72,14 @@ Everything here was run, not estimated. The [proof](proof) and [tab/test](tab/te
 | 0.1.19 | Intel Xeon 6973P-C | 20 of 20 whole | 1 of 1 whole |
 | 0.1.21 | Intel Xeon 6975P-C | 20 of 20 whole | 1 of 1 whole |
 | 0.1.21 | AMD EPYC 9V74 | 20 of 20 whole | 0 of 1: it did not answer the test, see below |
-| 0.1.21 | AMD EPYC 9V45 | 4 of 4 whole | 6 of 6 whole |
-| 0.1.21 | AMD EPYC 7763, twice | 8 of 8 whole | 12 of 12 whole |
+| 0.1.21 | AMD EPYC 9V45, twice | 8 of 8 whole | 12 of 12 whole |
+| 0.1.21 | AMD EPYC 7763, three times | 12 of 12 whole | 18 of 18 whole |
 
 A test machine of 80 MB went on after 2 to 6 s. *Whole* means: the same secret in memory; a counter that goes on from where it was; the SHA-256 of a file in memory and of one on disk, read again from below the cache; and a log on disk without a gap. For Postgres: the four sums that every transaction of pgbench keeps equal are equal, all eight clients still work, and Postgres's own checker (`pg_amcheck --heapallindexed`) finds every table and index whole.
 
-The one that is missing: a worker of 0.1.21 puts its own, newer init into a machine that comes from an older virtax, within the first seconds, and our question fell into that moment. The test then took the machine away without a second look, so we do not count it as whole. Since then the test asks again. It had to seven times in the last two clusters, and each of those machines was whole.
+The one that is missing: a worker of 0.1.21 puts its own, newer init into a machine that comes from an older virtax, within the first seconds, and our question fell into that moment. The test then took the machine away without a second look, so we do not count it as whole. Since then the test asks again. It had to ten times in the five clusters after that, and each of those machines was whole.
+
+In the last two clusters one more machine stayed for seven minutes, since there are things Linux asks of its processor only every five. Both were whole, and their kernels had nothing to complain of.
 
 Before `ferry ready`, 80 landings on the same kinds of computers were all refused, clearly and before the machine was fetched: each of them hides something our server shows.
 
