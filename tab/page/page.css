@@ -44,5 +44,17 @@ button:focus-visible { outline: 2px solid var(--warm); outline-offset: -2px; }
 footer { grid-row: 4; display: grid; gap: 6px; }
 canvas { width: 100%; height: 26px; image-rendering: pixelated; border-radius: 4px; }
 footer p { font-size: 12.5px; max-width: none; display: flex; gap: 4px 18px; flex-wrap: wrap; justify-content: space-between; }
-@media (max-width: 640px) { body { padding: 12px 10px 8px; gap: 10px; } h1 { font-size: 18px; } dl { gap: 16px; } footer canvas, footer span:not(#by) { display: none; } #line { font-size: 13px; } .lines { font-size: 12px; padding: 8px; } button { padding: 6px 10px; } .site input { font-size: 16px; } }
+@media (max-width: 640px) {
+  body { padding: 12px 10px 8px; gap: 10px; }
+  h1 { font-size: 18px; }
+  #line, footer canvas, footer span:not(#by) { display: none; }
+  dl { gap: 16px; font-size: 13px; }
+  dl div { display: flex; gap: 5px; align-items: baseline; }
+  #says { font-size: 14px; line-height: 1.4; }
+  #tries { flex-wrap: nowrap; overflow-x: auto; margin: 0 -10px; padding: 0 10px; }
+  #tries button { flex: none; }
+  .lines { font-size: 12px; padding: 8px; }
+  button { padding: 6px 10px; }
+  .site input { font-size: 16px; }
+}
 a { color: var(--warm); }

@@ -9,10 +9,11 @@ const [browser, address, times = "1", folder = "."] = process.argv.slice(2), ope
 
 /** One visit with a browser that has nothing kept. */
 async function visit(number) {
-  const { run, until, picture: draw, close, is } = await open(address), picture = (name) => draw(`${folder}/${browser}-${name}.png`);
+  const { run, until, picture: draw, second, close, is } = await open(address), picture = (name) => draw(`${folder}/${browser}-${name}.png`);
   const press = (label) => until(`button "${label}"`, `const b = [...document.querySelectorAll("button")].find((b) => b.textContent.startsWith(${JSON.stringify(label)}) && !b.disabled); b?.click(); return !!b;`);
   try {
     const stood = await until("shell", PROMPT), fetched = await run(`return document.getElementById("fetched").textContent`);
+    if (number === 1) console.log("   drawn:", await run(`const at = (e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round).join(" "); }; return JSON.stringify({ window: [innerWidth, innerHeight, scrollY, visualViewport?.scale], body: at(document.body), h1: at(document.querySelector("h1")), about: at(document.getElementById("about")), views: at(document.getElementById("views")), by: at(document.getElementById("by")), dvh: CSS.supports("height", "100dvh"), seen: document.visibilityState })`));
     const took = { shell: (stood / 1000).toFixed(1) };
     if (number === 1) await picture("shell");
     if (await run(`return !!document.querySelector("#tries button")`)) {
@@ -23,7 +24,7 @@ async function visit(number) {
       await until("order of mine", `return !!${inside}?.querySelector("tr.you")`);
       if (number === 1) await picture("shop");
       await press("See what runs");
-      await until("answer to ps", `return /shop\\.js/.test(${SHELL})`);
+      await until("answer to ps", `return /MainThread} node/.test(${SHELL})`);
       if (number === 1) {
         await picture("ps");
         await press("Break it");
@@ -35,6 +36,22 @@ async function visit(number) {
         await until("shop after a reload", `return /-/.test(${inside}?.getElementById("badge")?.textContent ?? "")`);
         took.again = "whole after it was broken and loaded again";
       }
+    }
+    if (number === 2 && browser !== "iphone") {
+      // Two tabs with the same machine are two machines: what is bought in one is not in the other.
+      const inside = `document.querySelector(".view:not([hidden]) iframe")?.contentDocument`, mine = `return ${inside}?.querySelector(".now")?.innerText ?? ""`;
+      await press("Buy something");
+      const back = await second();
+      await until("second shell", PROMPT);
+      await press("Buy something");
+      await until("second shop", `return /-/.test(${inside}?.getElementById("badge")?.textContent ?? "")`);
+      for (let times = 0; times < 3; times++) { await run(`${inside}.querySelector("[data-what]").click()`); await wait(1500); }
+      const there = await run(`return ${inside}.querySelectorAll("tr.you").length`);
+      await back();
+      await wait(2500);
+      const here = await run(`return ${inside}.querySelectorAll("tr.you").length`);
+      if (there < 3 || here > 1) throw new Error(`two tabs mix: ${there} orders of mine in the second, ${here} in the first`);
+      took.again = "a second tab is a machine of its own";
     }
     return `${is}: shell after ${took.shell} s with ${fetched}${took.shop ? `, its shop after ${took.shop} s` : ""}${took.again ? `, ${took.again}` : ""}`;
   } catch (error) { await picture("failed").catch(() => {}); throw error; }

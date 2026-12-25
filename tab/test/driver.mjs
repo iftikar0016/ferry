@@ -44,6 +44,13 @@ export function drive(browser) {
       /** Runs code that calls `done` with its answer. */
       later: (code) => call("POST", `${at}/execute/async`, { script: `const done = arguments[arguments.length - 1]; ${code}`, args: [] }),
       picture: async (file) => fs.writeFileSync(file, Buffer.from(await call("GET", `${at}/screenshot`), "base64")),
+      /** Opens the address in a second tab of the same browser and goes on there; answers a way back to the first. */
+      second: async () => {
+        const first = await call("GET", `${at}/window`), { handle } = await call("POST", `${at}/window/new`, { type: "tab" });
+        await call("POST", `${at}/window`, { handle });
+        await call("POST", `${at}/url`, { url: address });
+        return () => call("POST", `${at}/window`, { handle: first });
+      },
       close: () => call("DELETE", at).catch(() => {}),
     };
   };

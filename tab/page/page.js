@@ -154,18 +154,20 @@ async function ask({ port, method, path, headers, body }) {
   return { status, headers: answered.filter(([name]) => !/^(connection|transfer-encoding|content-length|content-security-policy|x-frame-options|strict-transport-security|set-cookie)$/.test(name)), body: whole };
 }
 
+/** What tells this page from others that are open at the same address. */
+const own = crypto.getRandomValues(new Uint32Array(2)).reduce((name, number) => name + number.toString(36), "");
 let served;
 async function serves() {
   if (!("serviceWorker" in navigator)) throw new Error("this browser lets no page answer for a web server");
   served ??= (async () => {
     await navigator.serviceWorker.register(new URL("inside-worker.js", import.meta.url), { scope: `${base}/` });
     await navigator.serviceWorker.ready;
-    if (!navigator.serviceWorker.controller) await new Promise((is) => navigator.serviceWorker.addEventListener("controllerchange", is, { once: true }));
+    while (!navigator.serviceWorker.controller) await new Promise((is) => { navigator.serviceWorker.addEventListener("controllerchange", is, { once: true }); setTimeout(is, 200); });
   })();
   return served;
 }
 navigator.serviceWorker?.addEventListener("message", async ({ data, ports: [back] }) => {
-  if (data?.ferry !== "ask") return;
+  if (data?.ferry !== "ask" || data.of !== own) return;
   const answer = await ask(data).catch((error) => ({ status: 502, headers: [], body: encoder.encode(error.message) }));
   back.postMessage(answer, [answer.body.buffer]);
 });
@@ -176,7 +178,7 @@ async function site(port) {
   if (views.includes(sites.get(port))) return look(sites.get(port));
   const frame = node("iframe", { title: `What port ${port} of the machine serves` });
   const place = node("input", { value: "/", ariaLabel: "Path" });
-  const go = () => { frame.src = `${base}/~/${port}${place.value.startsWith("/") ? "" : "/"}${place.value}`; };
+  const go = () => { frame.src = `${base}/~/${port}-${own}${place.value.startsWith("/") ? "" : "/"}${place.value}`; };
   const form = node("form", { onsubmit: (event) => { event.preventDefault(); go(); } }, place, node("button", { type: "submit", textContent: "Go" }));
   sites.set(port, view(`Port ${port}`, node("div", { className: "site" }, form, frame), { closes: () => {} }));
   try { await serves(); go(); } catch (error) { frame.replaceWith(message("No sites in this browser", error.message, true)); }
