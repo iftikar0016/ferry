@@ -28,7 +28,7 @@ jobs:
       - if: steps.cpu.outputs.fits
         name: ferry and the machines
         run: |
-          gh run download ${{ inputs.run }} -n ferry -D /tmp/ferry && sudo install -m 755 /tmp/ferry/ferry /usr/local/bin/ferry
+          gh run download ${{ inputs.run }} -n ferry -D /tmp && sudo tar xzf /tmp/ferry.tar.gz -C /usr/local
           curl -sSf -u "x:$GH_TOKEN" -H 'Accept: application/vnd.git-lfs+json' -H 'Content-Type: application/vnd.git-lfs+json' \
             -d '{"operation":"download","transfers":["basic"],"objects":[{"oid":"${{ inputs.oid }}","size":${{ inputs.size }}}]}' \
             "https://github.com/$GH_REPO.git/info/lfs/objects/batch" | jq -r '.objects[0].actions.download | "url = \"\(.href)\"", (.header // {} | to_entries[] | "header = \"\(.key): \(.value)\"")' > /tmp/from

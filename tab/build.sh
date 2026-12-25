@@ -2,7 +2,8 @@
 # Builds the machine that runs in a tab: Bochs's processor with virtax's virtual computer around it (machine/).
 #
 #   tab/build.sh web OUT       for browsers: OUT/machine.js and OUT/machine.wasm. Needs Emscripten's em++ in the PATH.
-#   tab/build.sh native OUT    for this computer: OUT/machine, which `ferry push` learns with, and tests run
+#   tab/build.sh native OUT    for this computer: OUT/ferry-learn, which `ferry push` runs a copy of the machine in to
+#                              learn what it needs first, and OUT/machine, for tests
 #
 # Bochs is fetched from its own repository at the commit below. Of it only the processor is used.
 set -euo pipefail
@@ -47,17 +48,18 @@ export -f one
 many=$(getconf _NPROCESSORS_ONLN)
 ls "$b"/cpu/*.cc "$b"/cpu/{decoder,fpu,avx,softfloat3e,softfloat3e/8086-SSE}/*.cc "$b"/gui/paramtree.cc |
   xargs -P "$many" -I{} bash -c 'one "$1" -std=c++17' _ {} > "$objects/list"
-main=main_$kind; rm -f "$objects"/*-{state,memory,board,processor,main_*}.cc.o
-printf '%s\n' "$here"/machine/{state,memory,board,processor,$main}.cc |
-  xargs -P "$many" -I{} bash -c 'one "$1" "-std=c++20 -fno-access-control"' _ {} >> "$objects/list"
+rm -f "$objects"/*-{state,memory,board,processor,main_*}.cc.o
+own() { printf '%s\n' "$@" | xargs -P "$many" -I{} bash -c 'one "$1" "-std=c++20 -fno-access-control"' _ "$here/machine/{}.cc"; }
+own state memory board processor >> "$objects/list"
 
 if [ "$kind" = web ]; then
-  em++ $flags $(cat "$objects/list") --js-library machine/host.js -o "$out/machine.js" \
+  em++ $flags $(cat "$objects/list") $(own main_web) --js-library machine/host.js -o "$out/machine.js" \
     -sMODULARIZE -sEXPORT_ES6 -sEXPORT_NAME=machine -sENVIRONMENT=worker,node -sFILESYSTEM=0 -sASSERTIONS=0 \
     -sALLOW_MEMORY_GROWTH -sMAXIMUM_MEMORY=4GB -sINITIAL_MEMORY=64MB -sSTACK_SIZE=2MB \
     -sEXPORTED_RUNTIME_METHODS=HEAPU8 -sINCOMING_MODULE_JS_API=wasmBinary,locateFile
   ls -l "$out/machine.js" "$out/machine.wasm"
 else
-  $CXX -O3 ${STATIC:+-static} $(cat "$objects/list") -o "$out/machine"
-  ls -l "$out/machine"
+  $CXX -O3 ${STATIC:+-static} $(cat "$objects/list") $(own main_native) -o "$out/machine"
+  $CXX -O3 ${STATIC:+-static} $(cat "$objects/list") $(own main_learn) -o "$out/ferry-learn"
+  ls -l "$out/machine" "$out/ferry-learn"
 fi

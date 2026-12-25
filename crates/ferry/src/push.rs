@@ -1,12 +1,16 @@
 //! Pushing: a running machine is captured, read whole while it runs on, and becomes a link.
 
-use std::sync::Arc;
-use std::time::{Instant, UNIX_EPOCH};
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::{Duration, Instant, UNIX_EPOCH};
 
 use anyhow::{Context as _, Result, bail};
-use ferry_bill::{Bill, Block, Head, Key, Link, Machine as Carried, Net as CarriedNet, PartKind, Run};
-use ferry_dock::memory::{Memory, PAGE};
-use ferry_dock::blocks::Storage;
+use ferry_bill::{
+    Bill, Block, First, Head, Key, Link, Machine as Carried, Net as CarriedNet, PAGE, PackRef, PageAt, PartKind, Run,
+};
+use ferry_dock::blocks::{Disk, Storage};
+use ferry_dock::learn::{Learned, Reads, Source, learn};
+use ferry_dock::memory::Memory;
 use ferry_dock::{Dock, Held, assets_file, processor, state};
 use ferry_store::Store;
 use serde::Serialize;
@@ -14,7 +18,7 @@ use virtax::{Client, EnvValue, Machine, Net, Phase, Point, WhenItEnds, Worker};
 
 use crate::cluster::{self, Traces};
 use crate::load::{Loaded, Loader};
-use crate::{links, say};
+use crate::{links, page, say};
 
 /// What to push, and where to.
 #[derive(clap::Args)]
@@ -86,6 +90,9 @@ pub async fn push(args: Push) -> Result<()> {
             say::size(loaded.new),
             say::size(loaded.sent)
         );
+        if loaded.first > 0 {
+            eprintln!("A page needs {} of it to go on", say::size(loaded.first));
+        }
         println!("{link}");
     }
     Ok(())
@@ -153,57 +160,134 @@ async fn carry(
     tokio::task::spawn_blocking(move || {
         let (packs, loaded) = loader.finish(&mut bill.parts)?;
         bill.head.packs = packs;
-        store.keep_bill(&link.name, &bill.seal(&link.key), &bill.head.packs)?;
+        let first = bill.head.first.iter().map(|first| &first.pack);
+        let files: Vec<PackRef> = bill.head.packs.iter().chain(first).cloned().collect();
+        page::lay(&store)?;
+        store.keep_bill(&link.name, &bill.seal(&link.key), &files)?;
         say::step("sent");
         Ok((bill.head.push, loaded))
     })
     .await?
 }
 
+/// How long a copy of the machine may run to show what it needs first, and how many pages of that are kept.
+const LEARNS: Duration = Duration::from_secs(20);
+const MOST_FIRST: usize = 12_000;
+
 /// Reads every part of the held machine into the bill.
 async fn read(held: &Held, bill: &mut Bill, loader: &mut Loader) -> Result<()> {
     let bytes = held.state.as_deref().context("virtax handed the machine over without its state")?;
     let state = state::read(bytes)?;
     bill.head.processor = processor::of(&state)?;
-    let whole = |of: Vec<u8>| {
-        move |at: u64, into: &mut [u8]| {
-            let at = usize::try_from(at)?;
-            into.copy_from_slice(&of[at..at + into.len()]);
-            Ok(())
+    let assets = match state.assets.as_str() {
+        "" => Vec::new(),
+        name => {
+            let path = assets_file(name);
+            std::fs::read(&path).with_context(|| format!("cannot read {}", path.display()))?
         }
     };
-    bill.parts.push(loader.part(PartKind::State, "", bytes.len() as u64, whole(bytes.to_vec()))?);
-    if !state.assets.is_empty() {
-        let path = assets_file(&state.assets);
-        let assets = std::fs::read(&path).with_context(|| format!("cannot read {}", path.display()))?;
-        bill.parts.push(loader.part(PartKind::Assets, &state.assets, assets.len() as u64, whole(assets))?);
+    let assets = Arc::new(assets);
+    let memory = Arc::new(Memory::of(&held.memory)?);
+    let storage = Storage::here()?;
+    let mut disks = Vec::new();
+    for (name, volume) in &held.disks {
+        let disk = storage.attach(volume, name).await?;
+        disks.push((name.clone(), disk.size(), Arc::new(Mutex::new(disk))));
     }
 
-    let memory = Memory::of(&held.memory)?;
+    // A copy runs while the machine is read. Pages know one processor alone so far.
+    let learning = learner().filter(|_| bill.head.machine.cpus == 1).map(|program| {
+        let mut sources = vec![
+            Source { name: String::new(), size: memory.size(), reads: from_memory(&memory) },
+            Source { name: String::new(), size: assets.len() as u64, reads: from_bytes(&assets) },
+        ];
+        sources.extend(disks.iter().map(|(name, size, disk)| Source {
+            name: name.clone(),
+            size: *size,
+            reads: from_disk(disk),
+        }));
+        let state = bytes.to_vec();
+        tokio::spawn(async move { learn(&program, &state, sources, LEARNS).await })
+    });
+
+    // Which part of the bill each source of the learner is.
+    let mut numbers = vec![u32::MAX; 2];
+    let part = loader.part(PartKind::State, "", bytes.len() as u64, from_bytes(&Arc::new(bytes.to_vec())))?;
+    bill.parts.push(part);
+    if !assets.is_empty() {
+        numbers[1] = u32::try_from(bill.parts.len())?;
+        bill.parts.push(loader.part(PartKind::Assets, &state.assets, assets.len() as u64, from_bytes(&assets))?);
+    }
+    numbers[0] = u32::try_from(bill.parts.len())?;
     let part = tokio::task::block_in_place(|| {
-        loader.part(PartKind::Memory, "", memory.size(), |at, into| {
-            debug_assert!(into.len().is_multiple_of(PAGE));
-            memory.read(at, into)
-        })
+        loader.part(PartKind::Memory, "", memory.size(), from_memory(&memory))
     })?;
     bill.parts.push(part);
     say::step("its memory is read");
-
-    let storage = Storage::here()?;
-    for (name, volume) in &held.disks {
-        let mut disk = storage.attach(volume, name).await?;
-        let size = disk.size();
-        let part = tokio::task::block_in_place(|| {
-            loader.part(PartKind::Disk, name, size, |at, into| disk.read(at, into))
-        })
-        .with_context(|| format!("the disk {name} is not read"))?;
+    for (name, size, disk) in &disks {
+        numbers.push(u32::try_from(bill.parts.len())?);
+        let part = tokio::task::block_in_place(|| loader.part(PartKind::Disk, name, *size, from_disk(disk)))
+            .with_context(|| format!("the disk {name} is not read"))?;
         bill.parts.push(part);
         if let Some(block) = bill.head.machine.blocks.iter_mut().find(|block| block.name == *name) {
-            block.size = size;
+            block.size = *size;
         }
-        disk.close().await?;
+    }
+    say::step("its disks are read");
+
+    if let Some(learning) = learning {
+        // Without it the link works as well, and only starts more slowly in a page.
+        match learning.await? {
+            Ok(learned) => bill.head.first = Some(first(loader, bytes, &learned, &numbers)?),
+            Err(error) => eprintln!("What {} needs first is not learned: {error:#}", bill.head.machine.name),
+        }
+        say::step("what it needs first is learned");
+    }
+    for (_, _, disk) in disks {
+        if let Some(disk) = Arc::into_inner(disk) {
+            disk.into_inner().unwrap_or_else(PoisonError::into_inner).close().await?;
+        }
     }
     Ok(())
+}
+
+/// The program that learns, where it is installed.
+fn learner() -> Option<PathBuf> {
+    page::parts().map(|parts| parts.join("ferry-learn")).filter(|path| path.exists())
+}
+
+fn from_bytes(of: &Arc<Vec<u8>>) -> Reads {
+    let of = Arc::clone(of);
+    Box::new(move |at, into| {
+        let at = usize::try_from(at)?;
+        into.copy_from_slice(of.get(at..at + into.len()).context("there is no more of it")?);
+        Ok(())
+    })
+}
+
+fn from_memory(memory: &Arc<Memory>) -> Reads {
+    let memory = Arc::clone(memory);
+    Box::new(move |at, into| memory.read(at, into))
+}
+
+fn from_disk(disk: &Arc<Mutex<Disk>>) -> Reads {
+    let disk = Arc::clone(disk);
+    Box::new(move |at, into| disk.lock().unwrap_or_else(PoisonError::into_inner).read(at, into))
+}
+
+/// Has the state and the pages the copy touched sent in a file of their own, in order, so that they press well.
+fn first(loader: &mut Loader, state: &[u8], learned: &Learned, numbers: &[u32]) -> Result<First> {
+    let mut pages: Vec<(PageAt, &[u8])> = state
+        .chunks(PAGE)
+        .zip(0..)
+        .map(|(holds, at)| (PageAt { part: 0, at }, holds))
+        .chain(learned.pages.iter().filter_map(|page| {
+            Some((PageAt { part: *numbers.get(page.0 as usize)?, at: page.1 }, learned.holds(*page)?))
+        }))
+        .take(MOST_FIRST)
+        .collect();
+    pages.sort_unstable_by_key(|(page, _)| *page);
+    loader.first(&pages)
 }
 
 /// What the bill says of the machine before a single piece is read.

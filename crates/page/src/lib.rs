@@ -5,7 +5,7 @@
 
 use std::cell::RefCell;
 
-use ferry_bill::{Bill, Head, Key, PartKind, Place};
+use ferry_bill::{Bill, Head, Key, PartKind, Place, open_first};
 use serde::Serialize;
 
 #[derive(Default)]
@@ -145,6 +145,22 @@ pub extern "C" fn piece(part: usize, at: u32) -> *const u8 {
         };
         match key.piece(row.name, &page.room) {
             Ok(plain) => page.answers(plain),
+            Err(error) => page.fails(&error.to_string()),
+        }
+    })
+}
+
+/// Opens the file in the room, which has to be the one with the pages the machine needs first. Answers how many there
+/// are, then for each its part and which page of it, all as numbers of 32 bits, then what each holds.
+#[unsafe(no_mangle)]
+pub extern "C" fn first() -> *const u8 {
+    PAGE.with_borrow_mut(|page| {
+        let first = page.bill.as_ref().and_then(|bill| bill.head.first.as_ref());
+        let (Some(key), Some(first)) = (&page.key, first) else {
+            return page.fails("the bill names no such file");
+        };
+        match open_first(key, &first.name, &page.room) {
+            Ok(bytes) => page.answers(bytes),
             Err(error) => page.fails(&error.to_string()),
         }
     })

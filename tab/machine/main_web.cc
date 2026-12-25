@@ -46,6 +46,9 @@ EMSCRIPTEN_KEEPALIVE bool ferry_part(double size, const char *name, u32 length) 
 
 EMSCRIPTEN_KEEPALIVE void ferry_missing(u32 part, u32 piece) { parts[part]->miss(piece); }
 
+/// A page that came ahead of its piece.
+EMSCRIPTEN_KEEPALIVE void ferry_give(u32 part, u32 page, const u8 *bytes) { parts[part]->give(page, bytes); }
+
 /// Follows the host's clock, or counts instructions alone, so that every run is the same.
 EMSCRIPTEN_KEEPALIVE void ferry_steady() { machine_clock.follows = false; }
 

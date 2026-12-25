@@ -20,14 +20,29 @@ jobs:
       - run: cargo build --release --target x86_64-unknown-linux-musl --bin ferry
       - run: cargo test --release --target x86_64-unknown-linux-musl --workspace
       - run: cargo build --profile page --target wasm32-unknown-unknown -p ferry-page && ls -l target/wasm32-unknown-unknown/page/ferry_page.wasm
-      - run: ls -l target/x86_64-unknown-linux-musl/release/ferry && target/x86_64-unknown-linux-musl/release/ferry --version
+      - id: tab
+        uses: actions/cache@v4
+        with: { path: out, key: "tab-${{ hashFiles('tab/machine/**', 'tab/shim/**', 'tab/bochs.patch', 'tab/build.sh') }}" }
+      - if: steps.tab.outputs.cache-hit != 'true'
+        name: the machine of a tab
+        run: |
+          STATIC=1 CXX=g++ tab/build.sh native out/native
+          git clone -q --depth 1 https://github.com/emscripten-core/emsdk.git /tmp/emsdk
+          /tmp/emsdk/emsdk install 7.0.5 > /dev/null && /tmp/emsdk/emsdk activate 7.0.5 > /dev/null
+          . /tmp/emsdk/emsdk_env.sh 2> /dev/null && tab/build.sh web out/web
+      - name: all of it, as it is installed
+        run: |
+          mkdir -p whole/bin whole/lib/ferry/page
+          install -m 755 target/x86_64-unknown-linux-musl/release/ferry whole/bin/
+          install -m 755 out/native/ferry-learn whole/lib/ferry/
+          cp tab/page/* out/web/machine.* whole/lib/ferry/page/
+          cp target/wasm32-unknown-unknown/page/ferry_page.wasm whole/lib/ferry/page/page.wasm
+          whole/bin/ferry --version && find whole -type f | xargs ls -l && tar czf ferry.tar.gz -C whole .
       - uses: actions/cache/save@v4
         if: always()
         with: { path: "~/.cargo/registry\ntarget", key: "check-${{ github.sha }}" }
       - uses: actions/upload-artifact@v4
-        with: { name: ferry, path: target/x86_64-unknown-linux-musl/release/ferry, retention-days: 3, compression-level: 6 }
-      - uses: actions/upload-artifact@v4
-        with: { name: page, path: target/wasm32-unknown-unknown/page/ferry_page.wasm, retention-days: 3 }
+        with: { name: ferry, path: ferry.tar.gz, retention-days: 3, compression-level: 0 }
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: lock, path: Cargo.lock, retention-days: 3 }

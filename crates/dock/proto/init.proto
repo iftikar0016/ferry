@@ -1,0 +1,31 @@
+// What ferry asks of the init that virtax puts into every machine: as much of its interface as is needed to open a shell
+// and to reach a port.
+syntax = "proto3";
+package virtax.init;
+
+service Init {
+  rpc Exec(stream ExecRequest) returns (stream Written);
+  rpc Tunnel(stream TunnelRequest) returns (stream Chunk);
+}
+
+message Chunk { bytes bytes = 1; }
+message Terminal { uint32 columns = 1; uint32 rows = 2; }
+
+// What is typed: some bytes.
+message Typed { Chunk chunk = 1; }
+
+message ExecRequest {
+  repeated string command = 1;
+  map<string, string> env = 3;
+  optional Terminal terminal = 5;
+  Typed typed = 7;
+}
+
+message Written {
+  bytes output = 1;
+  bytes errors = 2;
+}
+
+message Port { uint32 port = 1; }
+message Place { Port port = 1; }
+message TunnelRequest { Place to = 1; Chunk sent = 2; }

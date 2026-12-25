@@ -1,7 +1,6 @@
-// The board on a command line: to test it, to compare it with a real processor, and to learn, before a machine is
-// pushed, which of its pieces it needs first.
+// The board on a command line, to test it and to compare it with a real processor.
 //
-//   machine FOLDER [--seconds N] [--steady] [--type TEXT]... [--needed FILE]
+//   machine FOLDER [--seconds N] [--steady] [--type TEXT]...
 //
 // FOLDER holds `state`, `memory`, `assets` and `disk0`, `disk1`, … as whole files.
 #include <fcntl.h>
@@ -32,7 +31,7 @@ struct File {
   u64 size = 0;
 };
 std::vector<File> parts;
-std::vector<std::pair<u32, u32>> needed;
+size_t brought;
 bool steady, notes = getenv("NOTES");
 double frozen = 1.8e12;
 
@@ -61,7 +60,7 @@ u8 *room(u64 size) {
 
 void host_piece(u32 number, u32 piece, u8 *into) {
   if (pread(parts[number].fd, into, PIECE, off_t(piece) * PIECE) < 0) host_failed("a piece cannot be read");
-  needed.push_back({number, piece});
+  brought++;
 }
 double host_now() {
   return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count();
@@ -76,13 +75,12 @@ void host_random(u8 *into, u32 size) { if (getentropy(into, size)) abort(); }
 
 int main(int count, char **words) {
   double seconds = 1e9;
-  std::string typed, list;
+  std::string typed;
   for (int i = 2; i < count; i++) {
     std::string word = words[i], next = i + 1 < count ? words[i + 1] : "";
     if (word == "--seconds") seconds = atof(next.c_str()), i++;
     else if (word == "--steady") steady = true;
     else if (word == "--type") typed += next + "\n", i++;
-    else if (word == "--needed") list = next, i++;
   }
   if (count < 2) return 2;
   std::string folder = words[1];
@@ -126,10 +124,5 @@ int main(int count, char **words) {
   }
   if (notes) board_look(), processors_look();
   fprintf(stderr, "\n[%llu million instructions in %.1f s of work: %.0f million a second; %zu pieces, %.1f MiB]\n",
-          (unsigned long long)(instructions() / 1000000), busy / 1000, double(instructions()) / 1000 / std::max(busy, 1.0), needed.size(), needed.size() / 16.0);
-  if (!list.empty())
-    if (FILE *out = fopen(list.c_str(), "w")) {
-      for (auto &one : needed) fprintf(out, "%u %u\n", one.first, one.second);
-      fclose(out);
-    }
+          (unsigned long long)(instructions() / 1000000), busy / 1000, double(instructions()) / 1000 / std::max(busy, 1.0), brought, double(brought) / 16);
 }

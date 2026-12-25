@@ -11,17 +11,19 @@
 //! the same machine under the same key finds the pieces that are there already, and sends only the others.
 
 mod bill;
+mod first;
 mod link;
 mod seal;
 
 pub use bill::{
-    BadBill, Bill, Block, CpuidLeaf, Head, Machine, Net, PackRef, Part, PartKind, Place, Processor,
+    BadBill, Bill, Block, CpuidLeaf, First, Head, Machine, Net, PackRef, Part, PartKind, Place, Processor,
     Row, Run,
 };
+pub use first::{PAGE, PageAt, first_to_bytes, open_first};
 pub use link::{BadLink, Link};
 pub use seal::{Damaged, Key, Name, unpress};
 #[cfg(feature = "press")]
-pub use seal::press;
+pub use seal::{press, press_hard};
 
 /// The size of a piece, in bytes. The last piece of a part may be shorter.
 pub const PIECE: usize = 64 * 1024;

@@ -161,8 +161,20 @@ impl fmt::Debug for Name {
 #[cfg(feature = "press")]
 #[must_use]
 pub fn press(plain: &[u8]) -> Vec<u8> {
+    press_at(plain, 3)
+}
+
+/// Presses harder, and more slowly: for what many will wait for.
+#[cfg(feature = "press")]
+#[must_use]
+pub fn press_hard(plain: &[u8]) -> Vec<u8> {
+    press_at(plain, 12)
+}
+
+#[cfg(feature = "press")]
+fn press_at(plain: &[u8], level: i32) -> Vec<u8> {
     let mut pressed = vec![ZSTD];
-    match zstd::bulk::compress(plain, 3) {
+    match zstd::bulk::compress(plain, level) {
         Ok(small) if small.len() < plain.len() => pressed.extend_from_slice(&small),
         _ => {
             pressed[0] = AS_IT_IS;

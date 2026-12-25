@@ -34,6 +34,20 @@ pub struct Head {
     pub processor: Processor,
     /// The packs the pieces lie in. A [`Place`] names one by its position here.
     pub packs: Vec<PackRef>,
+    /// What it needs first, when that could be learned.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub first: Option<First>,
+}
+
+/// The file with the pages a machine needs first (see `first.rs`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct First {
+    /// The file, which lies beside the packs.
+    pub pack: PackRef,
+    /// The name of what it holds, as the key makes it.
+    pub name: String,
+    /// How many pages it holds.
+    pub pages: u32,
 }
 
 /// What a cluster needs to make the machine again.

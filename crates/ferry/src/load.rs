@@ -6,7 +6,9 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::JoinHandle;
 
 use anyhow::{Context as _, Error, Result, anyhow};
-use ferry_bill::{Bill, Key, Name, PIECE, PackRef, Part, PartKind, Place, Row, press};
+use ferry_bill::{
+    Bill, First, Key, Name, PIECE, PackRef, PageAt, Part, PartKind, Place, Row, first_to_bytes, press, press_hard,
+};
 use ferry_store::{Store, digest};
 use rayon::prelude::*;
 
@@ -26,6 +28,8 @@ pub struct Loaded {
     pub new: u64,
     /// Bytes that were sent for them.
     pub sent: u64,
+    /// Bytes a page fetches before the machine goes on in it, the bill aside; 0 when that could not be learned.
+    pub first: u64,
 }
 
 pub struct Loader {
@@ -113,6 +117,17 @@ impl Loader {
         Ok(Part { kind, name: name.to_owned(), size, rows })
     }
 
+    /// Has the pages a machine needs first sent once more, in a file of their own.
+    pub fn first(&mut self, pages: &[(PageAt, &[u8])]) -> Result<First> {
+        let bytes = first_to_bytes(pages);
+        let sealed = self.key.seal(press_hard(&bytes));
+        let pack = PackRef { digest: digest(&sealed), size: sealed.len() as u64 };
+        self.loaded.first = pack.size;
+        self.send(pack.digest.clone(), sealed)?;
+        let name = format!("{:?}", self.key.name(&bytes));
+        Ok(First { pack, name, pages: u32::try_from(pages.len())? })
+    }
+
     /// Puts one sealed piece into the open pack.
     fn put(&mut self, sealed: &[u8]) -> Result<Place> {
         let place = Place {
@@ -134,11 +149,15 @@ impl Loader {
         }
         let pack = std::mem::replace(&mut self.pack, Vec::with_capacity(PACK + 2 * PIECE));
         let name = digest(&pack);
-        self.loaded.sent += pack.len() as u64;
         self.packs.push(PackRef { digest: name.clone(), size: pack.len() as u64 });
+        self.send(name, pack)
+    }
+
+    fn send(&mut self, name: String, file: Vec<u8>) -> Result<()> {
+        self.loaded.sent += file.len() as u64;
         let sending = self.sending.as_ref().context("the loader is finished")?;
         sending
-            .send((name, pack))
+            .send((name, file))
             .map_err(|_| self.why().unwrap_or_else(|| anyhow!("the packs are not sent")))
     }
 

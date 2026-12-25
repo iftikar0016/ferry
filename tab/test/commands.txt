@@ -1,0 +1,134 @@
+# Everyday commands whose answer must be the same on the server and in the tab, letter for letter. One a line, for sh.
+# An empty line parts groups that do not lean on each other. For a machine made from docker.io/library/node (Debian with git, gcc, python3, perl and openssl).
+uname -srm
+cat /etc/os-release
+id
+pwd; cd /usr/share && pwd
+echo "$HOME $PATH"
+ls /
+ls -la /etc | awk '{print $1, $3, $9}'
+seq 1 3
+seq 1 100000 | sha256sum
+seq 1 5000 | sort -R --random-source=/etc/passwd | sort -n | md5sum
+seq 1 50000 | awk '{ s += $1 * $1 } END { print s, s / NR, sqrt(s), sin(s), exp(1.5), log(NR) }'
+seq 1 1000 | sed -n 's/^\(.\)9$/<\1>/p' | tr '\n' ' '
+seq 1 30000 | grep -cE '(7|13)+$'
+seq 1 300 | paste -sd+ | bc 2>/dev/null || seq 1 300 | paste -sd+ | python3 -c 'print(eval(input()))'
+printf 'pear\napple\nfig\n' | sort -r | head -2
+printf 'a b c\nd e f\n' | cut -d' ' -f2 | tr a-z A-Z
+printf 'x\nx\ny\n' | uniq -c
+printf '%05d %x %o %e %.3f\n' 42 255 8 12345.678 2.71828
+echo hello | rev | tac
+echo 'one two three' | wc
+echo 'The quick brown fox' | fold -w 7
+dd if=/dev/zero bs=1M count=1 2>/dev/null | sha256sum
+dd if=/dev/zero bs=1M count=3 2>/dev/null | sha512sum
+dd if=/dev/zero bs=64k count=64 2>/dev/null | cksum
+head -c 300000 /usr/bin/git | sha1sum
+tail -c 4000000 /usr/local/bin/node | sha256sum
+b2sum /etc/services /etc/passwd
+base64 -w 40 /etc/hostname | base64 -d | cmp - /etc/hostname && echo same
+od -An -tx1 -N 32 /bin/ls
+find /etc -name '*.conf' -type f | sort | head -20
+find /usr/include -name '*.h' | wc -l
+du -sb /usr/share/doc | cut -f1
+stat -c '%s %a %U %n' /etc/passwd /bin/ls
+
+file /bin/ls 2>/dev/null || readlink -f /bin/sh
+which git gcc python3 perl node openssl make
+
+mkdir -p /tmp/t/a/b && cd /tmp/t && echo one > a/1 && echo two > a/b/2 && cp -r a c && mv c/1 c/3 && find . | sort
+cd /tmp/t && ln -sf a/1 link && cat link && readlink link && rm link && ls
+cd /tmp/t && chmod 640 a/1 && stat -c %a a/1 && touch -d '2020-02-29 12:00 UTC' a/1 && TZ=UTC date -r a/1 '+%F %T %A'
+date -u -d @1767225599 '+%Y-%m-%dT%H:%M:%SZ week %V day %j'
+TZ=Europe/Berlin date -d '2026-07-01 12:00 UTC'
+cal 2>/dev/null || python3 -c 'import calendar; print(calendar.month(2027, 1))'
+cd /tmp/t && tar cf - a | tar tvf - | awk '{print $1, $3, $6}'
+
+cd /tmp && tar cf t.tar /usr/share/perl5 2>/dev/null; tar tf t.tar | wc -l; rm t.tar
+tar cf - /usr/include/linux 2>/dev/null | gzip -n | gunzip | tar tf - | sha256sum
+head -c 1000000 /usr/bin/git > /tmp/part && gzip -c /tmp/part | gunzip | cmp - /tmp/part && echo same
+head -c 700000 /usr/bin/git | bzip2 | bunzip2 | md5sum
+head -c 700000 /usr/bin/git | xz -1 | xz -d | md5sum
+xz -1 -c /etc/services | sha256sum
+diff /etc/passwd /etc/group | head -5
+printf 'a\nb\n' > /tmp/x; printf 'a\nc\n' > /tmp/y; diff -u --label x --label y /tmp/x /tmp/y
+
+bash -c 'for i in {1..5}; do echo -n "$((i ** 7 % 13)) "; done; echo; declare -A m=([k]=v); echo ${m[k]}'
+bash -c 'x=virtax; echo ${x^^} ${x:2:3} ${x/tax/tual} ${#x}'
+bash -c 'f() { [ $1 -lt 2 ] && echo $1 || echo $(($(f $(($1-1))) + $(f $(($1-2))))); }; f 10'
+i=0; while [ $i -lt 2000 ]; do i=$((i+1)); done; echo $i
+false; echo $?; true && echo yes; (exit 7); echo $?
+sh -c 'kill -TERM $$'; echo $?
+sh -c 'trap "echo caught; exit 3" INT; kill -INT $$; sleep 1'; echo $?
+timeout 0.3 sleep 5; echo $?
+sleep 0.2 & wait $!; echo done $?
+echo 'long line' | xargs -n1 echo item
+env -i A=1 B=2 env | sort
+ulimit -n; nproc; getconf PAGE_SIZE
+grep -c ^processor /proc/cpuinfo; awk '/MemTotal/ {print $2}' /proc/meminfo
+mount | grep -c ' / '; df -B1 --output=size / | tail -1
+cat /proc/sys/kernel/ostype /proc/sys/kernel/hostname; cat /proc/self/comm
+hostname; cat /etc/hostname
+ps -e -o comm= | sort | uniq -c | sort -rn | awk '$1 < 3 {print $2}' | grep -E 'node|sh' | sort -u
+
+python3 --version; perl -e 'print "$^V\n"'; node --version; git --version; gcc --version | head -1
+python3 -c 'print(2 ** 521 - 1)'
+python3 -c 'import math; print(math.sin(1e10), math.exp(-1.25), math.gamma(5.5), math.hypot(3.1, 4.2), math.fmod(-7.5, 2), 0.1 + 0.2)'
+python3 -c 'import hashlib, zlib; d = bytes(range(256)) * 4000; print(hashlib.sha3_256(d).hexdigest(), hashlib.blake2b(d).hexdigest()[:32], zlib.crc32(d), zlib.adler32(d))'
+python3 -c 'import json, random; random.seed(7); print(json.dumps([random.random() for _ in range(5)]), random.gauss(0, 1))'
+python3 -c 'import re; print(re.sub(r"(\w+) (\w+)", r"\2 \1", "hello world, good night"), sorted("ferry"), "ß".upper())'
+python3 -c 'import sqlite3; d = sqlite3.connect(":memory:"); d.execute("create table t(a, b)"); d.executemany("insert into t values(?, ?)", ((i, i * i % 97) for i in range(5000))); print(d.execute("select b, count(*), avg(a) from t group by b order by 2 desc, 1 limit 3").fetchall())'
+python3 -c 'from decimal import *; getcontext().prec = 60; print(Decimal(2).sqrt(), Decimal(1) / 7)'
+python3 -c 'import struct; print(struct.pack("<dfq", 1.1, 2.2, -5).hex(), float("nan"), float("inf"), -0.0, 5e-324, 1.7976931348623157e308)'
+
+python3 -c 'n = 200000; s = bytearray([1]) * n; [s.__setitem__(slice(i*i, n, i), bytes(len(range(i*i, n, i)))) for i in range(2, 448) if s[i]]; print(sum(s) - 2)'
+python3 -c 'import threading; r = []; t = [threading.Thread(target=lambda i=i: r.append(sum(range(i * 10000)))) for i in range(8)]; [x.start() for x in t]; [x.join() for x in t]; print(sorted(r))'
+python3 -c 'import subprocess, os; print(subprocess.run(["wc", "-c"], input=b"x" * 70000, capture_output=True).stdout, os.fork() and os.wait()[1])'
+python3 -c 'import socket, threading; s = socket.create_server(("127.0.0.1", 0)); threading.Thread(target=lambda: [c.sendall(b"x" * 100000) or c.close() for c in [s.accept()[0]]]).start(); c = socket.create_connection(s.getsockname()); print(sum(map(len, iter(lambda: c.recv(65536), b""))))'
+
+perl -e 'my %h; $h{$_ % 7} += $_ for 1..10000; print join(",", map { "$_=$h{$_}" } sort keys %h), "\n"'
+perl -ne 'print if /^(root|node):/' /etc/passwd
+perl -e 'printf "%.15g %.15g %.15g\n", atan2(1, 3), 10 ** 0.3, sqrt 2'
+perl -MDigest::SHA=sha512_hex -e 'print sha512_hex("ferry"), "\n"'
+node -e 'console.log([1, 2, 3].map((x) => x ** 0.5), process.arch, 0.1 * 3, Math.sinh(1), Math.cbrt(5), 2n ** 100n)'
+
+node -e 'let a = 0; for (let i = 0; i < 3e6; i++) a = (a * 31 + i) | 0; console.log(a)'
+node -e 'const c = require("crypto"); console.log(c.createHash("sha256").update("x".repeat(1e6)).digest("hex"), c.pbkdf2Sync("a", "b", 2000, 32, "sha512").toString("hex"))'
+node -e 'const c = require("crypto"), k = Buffer.alloc(32, 7), i = Buffer.alloc(12, 9), e = c.createCipheriv("aes-256-gcm", k, i); console.log(e.update("ferry".repeat(5), "utf8", "hex") + e.final("hex"), e.getAuthTag().toString("hex"))'
+node -e 'const z = require("zlib"), d = Buffer.from("virtax ".repeat(20000)); const b = z.brotliCompressSync(d), g = z.deflateSync(d); console.log(b.length, g.length, z.brotliDecompressSync(b).equals(d), z.inflateSync(g).equals(d))'
+node -e 'console.log(JSON.stringify(Array.from("ferry").sort()), new Intl.NumberFormat("de-DE").format(1234567.891), new Date(0).toISOString(), "ﬃ".normalize("NFKC"))'
+
+node -e 'const { Worker } = require("worker_threads"); new Worker("require(\"worker_threads\").parentPort.postMessage(6 * 7)", { eval: true }).on("message", console.log)'
+node -e 'WebAssembly.instantiate(new Uint8Array([0,97,115,109,1,0,0,0,1,7,1,96,2,127,127,1,127,3,2,1,0,7,5,1,1,97,0,0,10,9,1,7,0,32,0,32,1,108,11])).then(({ instance }) => console.log(instance.exports.a(6, 7)))'
+node -e 'fetch("http://127.0.0.1:8080/hash?of=ferry").then((r) => r.text()).then(console.log)'
+curl -s 'http://127.0.0.1:8080/primes?below=100000'
+curl -sI http://127.0.0.1:8080/ | grep -iE '^(HTTP|content-type)'
+
+printf '#include <stdio.h>\n#include <math.h>\nint main(void) { double s = 0; for (int i = 1; i < 100000; i++) s += 1.0 / i / i; printf("%%.15f %%.15f\\n", s, sqrt(6 * s)); }\n' > /tmp/p.c && gcc -O2 -o /tmp/p /tmp/p.c -lm && /tmp/p
+printf '#include <stdio.h>\n#include <string.h>\nint main(void) { float a[4096], b[4096], s = 0; for (int i = 0; i < 4096; i++) a[i] = i * 0.5f, b[i] = 3.0f - i; for (int k = 0; k < 100; k++) for (int i = 0; i < 4096; i++) s += a[i] * b[i]; printf("%%a\\n", s); }\n' > /tmp/v.c && gcc -O3 -ffast-math -march=x86-64-v3 -o /tmp/v /tmp/v.c && /tmp/v
+printf '#include <iostream>\n#include <map>\n#include <string>\nint main() { std::map<std::string, int> m; for (int i = 0; i < 1000; i++) m[std::to_string(i %% 37)] += i; for (auto& [k, v] : m) std::cout << k << "=" << v << " "; std::cout << "\\n"; }\n' > /tmp/m.cc && g++ -std=c++17 -O1 -o /tmp/m /tmp/m.cc && /tmp/m
+rm -f /tmp/x /tmp/y; printf 'all: x y\nx y:\n\t@echo making $@\n' > /tmp/Makefile && make -s -C /tmp -j2 | sort
+printf 'int main(void) { *(volatile int *)0 = 1; }\n' > /tmp/s.c && gcc -o /tmp/s /tmp/s.c && bash -c '/tmp/s; echo $?' 2>/dev/null
+objdump -d /tmp/p | grep -c mulsd; nm /tmp/p | grep -c ' T '
+
+rm -rf /tmp/g && mkdir /tmp/g && cd /tmp/g && export GIT_AUTHOR_DATE='2026-01-01T00:00Z' GIT_COMMITTER_DATE='2026-01-01T00:00Z' && git init -q -b main . && git config user.name a && git config user.email a@b && seq 1 500 > f && git add f && git commit -q -m one && echo more >> f && git commit -qa -m two && git log --format='%H %s' && git diff --stat HEAD~1 && git fsck
+cd /tmp/g && git checkout -q -b side HEAD~1 && sed -i '1s/.*/first/' f && git commit -qa -m three && git merge -q main -m merged && git log --oneline --graph --format=%s && git gc -q && git count-objects
+
+openssl version; echo -n ferry | openssl dgst -sha256
+openssl enc -aes-256-cbc -K $(printf '07%.0s' $(seq 32)) -iv $(printf '09%.0s' $(seq 16)) -in /etc/services | sha256sum
+openssl enc -chacha20 -K $(printf '07%.0s' $(seq 32)) -iv $(printf '09%.0s' $(seq 16)) -in /etc/services | sha256sum
+openssl genrsa 2048 2>/dev/null > /tmp/k && echo ferry > /tmp/msg && openssl dgst -sha256 -sign /tmp/k -out /tmp/sig /tmp/msg && openssl rsa -in /tmp/k -pubout 2>/dev/null > /tmp/pub && openssl dgst -sha256 -verify /tmp/pub -signature /tmp/sig /tmp/msg
+openssl ecparam -name prime256v1 -genkey -noout > /tmp/ek && openssl req -x509 -key /tmp/ek -subj /CN=ferry -days 9 > /tmp/crt && openssl x509 -in /tmp/crt -noout -subject && openssl verify -CAfile /tmp/crt /tmp/crt
+openssl genpkey -algorithm ed25519 > /tmp/ed && openssl pkeyutl -sign -inkey /tmp/ed -rawin -in /tmp/msg -out /tmp/edsig && openssl pkeyutl -verify -inkey /tmp/ed -rawin -in /tmp/msg -sigfile /tmp/edsig
+
+dd if=/dev/zero of=/tmp/big bs=1M count=16 2>/dev/null && sync && echo 3 > /proc/sys/vm/drop_caches && sha256sum /tmp/big && rm /tmp/big
+cp /usr/bin/python3.11 /tmp/n && sync && echo 3 > /proc/sys/vm/drop_caches && cmp /tmp/n /usr/bin/python3.11 && echo same && rm /tmp/n
+mkdir -p /tmp/many && cd /tmp/many && for i in $(seq 1 400); do echo $i > $i; done && cat $(ls | sort -n) | md5sum && rm -rf /tmp/many
+cd /usr/local/lib/node_modules/npm && node -p 'require("./package.json").name' && find ./lib -name '*.js' | sort | xargs cat | wc
+npm --version
+bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080; printf "GET /hash?of=a HTTP/1.0\r\n\r\n" >&3; tail -1 <&3'
+ip -br addr 2>/dev/null | awk '{print $1, $2}' || cat /proc/net/dev | cut -d: -f1
+cat /proc/net/tcp | awk '$4 == "0A" {print $2}'
+dmesg 2>/dev/null | grep -ciE 'oops|bug:|general protection|unable to handle' 
+cat /srv/app/count > /tmp/c1; sleep 1.2; cat /srv/app/count > /tmp/c2; [ $(cat /tmp/c2) -gt $(cat /tmp/c1) ] && echo it counts on

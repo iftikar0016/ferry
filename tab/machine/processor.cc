@@ -155,7 +155,11 @@ u64 ticks_now() {
 }
 }  // namespace
 
-void code_changed(u64 address, u32 size) { pageWriteStampTable.decWriteStamp(address, size); }
+void code_changed(u64 address, u32 size) {
+  // Bochs looks at the first and the last byte of a write alone, since a processor never writes much at once, and keeps
+  // decoded code by stretches of 128 bytes. A disk writes whole pages.
+  for (u64 at = address & ~127ull; at < address + size; at += 128) pageWriteStampTable.decWriteStamp(at, 1);
+}
 
 void leave() {
   bx_pc_system.kill_bochs_request = 1;

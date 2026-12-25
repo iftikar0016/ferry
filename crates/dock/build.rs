@@ -4,7 +4,7 @@ use std::process::Command;
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("cargo::rerun-if-changed=proto");
     println!("cargo::rerun-if-changed=filter");
-    let files = protox::compile(["monitor.proto", "blocks.proto", "saved.proto"], ["proto"])?;
+    let files = protox::compile(["monitor.proto", "blocks.proto", "saved.proto", "init.proto"], ["proto"])?;
     tonic_prost_build::configure().compile_fds(files)?;
 
     // The filter is loaded into virtax's monitor and carried inside ferry's own program (src/ready.rs).

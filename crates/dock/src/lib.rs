@@ -13,6 +13,7 @@
 
 mod berth;
 pub mod blocks;
+pub mod learn;
 pub mod memory;
 mod monitor;
 pub mod processor;
@@ -30,6 +31,9 @@ pub(crate) mod proto {
     }
     pub mod storage {
         tonic::include_proto!("virtax.storage");
+    }
+    pub mod init {
+        tonic::include_proto!("virtax.init");
     }
 }
 

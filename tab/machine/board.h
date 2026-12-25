@@ -7,36 +7,44 @@
 
 namespace ferry {
 
-/// The size of the pieces a machine is brought in.
-constexpr u32 PIECE = 65536;
+/// The size of the pieces a machine is brought in, and of the pages they are made of.
+constexpr u32 PIECE = 65536, PAGE = 4096;
 
 /// A part of the machine, such as a disk, whose pieces are brought when they are first touched. A piece nobody marked
 /// as missing holds zeros.
+///
+/// Single pages can be here before their piece is: the ones a machine needs first come together, ahead of all else.
 class Part {
  public:
   Part(u32 number, u64 size, u8 *whole);
   void miss(u32 piece);
-  /// The piece, brought here first when it is missing; null when it holds zeros and `writes` is false.
-  u8 *piece(u32 number, bool writes);
+  /// Puts one page here, unless it is here already.
+  void give(u32 page, const u8 *bytes);
   void read(u64 at, u8 *into, u64 size);
   void write(u64 at, const u8 *from, u64 size);
   u64 size() const { return size_; }
-  u32 brought() const { return brought_; }
-  /// For memory: `at` without the check, once its piece is here.
+  /// For memory: `at` without the check, once its page is here.
   u8 *here(u64 at) {
-    u32 number = u32(at / PIECE);
-    if (missing_[number]) bring(number);
+    u32 page = u32(at / PAGE);
+    if (missing_[page / 16] >> (page % 16) & 1) bring(page);
     return whole_ + at;
   }
 
  private:
-  void bring(u32 number);
-  u32 number_, brought_ = 0;
+  void bring(u32 page);
+  /// Where a piece is, or null when it holds zeros and `makes` is false.
+  u8 *place(u32 piece, bool makes);
+  u32 number_;
   u64 size_;
   u8 *whole_;
   std::vector<u8 *> pieces_;
-  std::vector<bool> missing_;
+  /// For each piece, which of its sixteen pages are not here.
+  std::vector<u16> missing_;
 };
+
+/// Set to be told of every single page when it is first touched, and to be asked for that page alone: this is how
+/// `ferry push` learns what a machine needs first.
+extern void (*page_alone)(u32 part, u32 page, u8 *into);
 
 /// The machine's memory, and the read-only files virtax shows it above it.
 struct Ram {
