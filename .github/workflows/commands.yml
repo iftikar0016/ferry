@@ -24,17 +24,20 @@ jobs:
       - run: |
           . ~/virtax/env
           net=$(vx --json network create --name lab | jq -r .id)
+          works() { for _ in $(seq 90); do vx machine exec "$1" -- sh -c "$2" > /dev/null 2>&1 < /dev/null && return; sleep 2; done; echo "the machine's program does not work"; exit 1; }
           one() { # NAME IMAGE PROGRAM LIST
             disk=$(vx --json disk from-image "$2" --name "$1" | jq -r .id); vx disk wait "$disk"
             id=$(vx --json machine create "$disk" --name "$1" --memory 1G --net eth0="$net" -- sh -c "$(cat "$3")" | jq -r .id); vx machine wait "$id" running
-            sudo --preserve-env=VIRTAX_API,VIRTAX_API_KEY ferry ready "$1" --grace 3
-            for _ in $(seq 60); do vx machine exec "$id" -- sh -c "$5" > /dev/null 2>&1 < /dev/null && break; sleep 2; done; sleep 5
+            # Before it is restarted too: a database that is stopped while it is made stays broken.
+            works "$id" "$5"; sudo --preserve-env=VIRTAX_API,VIRTAX_API_KEY ferry ready "$1" --grace 30; works "$id" "$5"; sleep 5
             link=$(sudo --preserve-env=VIRTAX_API,VIRTAX_API_KEY ferry push "$1" /tmp/both --yes --json | jq -r .link); echo "${link#*#}" > "/tmp/$1.key"
             real=$(sudo --preserve-env=VIRTAX_API,VIRTAX_API_KEY ferry land "$link" --as "real-$1" --json | jq -r .machine); sleep 4
-            node tab/test/server.mjs "$real" "real-$1" "$1" "$4" > "/tmp/$1.json"; jq length "/tmp/$1.json"
+            node tab/test/server.mjs "$real" "real-$1" "$1" "$4" > "/tmp/$1.json"
+            echo "$1: $(jq length "/tmp/$1.json") answers, $(jq '[.[] | select(.how != 0)] | length' "/tmp/$1.json") of them no"; jq -r 'to_entries[] | select(.value.how != 0) | "  \(.value.how) \(.key[0:90])"' "/tmp/$1.json"
+            [ "$(jq '[.[] | select(.how != 0)] | length' "/tmp/$1.json")" -le 2 ] || { echo "the real machine is not well: nothing to compare with"; exit 1; }
           }
           one node docker.io/library/node:24 tab/test/node-server.sh tab/test/commands.txt 'cat /srv/app/count'
-          one postgres docker.io/library/postgres:17 proof/postgres-small.sh tab/test/postgres.txt 'grep tps /dev/shm/bench.log'
+          one postgres docker.io/library/postgres:17 proof/postgres-small.sh tab/test/postgres.txt 'grep -q tps /dev/shm/bench.log && psql -h 127.0.0.1 -U postgres bench -c "select 1"'
           sudo chown -R "$USER" /tmp/both && cp /tmp/node.key /tmp/node.json /tmp/postgres.key /tmp/postgres.json /tmp/both/ && du -sh /tmp/both
       - uses: actions/upload-artifact@v4
         with: { name: machines, path: /tmp/both, retention-days: 3, compression-level: 0 }
