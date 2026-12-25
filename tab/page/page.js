@@ -195,7 +195,7 @@ const heard = {
     document.title = `${machine.name} in this tab`;
     $("name").textContent = `${machine.name} goes on in this tab`;
     $("line").textContent = `It was running under virtax on ${processor.model || "a server"} and was taken ${ago(taken)}: same memory, same disks, same programs. No server runs it now.`;
-    whole = head.packs.reduce((size, pack) => size + pack.size, 0);
+    whole = [...head.packs, ...(head.first ?? []).map((first) => first.pack)].reduce((size, pack) => size + pack.size, 0);
     $("whole").textContent = mib(whole);
     $("facts").hidden = false;
     for (const part of parts) if (part.kind === "memory") $("mapped").textContent = `Each dot is 64 KiB of its ${mib(part.size)} of memory. Bright ones were fetched because the machine touched them.`;
