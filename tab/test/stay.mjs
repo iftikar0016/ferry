@@ -18,7 +18,7 @@ while (!why && Date.now() - began < minutes * 60000) {
   await wait(10000);
 }
 if (!why) {
-  const { text } = await output("dmesg 2>/dev/null | grep -v 'Command line' | grep -iE 'kernel panic|oops|bug:|call trace|mce:|stall|lockup' | tail -5");
+  const { text } = await output("dmesg 2>/dev/null | grep -v 'Command line' | grep -iwE 'kernel panic|oops|bug:|call trace|mce:|stall|stalls|stalled|lockup|hung' | tail -5");
   if (text.trim()) why = `its kernel says: ${text}`;
 }
 console.log(`${why ? "FAILED" : "well"} in ${page.is}, ${((Date.now() - began) / 60000).toFixed(1)} real minutes, ${answers} answers, from ${first} to ${last}; the page: ${await page.run(`return document.getElementById("line").textContent.slice(0, 120)`)} ${why ?? ""}`);
