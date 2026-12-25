@@ -7,11 +7,11 @@ on:
       run: { description: Run of `check` to take ferry from, required: true, type: string }
       virtax: { description: Version of virtax, default: latest, type: string }
       mbit: { description: The line, default: '60', type: string }
-      many: { description: How many machines and Postgres after that, default: '0 0', type: string }
+      many: { description: How many machines and Postgres after that, default: '[]', type: string }
 permissions: { contents: read, actions: read }
 jobs:
-  early:
-    if: github.event_name == 'workflow_dispatch'
+  dangers:
+    if: github.event_name == 'workflow_dispatch' && inputs.many == '[]'
     runs-on: ubuntu-26.04
     timeout-minutes: 45
     env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
@@ -27,3 +27,19 @@ jobs:
         run: |
           sudo journalctl -u 'virtax-*' -n 400 --no-pager -o cat | sed 's/\x1b\[[0-9;]*m//g' | cut -c1-500 | grep -vE ' INFO | DEBUG ' | tail -40
           sudo dmesg | tail -15
+  many:
+    if: github.event_name == 'workflow_dispatch' && inputs.many != '[]'
+    strategy: { fail-fast: false, matrix: { many: "${{ fromJSON(inputs.many) }}" } }
+    runs-on: ubuntu-26.04
+    timeout-minutes: 75
+    env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /usr/share/swift /opt/hostedtoolcache/CodeQL /usr/local/.ghcup /opt/microsoft /opt/google
+          grep -m1 'model name' /proc/cpuinfo; uname -r; proof/cluster.sh ${{ inputs.virtax }} 2>&1 | tail -4
+          mkdir -p /tmp/out && gh run download ${{ inputs.run }} -n ferry -D /tmp/out && cd /tmp/out && sha256sum ferry.tar.gz > SHA256SUMS
+          sudo env FERRY_FROM=file:///tmp/out sh "$GITHUB_WORKSPACE/install.sh"
+      - run: . ~/virtax/env; proof/early-many.sh ${{ matrix.many }} ${{ inputs.mbit }}
+      - if: failure()
+        run: sudo dmesg | grep -v apparmor | tail -40
