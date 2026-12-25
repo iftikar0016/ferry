@@ -24,7 +24,7 @@ Not an image of it: no program starts again. A counter counts on from where it w
 |---|---|
 | `ferry ready MACHINE` | Restarts a machine once, with a processor that nearly every server has, so that it can go on elsewhere |
 | `ferry push MACHINE PLACE` | Makes a link of a running machine. `PLACE` is a folder any web server can serve, or a container registry |
-| `ferry land LINK` | Lets the machine go on in this cluster, as an ordinary virtax machine |
+| `ferry land LINK` | Lets the machine go on in this cluster, as an ordinary virtax machine. It is put on the network you name, or on the cluster's only one; where there is none or more than one, `land` makes one called `ferry`, which stays |
 | `ferry look LINK`, `ferry fits LINK` | Says what a link holds, and whether it can go on here, before anything is fetched |
 | `ferry serve FOLDER` | A small web server for a folder of machines |
 
