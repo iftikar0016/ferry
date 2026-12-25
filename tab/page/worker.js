@@ -98,6 +98,7 @@ class Packs {
         const ask = new XMLHttpRequest(), since = performance.now();
         ask.open("GET", this.url(pack), false);
         ask.responseType = "arraybuffer";
+        ask.timeout = 3 * STILL;
         ask.setRequestHeader("range", `bytes=${gap[0]}-${gap[1] - 1}`);
         ask.send();
         this.asked++;
@@ -124,20 +125,34 @@ class Packs {
   }
 }
 
+/** How long a file may stand still before it is asked for anew: a line can lose an answer without anyone being told. */
+const STILL = 10000;
 /** All of a file. `came` is told what is here of it each time more comes, as a list of parts, and how much that is. */
-const got = async (url, came) => {
-  const answer = await fetch(url);
-  if (!answer.ok) throw new Error(answer.status === 404 ? "there is no such machine here" : `${url}: the server answers ${answer.status}`);
-  const parts = [], since = performance.now();
-  let size = 0;
-  for (const reader = answer.body.getReader(); ;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    parts.push(value);
-    came?.(parts, size += value.length);
-  }
-  measured(size, performance.now() - since);
-  return joined(parts);
+const got = async (url, came, tries = 5) => {
+  const stops = new AbortController();
+  let still = 0;
+  const comes = () => { clearTimeout(still); still = setTimeout(() => stops.abort(), STILL); };
+  comes();
+  try {
+    const answer = await fetch(url, { signal: stops.signal });
+    if (!answer.ok) throw Object.assign(new Error(answer.status === 404 ? "there is no such machine here" : `${url}: the server answers ${answer.status}`), { is: answer.status });
+    const parts = [], since = performance.now();
+    let size = 0;
+    for (const reader = answer.body.getReader(); ;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      comes();
+      parts.push(value);
+      came?.(parts, size += value.length);
+    }
+    measured(size, performance.now() - since);
+    return joined(parts);
+  } catch (error) {
+    if (tries <= 1 || (error.is >= 400 && error.is < 500)) throw stops.signal.aborted ? new Error(`${url} does not come`) : error;
+    clearTimeout(still);
+    await new Promise((done) => setTimeout(done, stops.signal.aborted ? 0 : 500));
+    return got(url, came, tries - 1);
+  } finally { clearTimeout(still); }
 };
 const joined = (parts) => {
   if (parts.length === 1) return parts[0];
@@ -147,9 +162,8 @@ const joined = (parts) => {
 };
 /** A program of the page's, which lies here pressed with gzip. No server has to know that: it is unpressed here. */
 const program = async (name) => {
-  const answer = await fetch(new URL(name, import.meta.url));
-  if (!answer.ok) throw new Error(`${name}: the server answers ${answer.status}`);
-  return new Response(answer.body.pipeThrough(new DecompressionStream("gzip")), { headers: { "content-type": "application/wasm" } });
+  const pressed = await got(new URL(name, import.meta.url).href);
+  return new Response(new Response(pressed).body.pipeThrough(new DecompressionStream("gzip")), { headers: { "content-type": "application/wasm" } });
 };
 
 // --- the machine -----------------------------------------------------------------------------------------------------
@@ -266,11 +280,16 @@ async function open({ base, name, key }) {
     await new Promise((done) => setTimeout(done, 100));
     quiet = spoke && machine._ferry_count() - count < 3e6 ? quiet + 1 : 0;
   }
-  for (let which = 1; which < ahead.length && !off; which++) {
-    ahead[which].here = got(ahead[which].url);
-    await give(which);
-  }
+  const later = (async () => {
+    for (let which = 1; which < ahead.length && !off; which++) {
+      ahead[which].here = got(ahead[which].url);
+      await give(which);
+    }
+  })().catch(() => {});
+  // Nobody has to wait for it: what is missing comes piece by piece.
+  await Promise.race([later, new Promise((done) => setTimeout(done, 5000))]);
   say("settled");
+  await later;
   // Then the rest, so that nothing holds the machine up any more, when the line is fast and the machine not too large.
   if (pace < FAST || packs.whole > MOST || navigator.connection?.saveData) return;
   for (let pack = 0; pack < packs.packs.length && !off; pack++)

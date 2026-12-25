@@ -7,6 +7,8 @@ import http from "node:http";
 import path from "node:path";
 
 const [folder, port, page] = process.argv.slice(2);
+// LOSES=0.1: one answer in ten begins and then stands still for good, as on a bad line; the page's own scripts excepted.
+const loses = +(process.env.LOSES ?? 0);
 const kinds = { ".html": "text/html; charset=utf-8", ".js": "application/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json; charset=utf-8" };
 http.createServer((question, answer) => {
   let name = path.normalize(decodeURIComponent(question.url.split(/[?#]/)[0]));
@@ -17,5 +19,6 @@ http.createServer((question, answer) => {
   const part = /^bytes=(\d+)-(\d*)$/.exec(question.headers.range ?? "");
   const from = part ? +part[1] : 0, until = part?.[2] ? Math.min(+part[2], size - 1) : size - 1;
   answer.writeHead(part ? 206 : 200, { ...head, "content-length": until - from + 1, ...(part ? { "content-range": `bytes ${from}-${until}/${size}` } : {}) });
+  if (!kinds[path.extname(file)] && Math.random() < loses) { answer.write(fs.readFileSync(file).subarray(from, from + Math.min(1000, until - from))); return; }
   fs.createReadStream(file, { start: from, end: until }).pipe(answer);
 }).listen(+port, () => console.log(`http://localhost:${port}/`));

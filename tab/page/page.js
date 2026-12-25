@@ -21,7 +21,7 @@ function lacks() {
   const lacks = Object.entries(NEEDS).filter(([, code]) => !WebAssembly.validate(new Uint8Array([0, 0x61, 0x73, 0x6d, 1, 0, 0, 0, ...code]))).map(([what]) => `WebAssembly's ${what}`);
   if (typeof DecompressionStream !== "function") lacks.push("unpacking gzip");
   let modules = false;
-  try { new Worker("data:,", { get type() { modules = true; } }).terminate(); } catch { /* only the question counted */ }
+  try { new Worker("data:text/javascript,", { get type() { modules = true; } }).terminate(); } catch { /* only the question counted */ }
   if (!modules) lacks.push("workers made of modules");
   return lacks;
 }
