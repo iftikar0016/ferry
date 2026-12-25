@@ -42,6 +42,8 @@ bx_pc_system_c bx_pc_system;
 BOCHSAPI BX_CPU_C bx_cpu;
 BOCHSAPI BX_MEM_C bx_mem;
 BOCHSAPI bx_devices_c bx_devices;
+static logfunctions plugin_words;
+BOCHSAPI logfunctions *pluginlog = &plugin_words;
 bx_debug_t bx_dbg;
 bool simulate_xapic = true;
 Bit32u apic_id_mask = 0xff;
