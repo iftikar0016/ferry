@@ -487,13 +487,14 @@ checksum = "da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223"
 
 [[package]]
 name = "ferry"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "clap",
  "ferry-bill",
  "ferry-dock",
  "ferry-store",
+ "libc",
  "rayon",
  "serde",
  "serde_json",
@@ -504,7 +505,7 @@ dependencies = [
 
 [[package]]
 name = "ferry-bill"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "base64 0.22.1",
  "blake3",
@@ -519,7 +520,7 @@ dependencies = [
 
 [[package]]
 name = "ferry-dock"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "ferry-bill",
@@ -546,8 +547,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "ferry-page"
+version = "0.2.0"
+dependencies = [
+ "ferry-bill",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "ferry-store"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
