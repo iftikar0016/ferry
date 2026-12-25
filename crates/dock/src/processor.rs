@@ -81,7 +81,7 @@ fn called(leaf: u32, index: u32, register: usize, bit: u32) -> String {
 }
 
 /// The kernel's structure in `bytes`.
-fn raw<T: Copy>(bytes: &[u8], what: &str) -> Result<T> {
+fn raw<T>(bytes: &[u8], what: &str) -> Result<T> {
     anyhow::ensure!(
         bytes.len() == size_of::<T>(),
         "the machine's {what} takes {} bytes, and this ferry knows {}",

@@ -104,7 +104,7 @@ impl Memory {
             .write(true)
             .open(DEVICE)
             .with_context(|| format!("cannot open {DEVICE}: ferry runs as root on a virtax worker"))?;
-        let mut found = Vec::new();
+        let mut found: Vec<Listed> = Vec::new();
         let mut from = 0;
         loop {
             // SAFETY: a Listed is plain numbers and bytes, for which zeros are a value.

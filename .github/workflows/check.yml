@@ -22,6 +22,7 @@ jobs:
             target
           key: check-${{ github.sha }}
           restore-keys: check-
+      - run: cargo check --release --target x86_64-unknown-linux-musl --workspace --all-targets
       - run: cargo build --release --target x86_64-unknown-linux-musl --bin ferry
       - run: cargo test --release --target x86_64-unknown-linux-musl --workspace
       - run: ls -l target/x86_64-unknown-linux-musl/release/ferry && target/x86_64-unknown-linux-musl/release/ferry --version
