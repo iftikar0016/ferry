@@ -9,6 +9,24 @@ here=$(cd "$(dirname "$0")" && pwd) links=$1 landed=0 refused=0 failed=0 number=
 as_root() { sudo env VIRTAX_API="$VIRTAX_API" VIRTAX_API_KEY="$VIRTAX_API_KEY" "$@"; }
 inside() { timeout "${3:-60}" vx machine exec "$1" -- sh -c "$2" 2>&1 < /dev/null; }
 
+# Lands one link. When that takes longer than a minute, says what every thread of ferry waits for, and gives up.
+land() {
+  as_root FERRY_STEPS=1 ferry land "$1" --as "$2" --json < /dev/null &
+  local started=$! tries pid
+  for tries in $(seq 1 600); do
+    kill -0 $started 2> /dev/null || { wait $started; return; }
+    sleep 0.1
+  done
+  pid=$(pgrep -x ferry | head -1)
+  for thread in /proc/"$pid"/task/*; do
+    echo "$(sudo cat "$thread/comm" "$thread/wchan" "$thread/syscall" 2> /dev/null | tr '\n\0' '  ') $(sudo sed -n '1,6s/^[^ ]* //p' "$thread/stack" 2> /dev/null | tr '\n' ' ')"
+  done
+  sudo ls -l /proc/"$pid"/fd | awk '{ print $9, $10, $11 }' | tail -30
+  sudo journalctl -u 'virtax-*' -n 25 --no-pager -o cat | sed 's/\x1b\[[0-9;]*m//g' | cut -c1-300
+  sudo kill -INT "$pid"; sleep 5; sudo kill "$pid" 2> /dev/null; wait $started
+  return 124
+}
+
 # Both say in `good` whether the machine is whole, and in `told` what they saw.
 witness() {
   local machine=$1 before=$2 secret=$3 first second count1 count2
@@ -33,7 +51,7 @@ postgres() {
 
 while read -r link before secret; do
   [ -n "$link" ] || continue
-  number=$((number + 1)); said=$(as_root FERRY_STEPS=1 timeout 240 ferry land "$link" --as "carried-$number" --json 2>&1 < /dev/null); code=$?
+  number=$((number + 1)); said=$(land "$link" "carried-$number" 2>&1); code=$?
   if [ $code = 3 ]; then refused=$((refused + 1)); echo "$number refused: $said"; continue; fi
   machine=$(grep '^{' <<<"$said" | jq -r .machine) took=$(grep '^{' <<<"$said" | jq -r .took)
   if [ $code != 0 ] || [ -z "$machine" ]; then failed=$((failed + 1)); echo "$number FAILED to land ($code): $said"; [ "$failed" = 3 ] && break; continue; fi

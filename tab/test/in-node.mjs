@@ -32,7 +32,11 @@ if (!isMainThread) {
 
 /** Opens the machine `name.KEY` of a folder with the page built in `page`, and gives ways to talk to it. */
 export async function open(page, folder, link, { heard = () => {} } = {}) {
-  const thread = new Worker(fileURLToPath(import.meta.url), { workerData: { page: path.resolve(page) } });
+  const thread = new Worker(fileURLToPath(import.meta.url), {
+    workerData: { page: path.resolve(page) },
+    // As little as a browser gives a worker. Node would give it eight times that, and hide what fails there.
+    resourceLimits: { stackSizeMb: 0.5 },
+  });
   const runs = new Map(), last = {};
   let next = 1;
   const [name, key] = link.split("#").at(-1).split(".");

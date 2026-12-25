@@ -119,7 +119,7 @@ const got = async (url, came) => {
 // --- the machine -----------------------------------------------------------------------------------------------------
 
 let machine, inside, packs, brought = 0, off = false, touched = [];
-const failed = (error) => { off = true; say("failed", { why: error.message }); };
+const failed = (error) => { off = true; say("failed", { why: error.message, where: error.stack }); };
 const runs = new Map(), tunnels = new Map();
 
 async function open({ base, name, key }) {

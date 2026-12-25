@@ -20,3 +20,63 @@
  
    // ignore bad MSRS if user asked for it
    BX_CPU_THIS_PTR ignore_bad_msrs = SIM->get_param_bool(BXPN_IGNORE_BAD_MSRS)->get();
+--- a/bochs/cpu/cpu.cc
++++ b/bochs/cpu/cpu.cc
+@@ -370,7 +370,9 @@
+ // The function is called after taken branch instructions and tries to link the branch to the next trace
+ void BX_CPP_AttrRegparmN(1) BX_CPU_C::linkTrace(bxInstruction_c *i)
+ {
++#ifndef __EMSCRIPTEN__
+   volatile Bit8u stack_anchor = 0;
++#endif
+ 
+   if (bx_dbg.debugger_active)
+     return;
+@@ -393,11 +395,15 @@
+ 
+ #define BX_HANDLERS_CHAINING_MAX_STACK_DEPTH 0x10000
+ 
++  // WebAssembly keeps return addresses where no program sees them, and a variable whose address is taken
++  // would keep the call below from being a jump
++#ifndef __EMSCRIPTEN__
+   size_t stack_depth = BX_CPU_THIS_PTR cpuloop_stack_anchor - &stack_anchor;
+   if (stack_depth > BX_HANDLERS_CHAINING_MAX_STACK_DEPTH) {
+     linkDepth = 0;
+     return;
+   }
++#endif
+ 
+   Bit32u delta = (Bit32u) (BX_CPU_THIS_PTR icount - BX_CPU_THIS_PTR icount_last_sync);
+   if(delta >= bx_pc_system.getNumCpuTicksLeftNextEvent()) {
+--- a/bochs/cpu/cpu.h
++++ b/bochs/cpu/cpu.h
+@@ -7194,11 +7194,19 @@
+   BX_INSTR_AFTER_EXECUTION(BX_CPU_ID, (i));            \
+   BX_CPU_THIS_PTR icount++;                            \
+ }
++
++// a compiler for WebAssembly makes a call into a jump only when it is told that it must, and a browser gives a
++// worker too small a stack for a thousand calls
++#if defined(__EMSCRIPTEN__) && defined(__wasm_tail_call__)
++#define BX_JUMP __attribute__((musttail))
++#else
++#define BX_JUMP
++#endif
+ 
+ #define BX_EXECUTE_INSTRUCTION(i) {                    \
+   BX_INSTR_BEFORE_EXECUTION(BX_CPU_ID, (i));           \
+   RIP += (i)->ilen();                                  \
+-  return BX_CPU_CALL_METHOD(i->execute1, (i));         \
++  BX_JUMP return BX_CPU_CALL_METHOD(i->execute1, (i)); \
+ }
+ 
+ #define BX_NEXT_TRACE(i) {                             \
+@@ -7212,7 +7220,7 @@
+ 
+ #define BX_LINK_TRACE(i) {                             \
+   BX_COMMIT_INSTRUCTION(i);                            \
+-  return linkTrace(i);                                 \
++  BX_JUMP return linkTrace(i);                         \
+ }
+ 
+ #define BX_NEXT_INSTR(i) {                             \

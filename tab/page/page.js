@@ -230,7 +230,9 @@ const heard = {
   },
   note: ({ words }) => console.debug(words),
   off: () => { $("line").textContent = "The machine switched itself off. Load the page again to have it as it was taken."; $("speed").textContent = "off"; },
-  failed: ({ why }) => { $("name").textContent = "The machine cannot go on here"; $("line").textContent = ""; $("facts").hidden = !whole; view("What happened", message("The machine cannot go on here", why, true)); },
+  failed: ({ why, where }) => {
+    if (where) console.error(where);
+    $("name").textContent = "The machine cannot go on here"; $("line").textContent = ""; $("facts").hidden = !whole; view("What happened", message("The machine cannot go on here", why, true)); },
 };
 worker.onmessage = ({ data }) => heard[data.what]?.(data);
 worker.onerror = (event) => heard.failed({ why: event.message || "The page's own code did not load." });
