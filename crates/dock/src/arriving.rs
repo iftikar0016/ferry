@@ -291,8 +291,8 @@ impl Arriving {
                 told.extend_from_slice(&self.attributes(number));
                 self.answer(unique, 0, &told)
             }
-            // Read past the page cache: the module keeps what it read itself.
-            OPEN => self.answer(unique, 0, &[0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0]),
+            // Read past the page cache, since the module keeps what it read itself, and closed without asking.
+            OPEN => self.answer(unique, 0, &[0, 0, 0, 0, 0, 0, 0, 0, 1 | 1 << 5, 0, 0, 0, 0, 0, 0, 0]),
             READ => {
                 let (from, size) = (long(48), short(56) as usize);
                 let left = self.memory.size().saturating_sub(from);
@@ -367,7 +367,11 @@ impl Drop for Shown {
         self.arriving.give_up();
         if let Ok(at) = CString::new(self.folder.as_os_str().as_encoded_bytes()) {
             // SAFETY: a string that ends in a zero and outlives the call.
-            unsafe { libc::umount2(at.as_ptr(), libc::MNT_DETACH) };
+            // By force: whatever still waits for an answer gets an error.
+            unsafe {
+                libc::umount2(at.as_ptr(), libc::MNT_FORCE);
+                libc::umount2(at.as_ptr(), libc::MNT_DETACH);
+            }
         }
         *lock(&self.arriving.kernel) = None;
         let _ = std::fs::remove_dir(&self.folder);

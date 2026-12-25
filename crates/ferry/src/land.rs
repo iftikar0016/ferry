@@ -266,7 +266,7 @@ impl Landing<'_> {
         let name = format!("ferry-{}", std::process::id());
         let shown = Shown::new(&arriving, Path::new(&format!("/run/{name}")))?;
         let over = Over::new(&name, &shown.file(), arriving.memory().size())?;
-        let mut early = Early { runs: None, _shown: shown, over };
+        let mut early = Early { runs: None, _waits: GivesUp(Arc::clone(&arriving)), over, _shown: shown };
 
         // It needs pages from its first moment on, so all that fetches is at work before it starts. These are threads of
         // their own: when the landing ends, nobody waits for what a lost line still owes them.
@@ -555,12 +555,21 @@ impl Landing<'_> {
 /// How many pieces a waiting machine is brought at once.
 const WANTERS: usize = 4;
 
-/// A machine that runs early and what it stands on, in the order they are to end: first the machine, then the file its
-/// memory comes from, then that memory.
+/// A machine that runs early and what it stands on, in the order they end: first the machine, then its memory, then the
+/// file that comes from. Before the memory can go, whoever waits for a page of it is told that none comes.
 struct Early {
     runs: Option<Runs>,
-    _shown: Shown,
+    _waits: GivesUp,
     over: Over,
+    _shown: Shown,
+}
+
+struct GivesUp(Arc<Arriving>);
+
+impl Drop for GivesUp {
+    fn drop(&mut self) {
+        self.0.give_up();
+    }
 }
 
 /// Brings one piece of the memory that the machine waits for.

@@ -28,10 +28,12 @@ nothing_left() {
 start() { # NAME
   rm -f /tmp/cut /tmp/said; ferry land "$slow" --as "$1" --early --json > /tmp/done.json 2> /tmp/said < /dev/null & landing=$!
   for _ in $(seq 600); do grep -q 'runs already' /tmp/said && break; kill -0 $landing 2> /dev/null || break; sleep 0.1; done
-  grep -q 'runs already' /tmp/said || { wrong "it did not run early: $(tr '\n' ' ' < /tmp/said)"; sudo pkill -INT -x ferry; sleep 5; sudo pkill -KILL -x ferry; wait $landing; return 1; }
+  grep -q 'runs already' /tmp/said || { wrong "it did not run early: $(tr '\n' ' ' < /tmp/said)"; sudo pkill -INT -x ferry; sleep 5; sudo pkill -KILL -x ferry; tell; timeout 20 tail --pid=$landing -f /dev/null; return 1; }
   early=$(of "$1-empty"); grep 'runs already' /tmp/said | sed 's/^/  /'
 }
-finish() { (sleep 400; sudo pkill -KILL -x ferry) & local late=$!; wait $landing; code=$?; kill $late 2> /dev/null; }
+# What virtax's own programs said in the last seconds.
+tell() { sudo journalctl --since "-20s" --no-pager -o cat | sed 's/\x1b\[[0-9;]*m//g' | grep -vE '^[ 0-9,]*$|apparmor|sudo|pam_unix|(, 0){20}' | cut -c1-420 | tail -45 | sed 's/^/    | /'; sudo dmesg | grep -v apparmor | tail -8 | sed 's/^/    # /'; }
+finish() { (sleep 300; sudo pkill -KILL -x ferry) & local late=$!; timeout 330 tail --pid=$landing -f /dev/null || { wrong "ferry does not end"; sudo cat /proc/$(pgrep -x ferry | head -1)/task/*/stack | head -40; tell; exit 1; }; wait $landing; code=$?; kill $late 2> /dev/null; }
 
 net=$(vx --json network create --name early | id)
 disk=$(vx --json disk from-image docker.io/library/alpine:3.22 --name early | id); vx disk wait "$disk"
@@ -49,7 +51,7 @@ ferry land "$slow" --as plain --json 2> /dev/null | tee /tmp/plain.json; whole "
 echo "1. it runs early, and nothing can be taken of it before it is here"
 if start one; then
   inside "$early" 'cat /dev/shm/count; uname -n' | tr '\n' ' '; echo
-  [ "$(inside "$early" 'cut -d" " -f1 /dev/shm/count')" = "$secret" ] && fine "it answers while it arrives" || wrong "it does not answer while it arrives"
+  [ "$(inside "$early" 'cut -d" " -f1 /dev/shm/count')" = "$secret" ] && fine "it answers while it arrives" || { wrong "it does not answer while it arrives"; tell; }
   for what in capture hibernate pause; do
     if [ $what = capture ]; then said=$(timeout 20 vx --json machine capture "$early" --name too-early 2>&1); else said=$(timeout 6 vx machine $what "$early" --wait 2>&1); fi
     echo "  asked to $what, virtax says ($?): $(tr '\n' ' ' <<<"$said" | cut -c1-260)"
