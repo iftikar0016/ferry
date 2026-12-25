@@ -47,10 +47,12 @@ const PIECE_HERE: u32 = 5;
 const CONNECT: u32 = 6;
 const SEND: u32 = 7;
 const END: u32 = 9;
+const MARK: u32 = 10;
 const WANTED: u32 = 1;
 const STREAM: u32 = 2;
 const TOUCHED: u32 = 3;
 const FAILED: u32 = 4;
+const MARKED: u32 = 5;
 
 /// Reads a part of the machine from a whole piece on.
 pub type Reads = Box<dyn FnMut(u64, &mut [u8]) -> Result<()> + Send>;
@@ -69,6 +71,8 @@ pub struct Source {
 pub struct Learned {
     /// The pages touched, in the order they were: the source, by its position, and which page of it.
     pub pages: Vec<(u32, u32)>,
+    /// How many of them it had touched when its shell was open; all of them when none opened.
+    pub opened: usize,
     pieces: HashMap<(u32, u32), Vec<u8>>,
 }
 
@@ -166,7 +170,7 @@ fn hear(
     mut sources: Vec<Source>,
     told: &mpsc::UnboundedSender<(u32, Vec<u8>)>,
 ) -> Result<Learned> {
-    let mut pieces = HashMap::new();
+    let (mut pieces, mut opened) = (HashMap::new(), usize::MAX);
     loop {
         let mut head = [0; 16];
         line.read_exact(&mut head).context("the program has ended")?;
@@ -192,8 +196,9 @@ fn hear(
                 let numbers: Vec<u32> =
                     bytes.as_chunks::<4>().0.iter().map(|number| u32::from_le_bytes(*number)).collect();
                 let pages = numbers.as_chunks::<2>().0.iter().map(|[source, page]| (*source, *page)).collect();
-                return Ok(Learned { pages, pieces });
+                return Ok(Learned { pages, opened, pieces });
             }
+            MARKED => opened = a as usize,
             FAILED => bail!("it cannot go on: {}", String::from_utf8_lossy(&bytes)),
             _ => bail!("it says what ferry does not know"),
         }
@@ -202,7 +207,7 @@ fn hear(
 
 /// Does in the machine what a page and its reader do first.
 async fn look_around(line: Line, stream: mpsc::UnboundedReceiver<(u32, Vec<u8>)>) -> Result<()> {
-    let mut init = InitClient::new(connect(line, stream).await?);
+    let mut init = InitClient::new(connect(line.clone(), stream).await?);
     let (types, typed) = mpsc::channel(4);
     let shell = ExecRequest {
         command: ["/bin/sh", "-c", SHELL].map(str::to_owned).to_vec(),
@@ -213,6 +218,7 @@ async fn look_around(line: Line, stream: mpsc::UnboundedReceiver<(u32, Vec<u8>)>
     types.send(shell).await?;
     let mut shell = init.exec(ReceiverStream::new(typed)).await?.into_inner();
     until_quiet(&mut shell).await;
+    line.say(MARK, 0, 0, &[])?;
     for port in listening(&mut init).await?.into_iter().take(4) {
         let _ = timeout(Duration::from_secs(3), first_page(&mut init, port)).await;
     }
@@ -317,7 +323,7 @@ mod tests {
     fn a_touched_page_is_found_in_its_piece() {
         let mut piece = vec![0; PIECE];
         piece[3 * PAGE] = 9;
-        let learned = Learned { pages: vec![(0, 19), (0, 40)], pieces: HashMap::from([((0, 1), piece)]) };
+        let learned = Learned { pages: vec![(0, 19), (0, 40)], opened: 2, pieces: HashMap::from([((0, 1), piece)]) };
         assert_eq!(learned.holds((0, 19)).unwrap()[0], 9);
         assert_eq!(learned.holds((0, 16)).unwrap(), &[0; PAGE]);
         assert!(learned.holds((0, 40)).is_none());

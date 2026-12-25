@@ -24,18 +24,24 @@ class Reader {
     if (!at) throw new Error(decoder.decode(bytes));
     return bytes;
   }
-  open(key, bill) {
-    this.hand(encoder.encode(key), bill);
-    return JSON.parse(decoder.decode(this.answer(this.x.unlock(key.length))));
+  /** The front of a bill, of which `begins` is the beginning; null when more of it has to come. */
+  open(key, begins) {
+    this.hand(encoder.encode(key), begins);
+    const said = this.answer(this.x.unlock(key.length));
+    return said.length ? JSON.parse(decoder.decode(said)) : null;
+  }
+  rest(bytes) {
+    this.hand(bytes);
+    this.answer(this.x.rest());
   }
   pieces(part) {
     const bytes = this.answer(this.x.pieces(part)).slice();
     return new Uint32Array(bytes.buffer);
   }
   /** The pages the machine needs first: which part and page each is, and what it holds. */
-  first(sealed) {
+  first(which, sealed) {
     this.hand(sealed);
-    const bytes = this.answer(this.x.first()), numbers = new DataView(bytes.buffer, bytes.byteOffset);
+    const bytes = this.answer(this.x.first(which)), numbers = new DataView(bytes.buffer, bytes.byteOffset);
     const count = numbers.getUint32(0, true), holds = 4 + count * 8;
     return Array.from({ length: count }, (_, i) => ({
       part: numbers.getUint32(4 + i * 8, true), page: numbers.getUint32(8 + i * 8, true), bytes: bytes.subarray(holds + i * PAGE, holds + (i + 1) * PAGE),
@@ -98,22 +104,31 @@ class Packs {
   }
 }
 
-/** All of a file. `came` is told how much of it is here while it comes. */
+/** All of a file. `came` is told what is here of it each time more comes, as a list of parts, and how much that is. */
 const got = async (url, came) => {
   const answer = await fetch(url);
   if (!answer.ok) throw new Error(answer.status === 404 ? "there is no such machine here" : `${url}: the server answers ${answer.status}`);
-  if (!came || !answer.body) return new Uint8Array(await answer.arrayBuffer());
   const parts = [];
   let size = 0;
   for (const reader = answer.body.getReader(); ;) {
     const { done, value } = await reader.read();
     if (done) break;
     parts.push(value);
-    came(size += value.length);
+    came?.(parts, size += value.length);
   }
-  const whole = new Uint8Array(size);
+  return joined(parts);
+};
+const joined = (parts) => {
+  if (parts.length === 1) return parts[0];
+  const whole = new Uint8Array(parts.reduce((size, part) => size + part.length, 0));
   parts.reduce((at, part) => (whole.set(part, at), at + part.length), 0);
   return whole;
+};
+/** A program of the page's, which lies here pressed with gzip. No server has to know that: it is unpressed here. */
+const program = async (name) => {
+  const answer = await fetch(new URL(name, import.meta.url));
+  if (!answer.ok) throw new Error(`${name}: the server answers ${answer.status}`);
+  return new Response(answer.body.pipeThrough(new DecompressionStream("gzip")), { headers: { "content-type": "application/wasm" } });
 };
 
 // --- the machine -----------------------------------------------------------------------------------------------------
@@ -123,20 +138,35 @@ const failed = (error) => { off = true; say("failed", { why: error.message, wher
 const runs = new Map(), tunnels = new Map();
 
 async function open({ base, name, key }) {
-  // The machine's code is made ready while the bill and the first pages are still on their way.
-  const code = fetch(new URL("machine.wasm", import.meta.url));
+  // Everything is asked for at once, and what needs something else begins as soon as that is here.
+  const code = program("machine.z");
   code.catch(() => {});
-  const [reader, bill] = await Promise.all([
-    got(new URL("page.wasm", import.meta.url)).then((bytes) => WebAssembly.instantiate(bytes, {})).then(({ instance }) => new Reader(instance.exports)),
-    got(`${base}/${name}.bill`),
-  ]);
-  const { head, parts } = reader.open(key, bill);
-  say("bill", { head, parts });
+  const reading = program("page.z").then((answer) => WebAssembly.instantiateStreaming(answer, {})).then(({ instance }) => new Reader(instance.exports));
+  let reader, front = null, ahead = [];
+  const begins = (parts) => {
+    if (front || !reader || !(front = reader.open(key, joined(parts)))) return;
+    const { head, parts: held } = front;
+    say("bill", { head, parts: held });
+    // One after another: the second is for what comes after the first look, and must not slow the first down.
+    ahead = (head.first ?? []).map(({ pack }) => ({ size: pack.size, url: `${base}/packs/${pack.digest}` }));
+    if (ahead.length) {
+      ahead[0].here = got(ahead[0].url, (_, size) => say("comes", { size, of: ahead[0].size }));
+      ahead[0].here.catch(() => {});
+    }
+  };
+  const kept = [];
+  const billing = got(`${base}/${name}.bill`, (parts) => { kept.splice(0, kept.length, ...parts); begins(kept); });
+  billing.catch(() => {});
+  reader = await reading;
+  if (kept.length) begins(kept);
+  const bill = await billing;
+  begins([bill]);
+  if (!front) throw new Error("the bill is cut short");
+  reader.rest(bill.subarray(front.size));
+  const { head, parts } = front;
   packs = new Packs(base, head.packs);
   const of = (kind) => parts.map((part, index) => ({ ...part, index })).filter((part) => part.kind === kind);
   const [memory] = of("memory"), [saved] = of("state"), [assets] = of("assets");
-  const ahead = head.first && got(`${base}/packs/${head.first.pack.digest}`, (size) => say("comes", { size, of: head.first.pack.size }));
-  ahead?.catch(() => {});
   if (head.machine.cpus > 1) throw new Error(`this machine has ${head.machine.cpus} processors, and this page can run one with one alone so far`);
 
   // Which pieces each part has, and where they lie.
@@ -146,7 +176,7 @@ async function open({ base, name, key }) {
     const numbers = reader.pieces(part.index);
     for (let i = 0; i < numbers.length; i += 4) part.at.set(numbers[i], [numbers[i + 1], numbers[i + 2], numbers[i + 3]]);
   }
-  const state = new Uint8Array(saved.size), pieces = head.first ? [] : reader.pieces(saved.index);
+  const state = new Uint8Array(saved.size), pieces = ahead.length ? [] : reader.pieces(saved.index);
   for (let i = 0; i < pieces.length; i += 4) {
     const [at, pack, from, size] = pieces.subarray(i, i + 4);
     await packs.soon(pack, from, from + size);
@@ -155,8 +185,7 @@ async function open({ base, name, key }) {
 
   machine = await make({
     instantiateWasm: (imports, done) => {
-      const slowly = async () => WebAssembly.instantiate(await (await code).clone().arrayBuffer(), imports);
-      WebAssembly.instantiateStreaming(code.then((answer) => answer.clone()), imports).catch(slowly).then(({ instance, module }) => done(instance, module), failed);
+      WebAssembly.instantiateStreaming(code, imports).then(({ instance, module }) => done(instance, module), failed);
       return {};
     },
     piece: (part, at, into) => {
@@ -181,10 +210,11 @@ async function open({ base, name, key }) {
     if (!fits) throw new Error("this browser has no room for a machine as large as this");
     for (const at of part.at.keys()) machine._ferry_missing(number, at);
   });
-  if (ahead) {
-    const sealed = await ahead, numbers = new Map(laid.map((part, number) => [part.index, number])), room = machine._ferry_room(PAGE);
+  const numbers = new Map(laid.map((part, number) => [part.index, number]));
+  const give = async (which) => {
+    const sealed = await ahead[which].here, room = machine._ferry_room(PAGE);
     packs.fetched += sealed.length;
-    for (const { part, page, bytes } of reader.first(sealed)) {
+    for (const { part, page, bytes } of reader.first(which, sealed)) {
       if (part === saved.index) { state.set(bytes.subarray(0, state.length - page * PAGE), page * PAGE); continue; }
       const number = numbers.get(part);
       machine.HEAPU8.set(bytes, room);
@@ -192,7 +222,8 @@ async function open({ base, name, key }) {
       touched.push(number, page >> 4);
     }
     machine._ferry_free(room);
-  }
+  };
+  if (ahead.length) await give(0);
   machine.HEAPU8.set(state, machine._ferry_state(state.length));
   if (!machine._ferry_start()) throw new Error("the machine's state cannot be read");
   inside = new Inside({
@@ -202,6 +233,11 @@ async function open({ base, name, key }) {
   });
   say("runs", { pieces: laid.map((part) => [...part.at.keys()]), sizes: laid.map((part) => part.size) });
   loop();
+  // What was touched later, when the machine was tried at its push, comes while it runs.
+  for (let which = 1; which < ahead.length && !off; which++) {
+    ahead[which].here = got(ahead[which].url);
+    await give(which);
+  }
 }
 
 // A turn right away costs nothing with a channel, where a timer would wait some milliseconds each time.

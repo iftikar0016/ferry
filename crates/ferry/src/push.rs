@@ -239,7 +239,7 @@ async fn read(held: &Held, bill: &mut Bill, loader: &mut Loader) -> Result<()> {
     if let Some(learning) = learning {
         // Without it the link works as well, and only starts more slowly in a page.
         match learning.await? {
-            Ok(learned) => bill.head.first = Some(first(loader, bytes, &learned, &numbers)?),
+            Ok(learned) => bill.head.first = first(loader, bytes, &learned, &numbers)?,
             Err(error) => eprintln!("What {} needs first is not learned: {error:#}", bill.head.machine.name),
         }
         say::step("what it needs first is learned");
@@ -276,19 +276,28 @@ fn from_disk(disk: &Arc<Mutex<Disk>>) -> Reads {
     Box::new(move |at, into| disk.lock().unwrap_or_else(PoisonError::into_inner).read(at, into))
 }
 
-/// Has the state and the pages the copy touched sent in a file of their own, in order, so that they press well.
-fn first(loader: &mut Loader, state: &[u8], learned: &Learned, numbers: &[u32]) -> Result<First> {
-    let mut pages: Vec<(PageAt, &[u8])> = state
-        .chunks(PAGE)
-        .zip(0..)
-        .map(|(holds, at)| (PageAt { part: 0, at }, holds))
-        .chain(learned.pages.iter().filter_map(|page| {
+/// Has the state and the pages the copy touched sent in files of their own: what it takes until a shell is open, and
+/// what was touched after that. Each is in order, so that it presses well.
+fn first(loader: &mut Loader, state: &[u8], learned: &Learned, numbers: &[u32]) -> Result<Vec<First>> {
+    let named = |pages: &[(u32, u32)]| {
+        let mut named: Vec<(PageAt, &[u8])> = Vec::new();
+        named.extend(pages.iter().filter_map(|page| {
             Some((PageAt { part: *numbers.get(page.0 as usize)?, at: page.1 }, learned.holds(*page)?))
-        }))
-        .take(MOST_FIRST)
-        .collect();
-    pages.sort_unstable_by_key(|(page, _)| *page);
-    loader.first(&pages)
+        }));
+        named
+    };
+    let (opened, looked) = learned.pages.split_at(learned.opened.min(learned.pages.len()));
+    let states = state.chunks(PAGE).zip(0..).map(|(holds, at)| (PageAt { part: 0, at }, holds));
+    let mut files = vec![states.chain(named(opened)).collect::<Vec<_>>(), named(looked)];
+    files.retain(|pages| !pages.is_empty());
+    files
+        .into_iter()
+        .map(|mut pages| {
+            pages.truncate(MOST_FIRST);
+            pages.sort_unstable_by_key(|(page, _)| *page);
+            loader.first(&pages)
+        })
+        .collect()
 }
 
 /// What the bill says of the machine before a single piece is read.

@@ -97,6 +97,12 @@ fn answer(
         Some("wasm") => "application/wasm",
         _ => "application/octet-stream",
     };
+    // A pack never changes, and the page changes with ferry alone. A bill changes with every push.
+    let kept = match path.extension().and_then(|extension| extension.to_str()) {
+        Some("bill") => "no-cache",
+        None => "max-age=31536000, immutable",
+        Some(_) => "max-age=600",
+    };
     let (status, from, len) = match range {
         Some((from, _)) if from >= size => {
             let head = format!("HTTP/1.1 416 Range Not Satisfiable\r\ncontent-range: bytes */{size}\r\ncontent-length: 0\r\n\r\n");
@@ -110,7 +116,7 @@ fn answer(
     };
     // A page may use memory shared between its workers only when it says it keeps other sites out.
     let head = format!(
-        "HTTP/1.1 {status}\r\ncontent-type: {kind}\r\ncontent-length: {len}\r\naccept-ranges: bytes\r\ncache-control: no-cache\r\ncross-origin-opener-policy: same-origin\r\ncross-origin-embedder-policy: require-corp\r\n\r\n"
+        "HTTP/1.1 {status}\r\ncontent-type: {kind}\r\ncontent-length: {len}\r\naccept-ranges: bytes\r\ncache-control: {kept}\r\ncross-origin-opener-policy: same-origin\r\ncross-origin-embedder-policy: require-corp\r\n\r\n"
     );
     stream.write_all(head.as_bytes())?;
     if method == "GET" {

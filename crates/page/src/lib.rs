@@ -5,7 +5,7 @@
 
 use std::cell::RefCell;
 
-use ferry_bill::{Bill, Head, Key, PartKind, Place, open_first};
+use ferry_bill::{Bill, First, Front, Key, Place, open_first};
 use serde::Serialize;
 
 #[derive(Default)]
@@ -15,6 +15,8 @@ struct Page {
     /// What it is answered.
     answer: Vec<u8>,
     key: Option<Key>,
+    front: Option<Front>,
+    first: Vec<First>,
     bill: Option<Bill>,
 }
 
@@ -22,19 +24,13 @@ thread_local! {
     static PAGE: RefCell<Page> = RefCell::default();
 }
 
-/// What the page is told of a machine once its bill is open.
+/// What the page is told once the front of the bill is open.
 #[derive(Serialize)]
-struct Said<'a> {
-    head: &'a Head,
-    parts: Vec<Part<'a>>,
-}
-
-#[derive(Serialize)]
-struct Part<'a> {
-    kind: PartKind,
-    name: &'a str,
-    size: u64,
-    pieces: usize,
+struct Opened<'a> {
+    /// Where in the bill the rest begins.
+    size: usize,
+    #[serde(flatten)]
+    front: &'a Front,
 }
 
 impl Page {
@@ -57,24 +53,26 @@ impl Page {
         else {
             return self.fails("the key at the end of the link is not whole: was all of it copied?");
         };
-        match Bill::open(&key, &self.room[key.written().len()..]) {
-            Ok(bill) => {
-                let said = Said {
-                    head: &bill.head,
-                    parts: bill
-                        .parts
-                        .iter()
-                        .map(|part| Part {
-                            kind: part.kind,
-                            name: &part.name,
-                            size: part.size,
-                            pieces: part.rows.len(),
-                        })
-                        .collect(),
-                };
-                let said = serde_json::to_vec(&said).unwrap_or_default();
-                (self.key, self.bill) = (Some(key), Some(bill));
+        match Front::open(&key, &self.room[key.written().len()..]) {
+            Ok(Some((front, size))) => {
+                let said = serde_json::to_vec(&Opened { size, front: &front }).unwrap_or_default();
+                (self.key, self.front) = (Some(key), Some(front));
                 self.answers(said)
+            }
+            Ok(None) => self.answers(Vec::new()),
+            Err(error) => self.fails(&error.to_string()),
+        }
+    }
+
+    fn rest(&mut self) -> *const u8 {
+        let (Some(key), Some(front)) = (&self.key, self.front.take()) else {
+            return self.fails("the front of the bill is not open");
+        };
+        self.first = front.head.first.clone();
+        match front.with(key, &self.room) {
+            Ok(bill) => {
+                self.bill = Some(bill);
+                self.answers(vec![1])
             }
             Err(error) => self.fails(&error.to_string()),
         }
@@ -108,10 +106,17 @@ pub extern "C" fn answer() -> *const u8 {
     PAGE.with_borrow(|page| page.answer.as_ptr())
 }
 
-/// Opens the bill in the room, which begins with the link's key, `key` bytes long. Answers what it says, as JSON.
+/// Opens the front of the bill whose first bytes are in the room, behind the link's key, which is `key` bytes long.
+/// Answers what it says as JSON, or nothing when more of it has to come.
 #[unsafe(no_mangle)]
 pub extern "C" fn unlock(key: usize) -> *const u8 {
     PAGE.with_borrow_mut(|page| page.unlock(key))
+}
+
+/// Opens the rest of the bill, which is in the room.
+#[unsafe(no_mangle)]
+pub extern "C" fn rest() -> *const u8 {
+    PAGE.with_borrow_mut(Page::rest)
 }
 
 /// Every piece of a part that is not zeros: for each, four numbers of 32 bits: which piece it is, its pack, where in the
@@ -150,13 +155,13 @@ pub extern "C" fn piece(part: usize, at: u32) -> *const u8 {
     })
 }
 
-/// Opens the file in the room, which has to be the one with the pages the machine needs first. Answers how many there
-/// are, then for each its part and which page of it, all as numbers of 32 bits, then what each holds.
+/// Opens the file in the room, which has to be number `which` of those with the pages the machine needs first. Answers
+/// how many there are, then for each its part and which page of it, all as numbers of 32 bits, then what each holds.
 #[unsafe(no_mangle)]
-pub extern "C" fn first() -> *const u8 {
+pub extern "C" fn first(which: usize) -> *const u8 {
     PAGE.with_borrow_mut(|page| {
-        let first = page.bill.as_ref().and_then(|bill| bill.head.first.as_ref());
-        let (Some(key), Some(first)) = (&page.key, first) else {
+        let named = page.front.as_ref().map_or(&page.first, |front| &front.head.first).get(which);
+        let (Some(key), Some(first)) = (&page.key, named) else {
             return page.fails("the bill names no such file");
         };
         match open_first(key, &first.name, &page.room) {
@@ -169,7 +174,7 @@ pub extern "C" fn first() -> *const u8 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ferry_bill::{Machine, PackRef, Row};
+    use ferry_bill::{Head, Machine, PackRef, PartKind, Row};
 
     fn hand(bytes: &[u8]) {
         let at = room(bytes.len());
@@ -201,11 +206,17 @@ mod tests {
                 rows: vec![Row { at: 5, name: key.name(&plain), place }],
             }],
         };
-        let sealed_bill = key.seal([&[0], &bill.to_bytes()[..]].concat());
+        let kept = bill.seal_with(&key, |plain| [&[0], plain].concat());
 
-        hand(&[key.written().as_bytes(), &sealed_bill].concat());
-        let said = answered_with(unlock(43)).unwrap();
-        assert!(String::from_utf8(said).unwrap().contains("shop"));
+        hand(&[key.written().as_bytes(), &kept[..50]].concat());
+        assert_eq!(answered_with(unlock(43)).unwrap(), b"");
+        hand(&[key.written().as_bytes(), &kept].concat());
+        let said = String::from_utf8(answered_with(unlock(43)).unwrap()).unwrap();
+        assert!(said.contains("shop"));
+        let size = 4 + u32::from_le_bytes(kept[..4].try_into().unwrap()) as usize;
+        assert!(said.contains(&format!("\"size\":{size}")));
+        hand(&kept[size..]);
+        answered_with(rest()).unwrap();
         assert_eq!(answered_with(pieces(0)).unwrap().len(), 16);
         hand(&sealed);
         assert_eq!(answered_with(piece(0, 5)).unwrap(), plain);
@@ -216,7 +227,7 @@ mod tests {
         hand(&changed);
         assert!(answered_with(piece(0, 5)).unwrap_err().contains("changed since"));
 
-        hand(&[Key::new([8; 32]).written().as_bytes(), &sealed_bill].concat());
+        hand(&[Key::new([8; 32]).written().as_bytes(), &kept].concat());
         assert!(answered_with(unlock(43)).unwrap_err().contains("another key"));
         hand(b"short");
         assert!(answered_with(unlock(43)).unwrap_err().contains("not whole"));

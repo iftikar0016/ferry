@@ -25,9 +25,10 @@ using namespace ferry;
 namespace {
 
 /// What ferry says.
-enum : u32 { STATE = 1, PART, MISSING, START, PIECE_HERE, CONNECT, SEND, CLOSE, END };
-/// What it is told: a piece is wanted, something came on a connection, these pages were touched, it cannot go on.
-enum : u32 { WANTED = 1, STREAM, TOUCHED, FAILED };
+enum : u32 { STATE = 1, PART, MISSING, START, PIECE_HERE, CONNECT, SEND, CLOSE, END, MARK };
+/// What it is told: a piece is wanted, something came on a connection, these pages were touched, it cannot go on, and how
+/// many pages were touched when it asked.
+enum : u32 { WANTED = 1, STREAM, TOUCHED, FAILED, MARKED };
 
 struct Frame {
   u32 what = 0, a = 0, b = 0, size = 0;
@@ -148,6 +149,7 @@ int main() {
         case CONNECT: stream_open(frame.a, frame.b); break;
         case SEND: stream_send(frame.a, bytes, frame.size); break;
         case CLOSE: stream_close(frame.a); break;
+        case MARK: say(MARKED, u32(touched.size() / 2), 0, nullptr, 0); break;
         case END:
           say(TOUCHED, 0, 0, touched.data(), u32(touched.size() * 4));
           return 0;

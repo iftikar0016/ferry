@@ -35,8 +35,9 @@ jobs:
           mkdir -p whole/bin whole/lib/ferry/page
           install -m 755 target/x86_64-unknown-linux-musl/release/ferry whole/bin/
           install -m 755 out/native/ferry-learn whole/lib/ferry/
-          cp tab/page/* out/web/machine.* whole/lib/ferry/page/
-          cp target/wasm32-unknown-unknown/page/ferry_page.wasm whole/lib/ferry/page/page.wasm
+          cp tab/page/* out/web/machine.js whole/lib/ferry/page/
+          gzip -9n < out/web/machine.wasm > whole/lib/ferry/page/machine.z
+          gzip -9n < target/wasm32-unknown-unknown/page/ferry_page.wasm > whole/lib/ferry/page/page.z
           whole/bin/ferry --version && find whole -type f | xargs ls -l && tar czf ferry.tar.gz -C whole .
       - uses: actions/cache/save@v4
         if: always()

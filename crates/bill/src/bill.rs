@@ -4,9 +4,11 @@ use serde::{Deserialize, Serialize};
 
 use crate::seal::{Damaged, Key, Name, unpress};
 
-const MAGIC: &[u8; 8] = b"ferry-b1";
+const MAGIC: &[u8; 8] = b"ferry-b2";
 /// A bill is refused past this size, so that a damaged length never asks for all memory there is.
 const MOST: usize = 1 << 30;
+/// And its front past this one.
+const MOST_FRONT: usize = 64 << 20;
 
 /// Everything but the pieces themselves.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -34,12 +36,13 @@ pub struct Head {
     pub processor: Processor,
     /// The packs the pieces lie in. A [`Place`] names one by its position here.
     pub packs: Vec<PackRef>,
-    /// What it needs first, when that could be learned.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub first: Option<First>,
+    /// What it needs first, when that could be learned: what a shell needs to open, and then what else someone looks at
+    /// soon.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub first: Vec<First>,
 }
 
-/// The file with the pages a machine needs first (see `first.rs`).
+/// A file with pages a machine needs first (see `first.rs`).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct First {
     /// The file, which lies beside the packs.
@@ -215,10 +218,57 @@ struct PartHead {
     rows: u32,
 }
 
+/// The front of a bill: everything but the pieces. It is sealed apart and lies ahead of the rest, so that a page knows
+/// what to fetch next while the rest is still on its way.
 #[derive(Serialize, Deserialize)]
-struct Whole {
-    head: Head,
+pub struct Front {
+    /// What can be read without looking at a single piece.
+    pub head: Head,
     parts: Vec<PartHead>,
+    /// The name of the rest, as the key makes it, so that no two pushes are ever mixed.
+    rest: String,
+}
+
+impl Front {
+    /// The front in the first bytes of a kept bill, and how many bytes of it that is; `None` when there is more of it.
+    ///
+    /// # Errors
+    ///
+    /// When the key does not open it, or it is of another version.
+    pub fn open(key: &Key, begins: &[u8]) -> Result<Option<(Self, usize)>, BadBill> {
+        let Some((size, begins)) = begins.split_first_chunk::<4>() else {
+            return Ok(None);
+        };
+        let size = u32::from_le_bytes(*size) as usize;
+        // One that is not of this kind begins with bytes that mean nothing.
+        if size > MOST_FRONT {
+            return Err(BadBill::Foreign);
+        }
+        let Some(sealed) = begins.get(..size) else {
+            return Ok(None);
+        };
+        let plain = unpress(&key.open(sealed)?, MOST_FRONT)?;
+        Self::from_bytes(&plain).map(|front| Some((front, 4 + size)))
+    }
+
+    fn from_bytes(plain: &[u8]) -> Result<Self, BadBill> {
+        let json = plain.strip_prefix(MAGIC).ok_or(BadBill::Foreign)?;
+        serde_json::from_slice(json).map_err(|_| BadBill::Foreign)
+    }
+
+    /// The whole bill, with the rest that follows the front.
+    ///
+    /// # Errors
+    ///
+    /// When the rest is damaged, or belongs to another push.
+    pub fn with(self, key: &Key, rest: &[u8]) -> Result<Bill, BadBill> {
+        let pressed = key.open(rest)?;
+        let plain = unpress(&pressed, MOST.min(pressed.len().saturating_mul(400) + 4096))?;
+        if format!("{:?}", key.name(&plain)) != self.rest {
+            return Err(BadBill::Broken("its two halves are of two pushes"));
+        }
+        self.rows(&plain)
+    }
 }
 
 impl Bill {
@@ -230,14 +280,9 @@ impl Bill {
             .find(|part| part.kind == kind && part.name == name)
     }
 
-    /// The bill as bytes, not yet sealed.
-    ///
-    /// # Panics
-    ///
-    /// Never: a head is always JSON.
-    #[must_use]
-    pub fn to_bytes(&self) -> Vec<u8> {
-        let whole = Whole {
+    /// The front, not yet sealed.
+    fn front(&self, rest: String) -> Vec<u8> {
+        let front = Front {
             head: self.head.clone(),
             parts: self
                 .parts
@@ -249,11 +294,16 @@ impl Bill {
                     rows: u32::try_from(part.rows.len()).expect("a part has fewer pieces"),
                 })
                 .collect(),
+            rest,
         };
-        let json = serde_json::to_vec(&whole).expect("a head is always JSON");
         let mut bytes = MAGIC.to_vec();
-        put(&mut bytes, json.len() as u64);
-        bytes.extend_from_slice(&json);
+        bytes.append(&mut serde_json::to_vec(&front).expect("a head is always JSON"));
+        bytes
+    }
+
+    /// Where every piece lies, not yet sealed.
+    fn rest(&self) -> Vec<u8> {
+        let mut bytes = Vec::new();
         for part in &self.parts {
             let (mut at, mut pack, mut end) = (0, 0, 0);
             for row in &part.rows {
@@ -269,19 +319,45 @@ impl Bill {
         bytes
     }
 
-    /// The bill in `bytes`.
+    /// The bill as it is kept beside the packs: the size of its front, the front, and the rest. `press` presses what is
+    /// sealed; only a worker does more than leave it as it is.
+    ///
+    /// # Panics
+    ///
+    /// Never: a front is small.
+    #[must_use]
+    pub fn seal_with(&self, key: &Key, press: fn(&[u8]) -> Vec<u8>) -> Vec<u8> {
+        let rest = self.rest();
+        let front = key.seal(press(&self.front(format!("{:?}", key.name(&rest)))));
+        let mut bytes = u32::try_from(front.len()).expect("a front is small").to_le_bytes().to_vec();
+        bytes.extend_from_slice(&front);
+        bytes.append(&mut key.seal(press(&rest)));
+        bytes
+    }
+
+    /// The bill as a worker keeps it.
+    #[cfg(feature = "press")]
+    #[must_use]
+    pub fn seal(&self, key: &Key) -> Vec<u8> {
+        self.seal_with(key, crate::press)
+    }
+
+    /// The bill that [`Bill::seal`] sealed.
     ///
     /// # Errors
     ///
-    /// When they are none, or it names what cannot be.
-    pub fn from_bytes(bytes: &[u8]) -> Result<Self, BadBill> {
+    /// When the key does not open it, or it cannot be read.
+    pub fn open(key: &Key, kept: &[u8]) -> Result<Self, BadBill> {
+        let (front, size) = Front::open(key, kept)?.ok_or(BadBill::Broken("it ends too early"))?;
+        front.with(key, &kept[size..])
+    }
+}
+
+impl Front {
+    /// The bill whose pieces lie as `bytes` say.
+    fn rows(self, bytes: &[u8]) -> Result<Bill, BadBill> {
         let mut from = Reading(bytes);
-        if from.take(MAGIC.len()).ok() != Some(MAGIC.as_slice()) {
-            return Err(BadBill::Foreign);
-        }
-        let size = usize::try_from(from.number()?).map_err(|_| BadBill::Broken("its head"))?;
-        let whole: Whole =
-            serde_json::from_slice(from.take(size)?).map_err(|_| BadBill::Foreign)?;
+        let whole = self;
         let mut parts = Vec::with_capacity(whole.parts.len());
         for part in whole.parts {
             let pieces = part.size.div_ceil(crate::PIECE as u64);
@@ -325,27 +401,9 @@ impl Bill {
             });
         }
         match from.0.is_empty() {
-            true => Ok(Self { head: whole.head, parts }),
+            true => Ok(Bill { head: whole.head, parts }),
             false => Err(BadBill::Broken("something follows its end")),
         }
-    }
-
-    /// The bill as it is kept beside the packs.
-    #[cfg(feature = "press")]
-    #[must_use]
-    pub fn seal(&self, key: &Key) -> Vec<u8> {
-        key.seal(crate::press(&self.to_bytes()))
-    }
-
-    /// The bill that [`Bill::seal`] sealed.
-    ///
-    /// # Errors
-    ///
-    /// When the key does not open it, or it cannot be read.
-    pub fn open(key: &Key, sealed: &[u8]) -> Result<Self, BadBill> {
-        let pressed = key.open(sealed)?;
-        let most = MOST.min(pressed.len().saturating_mul(400) + 4096);
-        Self::from_bytes(&unpress(&pressed, most)?)
     }
 }
 
@@ -433,27 +491,48 @@ mod tests {
     #[test]
     fn a_bill_comes_back_as_it_was() {
         let (bill, key) = (bill(), Key::fresh());
-        assert_eq!(Bill::from_bytes(&bill.to_bytes()).unwrap(), bill);
-        assert_eq!(Bill::open(&key, &bill.seal(&key)).unwrap(), bill);
-        assert!(matches!(Bill::open(&Key::fresh(), &bill.seal(&key)), Err(BadBill::Sealed(_))));
+        let kept = bill.seal(&key);
+        assert_eq!(Bill::open(&key, &kept).unwrap(), bill);
+        assert!(matches!(Bill::open(&Key::fresh(), &kept), Err(BadBill::Sealed(_))));
+        assert!(matches!(Bill::open(&key, &key.seal(b"something else".to_vec())), Err(_)));
+    }
+
+    #[test]
+    fn the_front_opens_before_the_rest_is_there_and_takes_no_other_rest() {
+        let (one, key) = (bill(), Key::fresh());
+        let kept = one.seal(&key);
+        assert!(Front::open(&key, &kept[..3]).unwrap().is_none());
+        assert!(Front::open(&key, &kept[..40]).unwrap().is_none());
+        let (front, size) = Front::open(&key, &kept[..kept.len() - 1]).unwrap().unwrap();
+        assert_eq!(front.head, one.head);
+        let mut other = bill();
+        other.parts[0].rows.pop();
+        let kept_other = other.seal(&key);
+        let (_, begins) = Front::open(&key, &kept_other).unwrap().unwrap();
+        assert!(matches!(front.with(&key, &kept_other[begins..]), Err(BadBill::Broken(_))));
+        assert!(Bill::open(&key, &[&kept[..size], &kept[size..]].concat()).is_ok());
     }
 
     #[test]
     fn a_bill_cut_short_or_changed_is_an_error_and_never_a_panic() {
-        let bytes = bill().to_bytes();
-        for end in 0..bytes.len() {
-            assert!(Bill::from_bytes(&bytes[..end]).is_err(), "cut at {end}");
+        let bill = bill();
+        let (front, rest) = (bill.front(String::new()), bill.rest());
+        let read = |front: &[u8], rest: &[u8]| Front::from_bytes(front)?.rows(rest);
+        assert_eq!(read(&front, &rest).unwrap(), bill);
+        for end in 0..front.len() {
+            assert!(read(&front[..end], &rest).is_err(), "front cut at {end}");
         }
-        for at in 0..bytes.len() {
+        for end in 0..rest.len() {
+            assert!(read(&front, &rest[..end]).is_err(), "rest cut at {end}");
+        }
+        for at in 0..rest.len() {
             for bit in 0..8 {
-                let mut changed = bytes.clone();
+                let mut changed = rest.clone();
                 changed[at] ^= 1 << bit;
-                let _ = Bill::from_bytes(&changed);
+                let _ = read(&front, &changed);
             }
         }
-        let mut longer = bytes;
-        longer.push(0);
-        assert!(Bill::from_bytes(&longer).is_err());
+        assert!(read(&front, &[&rest[..], &[0]].concat()).is_err());
     }
 
     #[test]
@@ -461,7 +540,8 @@ mod tests {
         let refused = |change: fn(&mut Bill)| {
             let mut bill = bill();
             change(&mut bill);
-            assert!(matches!(Bill::from_bytes(&bill.to_bytes()), Err(BadBill::Broken(_))));
+            let front = Front::from_bytes(&bill.front(String::new())).unwrap();
+            assert!(matches!(front.rows(&bill.rest()), Err(BadBill::Broken(_))));
         };
         refused(|bill| bill.parts[0].rows[3].at = 16_384);
         refused(|bill| bill.parts[0].rows[2].place.pack = 2);

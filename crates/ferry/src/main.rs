@@ -124,7 +124,7 @@ fn look(link: &Link, json: bool) -> Result<()> {
     }
     let packs: u64 = head.packs.iter().map(|pack| pack.size).sum();
     println!("  {} in {} packs", say::size(packs), head.packs.len());
-    if let Some(first) = &head.first {
+    if let Some(first) = head.first.first() {
         println!("  {} of it to go on in a page", say::size(first.pack.size));
     }
     for left in machine.run.iter().flat_map(|run| &run.left) {

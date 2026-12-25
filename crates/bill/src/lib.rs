@@ -16,7 +16,7 @@ mod link;
 mod seal;
 
 pub use bill::{
-    BadBill, Bill, Block, CpuidLeaf, First, Head, Machine, Net, PackRef, Part, PartKind, Place, Processor,
+    BadBill, Bill, Block, CpuidLeaf, First, Front, Head, Machine, Net, PackRef, Part, PartKind, Place, Processor,
     Row, Run,
 };
 pub use first::{PAGE, PageAt, first_to_bytes, open_first};

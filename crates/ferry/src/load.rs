@@ -120,7 +120,9 @@ impl Loader {
         let bytes = first_to_bytes(pages);
         let sealed = self.key.seal(press_hard(&bytes));
         let pack = PackRef { digest: digest(&sealed), size: sealed.len() as u64 };
-        self.loaded.first = pack.size;
+        if self.loaded.first == 0 {
+            self.loaded.first = pack.size;
+        }
         self.send(pack.digest.clone(), sealed)?;
         let name = format!("{:?}", self.key.name(&bytes));
         Ok(First { pack, name, pages: u32::try_from(pages.len())? })
