@@ -1,7 +1,6 @@
-# On trial: `ferry land --early`. The dangers first, then many machines, on computers that are thrown away.
+# `ferry land --early`. The dangers first, then many machines, on computers that are thrown away.
 name: early
 on:
-  push: { branches: [early], paths: [.github/workflows/early.yml] }   # so that GitHub knows it
   workflow_dispatch:
     inputs:
       run: { description: Run of `check` to take ferry from, required: true, type: string }
@@ -12,7 +11,7 @@ on:
 permissions: { contents: read, actions: read }
 jobs:
   dangers:
-    if: github.event_name == 'workflow_dispatch' && inputs.many == '[]'
+    if: inputs.many == '[]'
     runs-on: ubuntu-26.04
     timeout-minutes: 45
     env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
@@ -29,7 +28,7 @@ jobs:
           sudo journalctl -u 'virtax-*' -n 400 --no-pager -o cat | sed 's/\x1b\[[0-9;]*m//g' | cut -c1-500 | grep -vE ' INFO | DEBUG ' | tail -40
           sudo dmesg | tail -15
   many:
-    if: github.event_name == 'workflow_dispatch' && inputs.many != '[]'
+    if: inputs.many != '[]'
     strategy: { fail-fast: false, matrix: { many: "${{ fromJSON(inputs.many) }}" } }
     runs-on: ubuntu-26.04
     timeout-minutes: 75

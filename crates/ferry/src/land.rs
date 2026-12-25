@@ -40,7 +40,7 @@ pub struct Land {
     /// Keeps the point it started from, to start more machines from
     #[arg(long)]
     keep_point: bool,
-    /// Lets the machine run before all of its memory has arrived (on trial)
+    /// Lets the machine run while its memory still arrives
     #[arg(long)]
     early: bool,
     /// Says what was done as one line of JSON

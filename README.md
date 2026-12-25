@@ -11,7 +11,7 @@ No program starts again. A counter counts on, a database keeps its clients, an o
 
 - **A running machine leaves its virtax cluster.** virtax moves machines between the workers of one cluster. As far as we know, no running machine had left one before.
 - **A real server goes on in a browser tab.** Other emulators in browsers start small systems made for them. This is an ordinary virtual machine that was running a moment ago, in the middle of its work.
-- **It opens before it has all arrived.** While a machine is pushed, a copy of it is tried out, to learn what a visitor needs first. A browser then fetches 3 to 8 MB to open a shell, out of up to 520.
+- **It starts before it has all arrived.** While a machine is pushed, a copy of it is tried out, to learn what a visitor needs first. A browser then fetches 3 to 8 MB to open a shell, out of up to 520. In another cluster, `ferry land --early` lets a machine run after its disks are there, while its memory still comes.
 
 ## Try it on your own cluster
 
@@ -57,7 +57,7 @@ From another computer, add `--listen 0.0.0.0:7600`. A browser shows web sites in
 ferry land '/home/you/machines#shop.eXA2yFlNucQM…' --as shop-2
 ```
 
-`vx machine list` now shows `shop-2`, a machine like any other.
+`vx machine list` now shows `shop-2`, a machine like any other. Over a slow line, add `--early`: the machine runs as soon as its disks are here (see [below](#starting-early-in-a-cluster)).
 
 **7. Remove Ferry again.** Your machines stay.
 
@@ -78,13 +78,21 @@ The files themselves are encrypted. The key is only in the link, after the `#`, 
 - **The machine has to be made ready first**, which restarts it once. Without that it goes on only where the processor is much like its own.
 - **In a tab, only machines with one processor run.** They have no network to the outside, and they are 30 to 60 times slower than on the server: four small jobs that took 0.09 to 0.26 s there took 3.4 to 10 s in the tab. A shell, a small web server and a database answer well. Building a large program does not.
 - **The tab needs a browser from the last few years:** Chrome or Edge 112, Firefox 121, Safari 18.2, or newer.
-- **In a cluster, a machine starts only once all of it has arrived.** In a tab it starts before.
 - **It gets a new address in the new cluster.** Connections to the outside have to be made again. Those inside the machine go on.
 - Ferry runs as root, on the worker the machine is on.
 - Machines whose memory was made larger while they ran are refused.
 - Secrets from a cluster's secret store do not come along as entries, and `land` names them. What of them is in the machine's memory does.
 - Right after a landing, a command run inside may get no answer for a few seconds, while a newer virtax gives the machine its own init. Run it again.
 - Pushing to a container registry is written, but not tested against a real one.
+
+## Starting early in a cluster
+
+`ferry land LINK --early` lets the machine run while its memory still arrives. What it touches first is fetched first.
+
+- **While it arrives, it is called `NAME-empty`.** You can use it with `vx machine exec`. When all of it is here, it is held still for about a second and becomes an ordinary machine called `NAME`, with a new address.
+- **virtax cannot capture, hibernate, pause or move it before that,** so no half-arrived memory is ever saved. A capture you ask for too early waits. If you ask for one of the others, the landing is given up, and Ferry says so.
+- **If the connection is lost for good, the landing is given up too.** What the machine did in the meantime is then gone. The one you pushed still runs where it was. So let it do real work only once it is called `NAME`.
+- Its disks come first and whole. A machine with a large disk gains less.
 
 ## What was measured
 
@@ -108,6 +116,15 @@ The one that is missing: a worker of 0.1.21 puts its own, newer init into a mach
 In the last two clusters one more machine stayed for seven minutes, since there are things Linux asks of its processor only every five. Both were whole, and their kernels had nothing to complain of.
 
 Before `ferry ready`, 80 landings on the same kinds of computers were all refused, clearly and before the machine was fetched: each of them hides something our server shows.
+
+**Starting early in a cluster** ([`proof/early-many.sh`](proof/early-many.sh)), over a line of 150 Mbit/s. All landed whole, on AMD EPYC and Intel Xeon:
+
+| | Whole | Ran after | All here and an ordinary machine after | Held still for |
+|---|---|---|---|---|
+| Test machines | 20 of 20 | 2.6 s | 8.8 s | 0.7 to 1 s |
+| Postgres with eight clients at full work | 5 of 5 | 14 s | 28 s | 2.1 to 2.9 s |
+
+Over 60 Mbit/s ([`proof/early.sh`](proof/early.sh)), a machine of 167 MB ran after 4.7 s and answered its first command 6 s later. Landed the ordinary way it ran after 25 s. The same script tries what must never go wrong. A capture asked for too early waited, and a machine started from it was whole. A hibernation and a pause asked for too early were refused. A line that was dead for 12 s only made it take longer. When the line was lost for good, and when ferry was killed halfway, nothing wrong was saved, and the other machines on that worker ran on. Moving to another worker at that moment is refused in the same way, by the same check, but was not tried: that needs a cluster of two workers.
 
 **The whole way**, in one cluster each of 0.1.20 and 0.1.21, by [`proof/round.sh`](proof/round.sh): installed by its installer, a machine made ready, pushed five times while it ran, landed five times, pushed on from where it had landed and landed again; then paused, hibernated and woken, captured, stopped and started like any other; and Ferry removed again, with nothing of it left.
 
