@@ -4,11 +4,14 @@
 
 ```
 $ sudo ferry push shop /srv/machines
-shop holds 146 MiB; 139 MiB were new, 76 MiB sent, 6.3 s
-/srv/machines#shop.ld1JFptS-…
+Whoever has this link has shop: everything in its memory and on its disks, passwords and keys included.
+Make the link? [y/N] y
+shop holds 422 MiB; 406 MiB were new, 150 MiB sent, 8.2 s
+A page needs 3.5 MiB of it to go on
+/srv/machines#shop.eXA2yFlNucQM9iuc…
 
-$ sudo ferry land https://example.org/machines/#shop.ld1JFptS-…      # on a worker of another cluster
-shop goes on here after 7.9 s; 76 MiB fetched
+$ sudo ferry land http://…/#shop.eXA2yFlNucQM9iuc…        # on another worker, of this cluster or of any other
+shop goes on here after 4.7 s; 140 MiB fetched
 ```
 
 The same address, opened in a browser, is the machine: its memory, its disks, its programs in the middle of what they did.
@@ -97,7 +100,7 @@ Without learning at the push, the same three fetched 27, 36 and 44 MB in 94, 131
 ## What is new here
 
 - As far as we know, a running machine of virtax has never left its cluster before.
-- A production virtual machine (KVM, a real server's processor, any OCI image) that goes on in a browser tab from where it was. Emulators in browsers start their own machines, made for them; this one was running on a server a moment ago and was not prepared for a browser.
+- A production virtual machine (KVM, a real server's processor, any OCI image) that goes on in a browser tab from where it was. Emulators in browsers start their own machines, made for them; this one was running on a server a moment ago, and nothing in it was made for a browser.
 - Learning at the push, by running the machine, which of its pages a stranger will need first.
 
 ## What does not work yet
@@ -124,4 +127,4 @@ tab/build.sh web out/web                                          # the page's p
 
 ## Licences
 
-Ferry is under the [Apache License 2.0](LICENSE). The page's `machine.wasm` and `ferry-learn` contain the processor of Bochs, © The Bochs Project, under the [GNU LGPL 2.1 or later](tab/LICENSE.bochs); `tab/build.sh` fetches its source at a fixed commit, applies [our two small changes](tab/bochs.patch), and builds both again. The messages in `crates/dock/proto` describe virtax's own interfaces, as far as Ferry uses them.
+Ferry is under the [Apache License 2.0](LICENSE). The page's `machine.wasm` and `ferry-learn` contain the processor of Bochs, © The Bochs Project, under the [GNU LGPL 2.1 or later](tab/LICENSE.bochs); `tab/build.sh` fetches its source at a fixed commit, applies [our few changes](tab/bochs.patch), and builds both again. The messages in `crates/dock/proto` describe virtax's own interfaces, as far as Ferry uses them.
