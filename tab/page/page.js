@@ -27,8 +27,27 @@ function lacks() {
 }
 const lacking = lacks();
 
-const worker = lacking.length ? { postMessage() {} } : new Worker(new URL("worker.js", import.meta.url), { type: "module" });
-const order = (does, more = {}, moved = []) => worker.postMessage({ does, ...more }, moved);
+/** The worker, which is begun anew when one of its files is lost on the way: then it never says that it is here. */
+let worker = { postMessage() {} }, here = false, opens = null;
+function begin(tries = 0) {
+  const again = (why) => {
+    clearTimeout(late);
+    if (here || one !== worker) return;
+    one.terminate();
+    if (tries === 12) return heard.failed({ why });
+    notes.push(["another worker", Math.round(performance.now())]);
+    begin(tries + 1);
+  };
+  const one = worker = new Worker(new URL(`worker.js${tries ? `?${tries}` : ""}`, import.meta.url), { type: "module" });
+  const late = setTimeout(again, Math.min(6000 * (tries + 1), 30000), "The page's own code does not come.");
+  one.onmessage = ({ data }) => { here = true; clearTimeout(late); heard[data.what]?.(data); };
+  one.onerror = (event) => { if (here) heard.failed({ why: event.message || "The page's own code failed." }); else setTimeout(again, 300, event.message || "The page's own code did not load."); };
+  if (opens) one.postMessage(opens);
+}
+const order = (does, more = {}, moved = []) => {
+  if (does === "open") opens = { does, ...more };
+  worker.postMessage({ does, ...more }, moved);
+};
 let next = 1;
 const runs = new Map(), tunnels = new Map();
 
@@ -161,17 +180,25 @@ async function ask({ port, method, path, headers, body }) {
 /** What tells this page from others that are open at the same address. */
 const own = crypto.getRandomValues(new Uint32Array(2)).reduce((name, number) => name + number.toString(36), "");
 let served, helper = 0;
-async function serves() {
+async function serves(tries = 5) {
   if (!("serviceWorker" in navigator)) throw new Error("this browser lets no page answer for a web server");
-  served ??= (async () => {
-    const script = new URL(`inside-worker.js${helper ? `?${helper}` : ""}`, import.meta.url).href;
-    // Until 0.3.0 it stood over the whole page.
-    for (const old of await navigator.serviceWorker.getRegistrations()) if (old.scope === `${base}/`) await old.unregister();
-    const stands = await navigator.serviceWorker.register(script, { scope: `${base}/~/` });
-    for (const end = performance.now() + 10000; !(stands.active?.scriptURL === script && stands.active.state === "activated"); await new Promise((is) => setTimeout(is, 50)))
-      if (performance.now() > end) throw new Error("the browser does not start what answers for the machine's web servers");
-  })();
-  return served;
+  // Its file can be lost on the way, too. Whoever asks meanwhile waits for the same try.
+  const trying = served ??= stand();
+  try { return await trying; } catch (error) {
+    if (served === trying) { served = null; helper = Date.now(); notes.push(["the helper did not come", Math.round(performance.now())]); }
+    if (!tries) throw error;
+  }
+  await new Promise((is) => setTimeout(is, 300));
+  return serves(tries - 1);
+}
+/** Puts what answers for the machine's sites in its place. */
+async function stand() {
+  const script = new URL(`inside-worker.js${helper ? `?${helper}` : ""}`, import.meta.url).href;
+  // Until 0.3.0 it stood over the whole page.
+  for (const old of await navigator.serviceWorker.getRegistrations()) if (old.scope === `${base}/`) await old.unregister();
+  const stands = await Promise.race([navigator.serviceWorker.register(script, { scope: `${base}/~/` }), new Promise((_, late) => setTimeout(late, 8000, new Error("what answers for the machine's web servers does not come")))]);
+  for (const end = performance.now() + 10000; !(stands.active?.scriptURL === script && stands.active.state === "activated"); await new Promise((is) => setTimeout(is, 50)))
+    if (performance.now() > end) throw new Error("the browser does not start what answers for the machine's web servers");
 }
 navigator.serviceWorker?.addEventListener("message", async ({ data, ports: [back] }) => {
   if (data?.ferry !== "ask" || data.of !== own) return;
@@ -207,7 +234,7 @@ async function site(port) {
   let again = 0;
   const form = node("form", { onsubmit: (event) => { event.preventDefault(); go(); } }, place, node("button", { type: "submit", textContent: "Go" }));
   sites.set(port, view(`Port ${port}`, node("div", { className: "site" }, form, frame), { closes: () => {} }));
-  try { await serves(); notes.push(["served", Math.round(performance.now())]); go(); } catch (error) { frame.replaceWith(message("No sites in this browser", error.message, true)); }
+  try { await serves(); notes.push(["served", Math.round(performance.now())]); go(); } catch (error) { frame.replaceWith(message("serviceWorker" in navigator ? "The machine's site does not open" : "No sites in this browser", error.message, true)); }
 }
 
 /** The ports something listens on inside the machine. */
@@ -294,9 +321,9 @@ const heard = {
     if (where) console.error(where);
     $("name").textContent = "The machine cannot go on here"; $("line").textContent = ""; $("facts").hidden = !whole; view("What happened", message("The machine cannot go on here", why, true)); },
 };
-worker.onmessage = ({ data }) => heard[data.what]?.(data);
-worker.onerror = (event) => heard.failed({ why: event.message || "The page's own code did not load." });
+if (!lacking.length) begin();
 window.ferry = { output, order, listening, asks, notes };
+delete sessionStorage.again;
 
 /** Buttons that do what a visitor could try first. */
 function tries(list) {
@@ -309,8 +336,14 @@ function tries(list) {
 
 /** A place can show one machine by itself: `about.json` beside the page names it, and says what the visitor sees. */
 async function shown() {
-  const answer = await fetch(`${base}/about.json`).catch(() => null);
-  return answer?.ok ? answer.json().catch(() => null) : null;
+  for (let tries = 0; tries < 6; tries++) {
+    const answer = await fetch(`${base}/about.json`, { signal: AbortSignal.timeout(4000 * (tries + 1)) }).catch(() => null);
+    if (answer?.status === 404) return null;
+    const said = answer?.ok ? await answer.json().catch(() => null) : null;
+    if (said) return said;
+    await new Promise((is) => setTimeout(is, 300));
+  }
+  return null;
 }
 
 let [name, key] = location.hash.slice(1).split(".");

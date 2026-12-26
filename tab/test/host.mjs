@@ -17,6 +17,8 @@ const stuck = +(process.env.STUCK ?? 0), sticks = new Map(), slow = +(process.en
 // RACE=1200: the first pieces of each visit come so many milliseconds late, while the page sets everything else up.
 let opened = 0;
 http.createServer(async (question, answer) => {
+  // DROPS=0.2: one answer in five breaks off in the middle, whatever was asked; the page itself excepted.
+  if (question.url !== "/" && Math.random() < +(process.env.DROPS ?? 0)) { answer.writeHead(200, { "content-type": kinds[path.extname(question.url.split("?")[0])] ?? "application/octet-stream", "content-length": 5000 }); answer.write("/"); setTimeout(() => question.socket.destroy(), 20); return; }
   if (slow) await new Promise((done) => setTimeout(done, slow));
   if (question.url === "/") opened = Date.now();
   if (question.headers.range && Date.now() - opened < 2500) await new Promise((done) => setTimeout(done, +(process.env.RACE ?? 0)));
