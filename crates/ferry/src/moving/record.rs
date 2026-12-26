@@ -41,13 +41,6 @@ pub enum Step {
     Stays,
 }
 
-impl Step {
-    /// Whether there is nothing more to do.
-    pub fn is_last(self) -> bool {
-        matches!(self, Self::Over | Self::Stays)
-    }
-}
-
 /// What was measured, on the old server.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Measured {
@@ -83,6 +76,10 @@ pub struct Record {
     pub address: Option<Ipv4Addr>,
     /// Whether the service of this move has begun before: then it was killed, and what it did not write down is lost.
     pub begun: bool,
+    /// The token of the offer; 0 as long as the new server has none.
+    pub who: u64,
+    /// Whether the other server knows that the move does not happen. Until then it may hold the machine for nothing.
+    pub told: bool,
     /// What to say to whoever looks.
     pub said: String,
     pub began: u64,
@@ -122,7 +119,17 @@ impl Record {
     pub fn now(&mut self, step: Step, said: impl Into<String>) -> Result<()> {
         let mut next = self.clone();
         (next.step, next.said) = (step, said.into());
-        next.keep()?;
+        if let Err(error) = next.keep() {
+            // It may stand there all the same, and then whoever reads it after this goes by it. So does this.
+            match Self::read(self.number) {
+                Ok(there) if there.step == step && self.step != step => {}
+                Ok(_) => return Err(error),
+                Err(unread) => {
+                    eprintln!("ferry: {error:#}; {unread:#}: nothing is done before it can be read");
+                    std::process::exit(1);
+                }
+            }
+        }
         *self = next;
         self.log();
         Ok(())
@@ -144,12 +151,27 @@ impl Record {
         let _ = to.and_then(|mut file| file.write_all(line.as_bytes()));
     }
 
+    /// Whether there is nothing more to do.
+    pub fn is_over(&self) -> bool {
+        self.step == Step::Over || (self.step == Step::Stays && self.told)
+    }
+
+    /// Whether somebody wishes `what`.
+    pub fn is_wished(&self, what: &str) -> bool {
+        std::fs::read(self.wish()).is_ok_and(|wish| wish == what.as_bytes())
+    }
+
+    /// Leaves a wish for the service of this move.
+    pub fn wished(&self, what: &str) -> Result<()> {
+        write(&self.wish(), what.as_bytes())
+    }
+
     /// The file with everything that was said.
     pub fn words(&self) -> PathBuf {
         file(self.number).with_extension("log")
     }
 
-    /// Where somebody leaves the wish that the move ends.
+    /// Where somebody leaves a wish.
     pub fn wish(&self) -> PathBuf {
         file(self.number).with_extension("end")
     }
@@ -187,7 +209,7 @@ impl Record {
     pub fn meant(by: &str) -> Result<Self> {
         let mut found: Vec<Self> = Self::all()?
             .into_iter()
-            .filter(|one| !one.step.is_last())
+            .filter(|one| !one.is_over())
             .filter(|one| one.name == by || one.machine.as_deref() == Some(by) || format!("{:08x}", one.number) == by)
             .collect();
         match (found.pop(), found.len()) {
@@ -208,6 +230,22 @@ impl Record {
     pub fn ends(&self) -> Ends {
         Ends { own: self.own, other: self.other, port: self.port, at: self.at }
     }
+}
+
+/// Held by the one ferry that begins a move on this server, for as long as the file is open.
+pub fn alone() -> Result<std::fs::File> {
+    std::fs::DirBuilder::new().recursive(true).mode(0o700).create(folder())?;
+    let file = std::fs::File::create(folder().join("lock"))?;
+    file.lock()?;
+    Ok(file)
+}
+
+/// A file without a name, for what is read along while a machine is copied. It is gone when ferry is.
+pub fn nameless() -> Result<std::fs::File> {
+    let path = folder().join(format!("aside-{}", std::process::id()));
+    let file = std::fs::OpenOptions::new().read(true).write(true).create_new(true).mode(0o600).open(&path)?;
+    std::fs::remove_file(&path)?;
+    Ok(file)
 }
 
 pub fn now() -> u64 {
@@ -232,6 +270,8 @@ pub fn sample(number: u32, step: Step) -> Record {
         port_here: None,
         address: None,
         begun: false,
+        who: 0,
+        told: false,
         said: String::new(),
         began: 0,
         measured: None,
@@ -258,18 +298,24 @@ mod tests {
         assert_eq!(Record::meant("00000007").unwrap().number, 7);
         sample(8, Step::Runs).keep().unwrap();
         assert!(Record::meant("shop").is_err(), "one of two was picked");
+        // A step that cannot be written down is not taken.
+        let making = file(7).with_extension("making");
+        std::fs::create_dir(&making).unwrap();
+        assert!(one.now(Step::Runs, "it runs").is_err());
+        assert_eq!((one.step, Record::read(7).unwrap().step), (Step::Gone, Step::Gone));
+        std::fs::remove_dir(&making).unwrap();
         one.now(Step::Over, "over").unwrap();
         assert_eq!(Record::meant("mch_a").unwrap().number, 8);
         assert_eq!(std::fs::read_to_string(one.words()).unwrap(), "it is gone\nover\n");
     }
 
     #[test]
-    fn a_step_that_cannot_be_kept_is_not_taken() {
-        let mut one = sample(9, Step::Holds);
-        one.number = 9;
-        let nowhere = Path::new("/proc/nothing/9.json");
-        assert!(write(nowhere, b"x").is_err());
-        assert_eq!(one.step, Step::Holds);
-        one.said = "still here".to_owned();
+    fn a_move_that_did_not_happen_is_over_only_once_the_other_server_knows() {
+        let mut one = sample(9, Step::Stays);
+        assert!(!one.is_over());
+        one.told = true;
+        assert!(one.is_over());
+        one.step = Step::Gone;
+        assert!(!one.is_over());
     }
 }

@@ -1,6 +1,8 @@
 //! The old server of a move: it copies the machine while it runs, holds it still for the last changes, gives it away, and
 //! then sends on what still comes for it here.
 
+use std::fs::File;
+use std::io::{BufReader, BufWriter, Read as _, Seek as _, Write};
 use std::net::TcpStream;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -63,28 +65,31 @@ pub async fn go_on(mut record: Record) -> Result<()> {
         line.lay(&record.ends())?;
     }
     let client = cluster::connect().await?;
+    let mut why = "ferry was ended here before the machine was gone".to_owned();
     if record.step == Step::Copies && !record.begun {
         record.begun = true;
         record.keep()?;
         trial::at("old-begun", &line);
         if let Err(error) = moves(&mut record, &client).await {
-            // Nothing that failed before the machine was given away takes it from here.
-            if record.step != Step::Gone {
-                return stays(&mut record, &client, &format!("{error:#}")).await;
-            }
+            why = format!("{error:#}");
         }
     }
-    match record.step {
-        // It was killed in the middle, before the machine was given away.
-        Step::Copies | Step::Holds => return stays(&mut record, &client, "ferry was ended here before the machine was gone").await,
-        Step::Gone => {
-            if !given(&mut record).await? {
-                return stays(&mut record, &client, "the new server never let it go on").await;
-            }
-        }
-        _ => {}
+    if record.step == Step::Gone
+        && let Some(taken_back) = given(&mut record).await?
+    {
+        // From here on it is as if it had never been given away: a ferry that is killed now does not offer it again.
+        record.now(Step::Holds, format!("{} goes on here again", record.name))?;
+        why = taken_back;
+    }
+    // Nothing that failed before the machine was given away takes it from here.
+    if matches!(record.step, Step::Copies | Step::Holds) {
+        stays(&mut record, &client, &why).await?;
+    }
+    if record.step == Step::Stays {
+        tells(&mut record).await?;
     }
     if record.step == Step::Runs {
+        super::keep_way(&record);
         sends_on(&mut record, &client).await?;
     }
     super::clean_up(&record);
@@ -110,7 +115,7 @@ async fn stays(record: &mut Record, client: &Client, why: &str) -> Result<()> {
         let _ = original.throttle(1.0).await;
     }
     // Only what ferry paused is resumed.
-    if matches!(record.step, Step::Holds | Step::Gone) {
+    if record.step == Step::Holds {
         loop {
             let machine = client.machine(&id);
             match tokio::time::timeout(Duration::from_secs(20), machine.resume().wait()).await {
@@ -123,44 +128,42 @@ async fn stays(record: &mut Record, client: &Client, why: &str) -> Result<()> {
         }
     }
     record.now(Step::Stays, format!("{} runs on here, and nowhere else: {why}", record.name))?;
-    tidy(client, record.number).await;
-    // The new server is told, so that it does not wait. It lets nothing go on without a word from here in any case.
-    for _ in 0..10 {
-        let told = tokio::task::block_in_place(|| -> Result<()> {
-            let (mut sends, mut reads) = call(record)?;
-            sends.say(&Old::Stay)?;
-            let _: New = reads.words()?;
-            Ok(())
-        });
-        if told.is_ok() {
-            break;
-        }
-        tokio::time::sleep(Duration::from_millis(500)).await;
+    if let Err(error) = super::tidy(client, record.number).await {
+        eprintln!("ferry: not everything ferry made in the cluster is removed: {error:#}");
     }
-    super::clean_up(record);
     Ok(())
 }
 
-fn label(number: u32) -> String {
-    format!("move-{number:08x}")
-}
-
-/// Removes what a ferry that was killed left in the cluster.
-async fn tidy(client: &Client, number: u32) {
-    let mut traces = Traces::new(client);
-    let ours = |labels: &std::collections::BTreeMap<String, String>| labels.get("ferry") == Some(&label(number));
-    let all = async {
-        for machine in client.machines().list().await?.iter().filter(|one| ours(&one.labels)) {
-            traces.machine(&machine.id);
+/// Tells the new server that the machine stays, for as long as it takes: until then it may hold a place for it. It lets
+/// nothing go on without a word from here in any case.
+async fn tells(record: &mut Record) -> Result<()> {
+    let since = Instant::now();
+    let mut said = false;
+    while !record.told && !record.is_wished("end") {
+        let answer = tokio::task::block_in_place(|| -> Result<New> {
+            let (mut sends, mut reads) = call(record)?;
+            sends.say(&Old::Stay { who: record.who })?;
+            reads.words()
+        });
+        match answer {
+            Ok(New::Runs) => {
+                record.say(format!("{0} runs on the new server as well: it had heard that it may. There are two of it now, and one has to be stopped", record.name));
+                break;
+            }
+            Ok(_) => break,
+            Err(_) if !said && since.elapsed() > Duration::from_secs(60) => {
+                said = true;
+                record.say(format!(
+                    "{0} runs on here. The new server does not answer, and may keep a place for it until it does. If that server is lost for good, say `ferry moves --end {0}`",
+                    record.name
+                ));
+            }
+            Err(_) => {}
         }
-        for point in client.points().list().await?.iter().filter(|one| ours(&one.labels)) {
-            traces.point(&point.id);
-        }
-        traces.remove().await
-    };
-    if let Err(error) = all.await {
-        eprintln!("ferry: not everything ferry made in the cluster is removed: {error:#}");
+        tokio::time::sleep(Duration::from_millis(500)).await;
     }
+    record.told = true;
+    record.keep()
 }
 
 /// Copies the machine and gives it away.
@@ -189,6 +192,9 @@ async fn moves(record: &mut Record, client: &Client) -> Result<()> {
         for (name, volume) in &original.disks {
             follows.push((name.clone(), Follow::since_the_capture(volume, &layers)?));
         }
+        let names: Vec<String> = follows.iter().map(|(name, _)| name.clone()).collect();
+        // Read along from now on: a copy may take long, and virtax does not keep all of a log for ever.
+        let aside = Aside::begins(follows)?;
         let first = held.state.clone().context("virtax handed the copy over without its state")?;
         let seen = state::read(&first)?;
         let assets = match seen.assets.as_str() {
@@ -197,23 +203,24 @@ async fn moves(record: &mut Record, client: &Client) -> Result<()> {
         };
         let storage = Storage::here()?;
         let mut disks = Vec::new();
-        for (name, _) in &follows {
+        for name in &names {
             let volume = held.disks.iter().find(|(disk, _)| disk == name).with_context(|| format!("the copy has no disk {name}"))?;
             disks.push(Mutex::new(storage.attach(&volume.1, name).await?));
         }
         let mut carried = push::head(&machine, &here, &point, None)?.machine;
-        for (name, disk) in follows.iter().map(|(name, _)| name).zip(&disks) {
+        for (name, disk) in names.iter().zip(&disks) {
             if let Some(block) = carried.blocks.iter_mut().find(|block| block.name == *name) {
                 block.size = locked(disk).size();
             }
         }
         let offer = Offer {
             version: wire::VERSION,
+            who: record.who,
             machine: carried,
             address,
             range,
             card: nets[0].name.clone(),
-            disks: follows.iter().map(|(name, _)| name.clone()).collect(),
+            disks: names,
             memory: memory.size(),
             assets: seen.assets,
         };
@@ -232,28 +239,34 @@ async fn moves(record: &mut Record, client: &Client) -> Result<()> {
         for (part, disk) in disks.iter().enumerate() {
             pieces.extend(self::pieces(0, locked(disk).size()).map(|(from, size)| Piece::Disk(part, from, size)));
         }
-        let all = tokio::task::block_in_place(|| carriers.round(0, &pieces, &memory, &disks, &mut []))?;
+        let all = tokio::task::block_in_place(|| carriers.round(0, &pieces, &memory, &disks, &mut [], None))?;
         for disk in disks {
             disk.into_inner().unwrap_or_else(PoisonError::into_inner).close().await?;
         }
         trial::at("old-copied", &record.line());
-        Ok::<_, anyhow::Error>((talk, carriers, heart, since, all, follows))
+        Ok::<_, anyhow::Error>((talk, carriers, heart, since, all, aside))
     }
     .await;
     // The copy goes before the machine is held still, and whether all went well or not.
     let removed = traces.remove_machines().await;
     dock.emptied().await;
     drop(dock);
-    let (talk, carriers, heart, since, mut before, mut follows) = result?;
+    let (talk, carriers, heart, since, mut before, aside) = result?;
     removed?;
     traces.remove().await.context("not everything ferry made in the cluster is removed")?;
 
-    let (mut round, mut took, mut share) = (0, Duration::from_secs(3600), 1.0);
+    // What was written while it was copied goes first, in its order.
+    let (mut follows, mut written) = tokio::task::block_in_place(|| aside.end())?;
+    before += tokio::task::block_in_place(|| carriers.round(1, &[], &memory, &[], &mut [], Some(&mut written)))?;
+    drop(written);
+
+    let (mut round, mut took, mut share) = (1, Duration::from_secs(3600), 1.0);
     loop {
         round += 1;
         let began = Instant::now();
         before += tokio::task::block_in_place(|| changes(&carriers, round, &memory, &mut follows))?;
         let now = began.elapsed();
+        undisturbed(client, &machine, Phase::Running).await?;
         ensure!(!record.wish().exists(), "somebody asked for it to stay");
         ensure!(!heart.is_lost(), "the new server does not answer any more");
         say::step(&format!("round {round} took {:.3} s", now.as_secs_f64()));
@@ -270,7 +283,6 @@ async fn moves(record: &mut Record, client: &Client) -> Result<()> {
     }
 
     // From here on it is held still, and every step counts. A line that says nothing is given up sooner.
-    drop(heart);
     carriers.patience(LOST)?;
     let copied = since.elapsed();
     record.now(Step::Holds, format!("{} is held still for its last changes", machine.name))?;
@@ -290,9 +302,10 @@ async fn moves(record: &mut Record, client: &Client) -> Result<()> {
     let mut proof = Vec::new();
     // For tests: it is held still for longer, and both servers compare all of it.
     if std::env::var_os("FERRY_PROVE").is_some() {
-        let _beats = Heart::beats(&talk);
         proof = fingerprints(client, &machine, &here, record, &memory, &follows).await?;
     }
+    ensure!(!heart.is_lost(), "the new server does not answer any more");
+    drop(heart);
     tokio::task::block_in_place(|| {
         let (sends, reads) = &mut *locked(&talk);
         if !proof.is_empty() {
@@ -312,12 +325,14 @@ async fn moves(record: &mut Record, client: &Client) -> Result<()> {
         }
     })?;
     say::step("the new server has all of it");
+    // What nobody else has touched since is what the new server has.
+    undisturbed(client, &machine, Phase::Paused).await?;
     record.measured = Some(Measured { copied: copied.as_secs_f64(), held: 0.0, before, last, rounds: round + 1 });
     // Once this is written it never runs here again by itself. Only then does the new server hear that it may.
     record.now(Step::Gone, format!("{} is given to the new server", machine.name))?;
     trial::at("old-gone", &record.line());
     record.line().is_gone(true)?;
-    let runs = tokio::task::block_in_place(|| go(&mut locked(&talk), &record.line()));
+    let runs = tokio::task::block_in_place(|| go(&mut locked(&talk), record.who, &record.line()));
     if runs.is_err() {
         record.line().let_go();
     }
@@ -358,7 +373,21 @@ async fn fingerprints(
     Ok(all)
 }
 
+/// Whether the machine is as ferry left it: virtax's own moves ask the kernel for the pages it wrote as ferry does, and what
+/// one is told the other never hears. Such a move may also have been called off again since.
+async fn undisturbed(client: &Client, before: &Machine, phase: Phase) -> Result<()> {
+    let now = client.machine(&before.id).get().await?;
+    ensure!(
+        now.moving.is_none() && now.arriving.is_none() && now.on == before.on && now.called_off == before.called_off,
+        "virtax itself began to move the machine meanwhile; try again when it has"
+    );
+    ensure!(now.phase == phase && now.wanted == phase, "somebody asked virtax for something else with the machine meanwhile: it is {:?}", now.wanted);
+    Ok(())
+}
+
 fn ran(record: &mut Record) -> Result<()> {
+    // Who wished that it stays came too late, and does not mean what comes after.
+    let _ = std::fs::remove_file(record.wish());
     let held = record.measured.as_ref().map_or(0.0, |measured| measured.held);
     let said = if held > 0.0 { format!(", and was held still for {held:.2} s") } else { String::new() };
     record.now(Step::Runs, format!("{} runs on the new server{said}. This server sends on what still comes for it here, and has to stay on until its old connections end", record.name))?;
@@ -367,9 +396,9 @@ fn ran(record: &mut Record) -> Result<()> {
 }
 
 /// Tells the new server that the machine is its own. True when it runs there, false when it never will.
-fn go(talk: &mut (Sends, Reads), line: &ferry_way::Line) -> Result<bool> {
+fn go(talk: &mut (Sends, Reads), who: u64, line: &ferry_way::Line) -> Result<bool> {
     let (sends, reads) = talk;
-    sends.say(&Old::Go)?;
+    sends.say(&Old::Go { who })?;
     // Right behind it, so that it is there when the machine goes on.
     line.let_go();
     trial::at("old-told", line);
@@ -385,31 +414,32 @@ fn go(talk: &mut (Sends, Reads), line: &ferry_way::Line) -> Result<bool> {
 }
 
 /// Says that the machine is given away until the new server has heard it, however long that takes. Meanwhile it runs
-/// nowhere or there, and never here. False when it never will run there.
-async fn given(record: &mut Record) -> Result<bool> {
+/// nowhere or there, and never here. Answers why it goes on here after all: it never ran there and never will, or somebody
+/// who knows has said so.
+async fn given(record: &mut Record) -> Result<Option<String>> {
     let mut quiet = Instant::now();
-    record.line().is_gone(true)?;
-    record.line().forward(true)?;
-    record.line().let_go();
+    // After a restart of the server the way may not be there yet. To be heard comes first.
+    super::keep_way(record);
     loop {
-        let heard = tokio::task::block_in_place(|| go(&mut call(record)?, &record.line()));
+        if record.is_wished("take back") {
+            let _ = std::fs::remove_file(record.wish());
+            return Ok(Some("somebody here took it back".to_owned()));
+        }
+        let heard = tokio::task::block_in_place(|| go(&mut call(record)?, record.who, &record.line()));
         match heard {
             Ok(true) => {
                 ran(record)?;
-                return Ok(true);
+                return Ok(None);
             }
-            Ok(false) => return Ok(false),
+            Ok(false) => return Ok(Some("the new server never let it go on, and never will".to_owned())),
             Err(_) if quiet.elapsed() > Duration::from_secs(10) => {
                 record.say(format!(
-                    "the new server does not answer, and may have let {} go on already. It is held still here until the new server answers. If that server is lost for good, take the machine back with `ferry moves --take-back {}`",
-                    record.name, record.name
+                    "the new server does not answer, and may have let {0} go on already. It is held still here until the new server answers. If that server is lost for good, take the machine back with `ferry moves --take-back {0}`",
+                    record.name
                 ));
                 quiet = Instant::now() + Duration::from_secs(50);
             }
             Err(_) => {}
-        }
-        if record.wish().exists() && std::fs::read(record.wish())? == b"take back" {
-            return Ok(false);
         }
         tokio::time::sleep(Duration::from_millis(200)).await;
     }
@@ -417,25 +447,31 @@ async fn given(record: &mut Record) -> Result<bool> {
 
 /// Stays until somebody asks for the end of it.
 async fn sends_on(record: &mut Record, client: &Client) -> Result<()> {
-    while !record.wish().exists() {
-        tokio::time::sleep(Duration::from_millis(500)).await;
-    }
-    for _ in 0..10 {
-        let told = tokio::task::block_in_place(|| {
-            let (mut sends, _reads) = call(record)?;
-            sends.say(&Old::Over)
-        });
-        if told.is_ok() {
-            break;
-        }
+    while !record.is_wished("end") {
         tokio::time::sleep(Duration::from_millis(500)).await;
     }
     // Stopped before the way ends: until then nobody hears it, whatever it does.
     let id = record.machine.clone().context("the move has no machine")?;
-    if client.machine(id.as_str()).get().await.is_ok_and(|now| now.phase != Phase::Stopped) {
+    if let Some(left) = client.machines().list().await?.into_iter().find(|one| one.id.as_str() == id)
+        && left.phase != Phase::Stopped
+    {
         client.machine(id.as_str()).stop().force().wait().await.context("the old one is not stopped")?;
     }
-    record.now(Step::Over, format!("Nothing is sent on any more. What {} left here is stopped; remove it with `vx machine remove {id}`", record.name))
+    let since = Instant::now();
+    let mut heard = false;
+    while !heard && since.elapsed() < Duration::from_secs(30) {
+        let answer = tokio::task::block_in_place(|| -> Result<New> {
+            let (mut sends, mut reads) = call(record)?;
+            sends.say(&Old::Over { who: record.who })?;
+            reads.words()
+        });
+        heard = answer.is_ok();
+        if !heard {
+            tokio::time::sleep(Duration::from_millis(500)).await;
+        }
+    }
+    let there = if heard { "" } else { ". The new server did not hear it: say `ferry moves --end` there as well" };
+    record.now(Step::Over, format!("Nothing is sent on any more. What {} left here is stopped; remove it with `vx machine remove {id}`{there}", record.name))
 }
 
 /// Captures the machine and has the worker hand a copy of it to the dock, whose disks are as they were at that moment.
@@ -447,7 +483,7 @@ async fn copy(
     traces: &mut Traces,
     record: &Record,
 ) -> Result<(virtax::Point, ferry_dock::Held)> {
-    let name = label(record.number);
+    let name = super::label(record.number);
     let point = client.machine(&machine.id).capture().name(&name).label("ferry", &name).await?;
     traces.point(&point.id);
     let point = cluster::kept(client, &point.id).await?;
@@ -563,7 +599,7 @@ fn changes(carriers: &Carriers, round: u32, memory: &Memory, follows: &mut [(Str
     let runs = memory.written()?;
     let pieces: Vec<Piece> =
         runs.iter().flat_map(|&(from, size)| pieces(from, size)).map(|(from, size)| Piece::Memory(from, size)).collect();
-    carriers.round(round, &pieces, memory, &[], follows)
+    carriers.round(round, &pieces, memory, &[], follows, None)
 }
 
 /// The connections that carry the machine.
@@ -596,9 +632,10 @@ impl Carriers {
         memory: &Memory,
         disks: &[Mutex<Disk>],
         follows: &mut [(String, Follow)],
+        written: Option<&mut File>,
     ) -> Result<u64> {
         let (next, sent) = (AtomicUsize::new(0), AtomicU64::new(0));
-        let mut follows = Some(follows);
+        let mut follows = Some((follows, written));
         std::thread::scope(|scope| {
             let running: Vec<_> = self
                 .0
@@ -609,21 +646,18 @@ impl Carriers {
                     scope.spawn(move || -> Result<()> {
                         let (sends, reads) = &mut *locked(talk);
                         let mut count = 0;
-                        for (part, (_, follow)) in follows.into_iter().flatten().enumerate() {
-                            let part = u8::try_from(part)?;
-                            follow.more(|write| {
-                                match write {
-                                    Written::Bytes(at, bytes) => count += parts(sends, Kind::Disk, part, at, bytes)?,
-                                    Written::Zeros(at, size) => {
-                                        let end = at + size;
-                                        for at in (at..end).step_by(1 << 30) {
-                                            let size = u32::try_from((end - at).min(1 << 30))?;
-                                            count += sends.frame(&Frame { kind: Kind::DiskZeros, part, at, size }, &[])?;
-                                        }
-                                    }
-                                }
+                        if let Some((follows, written)) = follows {
+                            let mut send = |part, write: Written<'_>| {
+                                count += write_sent(sends, part, write)?;
                                 Ok(())
-                            })?;
+                            };
+                            if let Some(written) = written {
+                                again(written, &mut send)?;
+                            }
+                            for (part, (_, follow)) in follows.iter_mut().enumerate() {
+                                let part = u8::try_from(part)?;
+                                follow.more(|write| send(part, write))?;
+                            }
                         }
                         let mut buffer = vec![0; PIECE as usize];
                         while let Some(piece) = pieces.get(next.fetch_add(1, Ordering::Relaxed)) {
@@ -659,12 +693,97 @@ impl Carriers {
     }
 }
 
-fn parts(sends: &mut Sends, kind: Kind, part: u8, at: u64, bytes: &[u8]) -> Result<u64> {
+/// Sends one write of a disk.
+fn write_sent(sends: &mut Sends, part: u8, write: Written<'_>) -> Result<u64> {
     let mut sent = 0;
-    for (at, holds) in (at..).step_by(FRAME).zip(bytes.chunks(FRAME)) {
-        sent += sends.frame(&Frame { kind, part, at, size: u32::try_from(holds.len())? }, holds)?;
+    match write {
+        Written::Bytes(at, bytes) => {
+            for (at, holds) in (at..).step_by(FRAME).zip(bytes.chunks(FRAME)) {
+                sent += sends.frame(&Frame { kind: Kind::Disk, part, at, size: u32::try_from(holds.len())? }, holds)?;
+            }
+        }
+        Written::Zeros(at, size) => {
+            let end = at + size;
+            for at in (at..end).step_by(1 << 30) {
+                let size = u32::try_from((end - at).min(1 << 30))?;
+                sent += sends.frame(&Frame { kind: Kind::DiskZeros, part, at, size }, &[])?;
+            }
+        }
     }
     Ok(sent)
+}
+
+/// What is written to the disks while the machine is copied, read along and kept in a file.
+struct Aside {
+    ended: Arc<AtomicBool>,
+    reads: std::thread::JoinHandle<Result<(Follows, File)>>,
+}
+
+type Follows = Vec<(String, Follow)>;
+
+impl Aside {
+    fn begins(mut follows: Follows) -> Result<Self> {
+        let ended = Arc::new(AtomicBool::new(false));
+        let mut into = BufWriter::new(super::record::nameless()?);
+        let reads = std::thread::spawn({
+            let ended = Arc::clone(&ended);
+            move || loop {
+                let last = ended.load(Ordering::Acquire);
+                for (part, (_, follow)) in follows.iter_mut().enumerate() {
+                    let part = u8::try_from(part)?;
+                    follow.more(|write| keep(&mut into, part, write))?;
+                }
+                if last {
+                    let mut file = into.into_inner().map_err(|error| anyhow!("what is written meanwhile is not kept: {error}"))?;
+                    file.rewind()?;
+                    return Ok((follows, file));
+                }
+                std::thread::park_timeout(Duration::from_millis(200));
+            }
+        });
+        Ok(Self { ended, reads })
+    }
+
+    /// Everything that was written until now, and what reads on from there.
+    fn end(self) -> Result<(Follows, File)> {
+        self.ended.store(true, Ordering::Release);
+        self.reads.thread().unpark();
+        self.reads.join().map_err(|_| anyhow!("a thread died"))?
+    }
+}
+
+/// Keeps one write: the disk, the kind, where, how much, and the bytes.
+fn keep(into: &mut impl Write, part: u8, write: Written<'_>) -> Result<()> {
+    let (kind, at, size, holds): (u8, u64, u64, &[u8]) = match write {
+        Written::Bytes(at, bytes) => (1, at, bytes.len() as u64, bytes),
+        Written::Zeros(at, size) => (2, at, size, &[]),
+    };
+    into.write_all(&[part, kind])?;
+    into.write_all(&at.to_le_bytes())?;
+    into.write_all(&size.to_le_bytes())?;
+    into.write_all(holds).context("what is written meanwhile is not kept")
+}
+
+/// Hands on what was kept, in its order.
+fn again(from: &mut File, take: &mut impl FnMut(u8, Written<'_>) -> Result<()>) -> Result<()> {
+    let end = from.metadata()?.len();
+    let (mut from, mut at) = (BufReader::new(from), 0);
+    while at < end {
+        let mut head = [0; 18];
+        from.read_exact(&mut head)?;
+        let word = |at: usize| u64::from_le_bytes(std::array::from_fn(|byte| head[at + byte]));
+        let (place, size) = (word(2), word(10));
+        at += head.len() as u64;
+        if head[1] == 1 {
+            let mut holds = vec![0; usize::try_from(size)?];
+            from.read_exact(&mut holds)?;
+            at += size;
+            take(head[0], Written::Bytes(place, &holds))?;
+        } else {
+            take(head[0], Written::Zeros(place, size))?;
+        }
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -679,6 +798,23 @@ mod tests {
             decided
         };
         rounds.iter().enumerate().map(decide).collect()
+    }
+
+    #[test]
+    fn what_is_kept_aside_comes_again_as_it_was() {
+        let mut file = tempfile::tempfile().unwrap();
+        let bytes: Vec<u8> = (0..5000u32).map(|n| n as u8).collect();
+        let writes = [(0, Written::Bytes(512, &bytes[..512])), (1, Written::Zeros(0, 1 << 33)), (0, Written::Bytes(0, &bytes))];
+        writes.iter().for_each(|(part, write)| keep(&mut file, *part, *write).unwrap());
+        file.rewind().unwrap();
+        let mut came = 0;
+        again(&mut file, &mut |part, write| {
+            assert_eq!((part, write), writes[came]);
+            came += 1;
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(came, 3);
     }
 
     #[test]

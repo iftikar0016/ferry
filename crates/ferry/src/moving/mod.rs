@@ -11,6 +11,7 @@ mod trial;
 mod wire;
 
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+use std::path::PathBuf;
 use std::process::Command;
 use std::str::FromStr;
 use std::time::Duration;
@@ -19,8 +20,10 @@ use anyhow::{Context as _, Result, anyhow, bail, ensure};
 use base64::Engine as _;
 use base64::prelude::BASE64_URL_SAFE_NO_PAD as URL_SAFE_NO_PAD;
 
-use crate::{cluster, say};
+use crate::cluster::{self, Traces};
+use crate::say;
 use record::{Record, Step};
+use virtax::Client;
 
 /// How often each server asks whether the other is there, and after how long without an answer it is taken for lost.
 const ALIVE: Duration = Duration::from_millis(500);
@@ -64,12 +67,16 @@ pub struct Move {
 /// Which moves to look at, or to end.
 #[derive(clap::Args)]
 pub struct Moves {
-    /// Ends the forwarding of a machine that has moved away, and stops what is left of it here
+    /// Ends the forwarding of a machine that has moved away, and stops what is left of it here. On the new server: when the
+    /// old one is off for good
     #[arg(long, value_name = "MACHINE")]
     end: Option<String>,
     /// Lets a machine go on here again whose new server is lost for good, though it may have run there
     #[arg(long, value_name = "MACHINE")]
     take_back: Option<String>,
+    /// Lets a machine go on here that has all come, and whose old server is lost for good, though it may run there
+    #[arg(long, value_name = "MACHINE")]
+    take_over: Option<String>,
 }
 
 /// What lets one old server send one machine to one new server.
@@ -143,10 +150,11 @@ fn within(range: &str, address: Ipv4Addr) -> bool {
     read().unwrap_or(false)
 }
 
-fn number() -> Result<u32> {
-    let mut bytes = [0; 4];
+fn random() -> Result<u64> {
+    let mut bytes = [0; 8];
     std::io::Read::read_exact(&mut std::fs::File::open("/dev/urandom")?, &mut bytes)?;
-    Ok(u32::from_le_bytes(bytes))
+    // 0 says that there is none.
+    Ok(u64::from_le_bytes(bytes) | 1)
 }
 
 fn from_environment(name: &str) -> Result<String> {
@@ -168,7 +176,7 @@ pub async fn receive(args: Receive) -> Result<()> {
     };
     let (new, old) = (ferry_way::fresh_key(), ferry_way::fresh_key());
     let record = Record {
-        number: number()?,
+        number: (random()? >> 32) as u32,
         old: false,
         step: Step::Waits,
         name: "its old server".to_owned(),
@@ -183,13 +191,26 @@ pub async fn receive(args: Receive) -> Result<()> {
         port_here: None,
         address: None,
         begun: false,
+        who: 0,
+        told: false,
         said: String::new(),
         began: record::now(),
         measured: None,
     };
     record.keep()?;
-    let invitation = Invitation { number: record.number, at, new: ferry_way::public(new), old };
     begin(&record)?;
+    // Nobody is told of an invitation that nobody waits behind.
+    for _ in 0..100 {
+        if Record::read(record.number)?.begun {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    if !Record::read(record.number)?.begun {
+        end_service(record.number);
+        bail!("the line is not laid: is UDP port {} taken, perhaps by another move (`ferry moves`)? `journalctl -u {}` says more", record.port, unit(record.number));
+    }
+    let invitation = Invitation { number: record.number, at, new: ferry_way::public(new), old };
     eprintln!("On the old server, say this with the name of the machine. Whoever has it can send this server one machine:");
     println!("ferry move MACHINE '{invitation}'");
     eprintln!("This server waits. It has to be reached at UDP port {} from there", at.port());
@@ -204,7 +225,10 @@ pub async fn move_(args: Move) -> Result<()> {
     if machine.phase != virtax::Phase::Running {
         bail!("{} does not run", machine.name);
     }
-    ensure!(Record::meant(machine.id.as_str()).is_err(), "{} moves already: see `ferry moves`", machine.name);
+    // Two at once would each take the machine for theirs. This is held until the record stands.
+    let _alone = record::alone()?;
+    let moves_already = |one: &Record| one.old && !matches!(one.step, Step::Over | Step::Stays) && one.machine.as_deref() == Some(machine.id.as_str());
+    ensure!(!Record::all()?.iter().any(moves_already), "{} moves already: see `ferry moves`", machine.name);
     let Invitation { number, at, new, old } = args.to;
     ensure!(Record::read(number).is_err(), "this was used before: say `ferry receive` on the new server again");
     let record = Record {
@@ -223,6 +247,8 @@ pub async fn move_(args: Move) -> Result<()> {
         port_here: None,
         address: None,
         begun: false,
+        who: random()?,
+        told: false,
         said: String::new(),
         began: record::now(),
         measured: None,
@@ -236,30 +262,58 @@ fn unit(number: u32) -> String {
     format!("ferry-move-{number:08x}")
 }
 
-/// Starts the service that does this server's part, apart from this terminal. It is started again whenever it is killed.
+fn unit_file(number: u32) -> PathBuf {
+    PathBuf::from("/etc/systemd/system").join(format!("{}.service", unit(number)))
+}
+
+fn systemd(words: &[&str]) -> Result<()> {
+    let done = Command::new("systemctl").args(words).output();
+    let done = done.context("systemctl does not start, and a move needs systemd to go on when ferry is killed")?;
+    ensure!(done.status.success(), "systemctl {}: {}", words.join(" "), String::from_utf8_lossy(&done.stderr).trim());
+    Ok(())
+}
+
+/// Starts the service that does this server's part, apart from this terminal. It is started again whenever it is killed, and
+/// also when the server is.
 fn begin(record: &Record) -> Result<()> {
     let program = std::env::current_exe()?;
-    let mut command = Command::new("systemd-run");
-    command.args(["--quiet", "--collect", "--unit", &unit(record.number)]);
-    command.arg(format!("--description=ferry moves {}", record.name));
-    for property in ["Restart=on-failure", "RestartSec=50ms", "StartLimitIntervalSec=0", "Type=exec"] {
-        command.args(["-p", property]);
+    let kept: String = ["FERRY_STEPS", "FERRY_MOVES", "FERRY_TRIAL", "FERRY_PROVE"]
+        .iter()
+        .filter_map(|name| Some(format!("Environment={name}={}\n", std::env::var(name).ok()?)))
+        .collect();
+    let text = format!(
+        "[Unit]\nDescription=ferry move {:08x}\nAfter=network-online.target virtax-worker.service\nWants=network-online.target\nStartLimitIntervalSec=0\n\n\
+         [Service]\nType=exec\nExecStart={} {SERVICE} {}\nRestart=on-failure\nRestartSec=50ms\n{kept}\n\
+         [Install]\nWantedBy=multi-user.target\n",
+        record.number,
+        program.display(),
+        record.number
+    );
+    std::fs::write(unit_file(record.number), text).context("the move's service is not written")?;
+    systemd(&["daemon-reload"])?;
+    systemd(&["enable", "--quiet", "--now", &unit(record.number)])
+}
+
+/// Has the service not be started again.
+fn forget_service(number: u32) {
+    let _ = systemd(&["disable", "--quiet", &unit(number)]);
+    let _ = std::fs::remove_file(unit_file(number));
+}
+
+/// Ends a service that could not even begin, and everything of its move.
+fn end_service(number: u32) {
+    let _ = systemd(&["stop", &unit(number)]);
+    if let Ok(mut record) = Record::read(number) {
+        (record.step, record.told) = (Step::Stays, true);
+        let _ = record.keep();
+        clean_up(&record);
     }
-    for kept in ["FERRY_STEPS", "FERRY_MOVES", "FERRY_TRIAL", "FERRY_PROVE"] {
-        if let Ok(value) = std::env::var(kept) {
-            command.arg(format!("--setenv={kept}={value}"));
-        }
-    }
-    let started = command.arg(program).arg(SERVICE).arg(record.number.to_string()).output();
-    let started = started.context("systemd-run does not start, and a move needs it to go on when ferry is killed")?;
-    ensure!(started.status.success(), "the move's service does not start: {}", String::from_utf8_lossy(&started.stderr).trim());
-    Ok(())
 }
 
 /// The service of the move `number`.
 pub fn service(number: u32) -> Result<()> {
     let record = Record::read(number)?;
-    if record.step.is_last() {
+    if record.is_over() {
         clean_up(&record);
         return Ok(());
     }
@@ -277,6 +331,10 @@ pub fn service(number: u32) -> Result<()> {
     });
     // Its threads may still wait for a line that is cut.
     runtime.shutdown_background();
+    if ended.is_err() {
+        // It is started again at once, and what failed may need a moment, such as a cluster that has just been started.
+        std::thread::sleep(Duration::from_secs(1));
+    }
     ended
 }
 
@@ -287,6 +345,7 @@ fn clean_up(record: &Record) {
     (record.own, record.api_key) = ([0; 32], String::new());
     let _ = record.keep();
     let _ = std::fs::remove_file(record.wish());
+    forget_service(record.number);
 }
 
 /// Says what the service says, until the machine has moved or stays.
@@ -312,34 +371,76 @@ async fn follow(number: u32) -> Result<()> {
             () = tokio::time::sleep(Duration::from_millis(100)) => {}
             _ = tokio::signal::ctrl_c(), if !asked => {
                 asked = true;
-                std::fs::write(record.wish(), b"stay")?;
+                record.wished("stay")?;
                 eprintln!("It is asked to stay where it is");
             }
         }
     }
 }
 
+/// The label of what ferry makes in a cluster for the move `number`.
+fn label(number: u32) -> String {
+    format!("move-{number:08x}")
+}
+
+/// Removes everything that ferry has made in the cluster for a move, also what a ferry that was killed did not write down.
+async fn tidy(client: &Client, number: u32) -> Result<()> {
+    let ours = |labels: &std::collections::BTreeMap<String, String>| labels.get("ferry") == Some(&label(number));
+    let mut traces = Traces::new(client);
+    for machine in client.machines().list().await?.iter().filter(|one| ours(&one.labels)) {
+        traces.machine(&machine.id);
+    }
+    for point in client.points().list().await?.iter().filter(|one| ours(&one.labels)) {
+        traces.point(&point.id);
+    }
+    traces.remove().await?;
+    // Those that no machine had yet.
+    let mut traces = Traces::new(client);
+    for disk in client.disks().list().await?.iter().filter(|one| ours(&one.labels)) {
+        traces.disk(&disk.id);
+    }
+    traces.remove().await
+}
+
+/// Leads the machine's packets again when their way is gone, as after a restart of the server.
+fn keep_way(record: &Record) {
+    let line = record.line();
+    let (Some(port), Some(address)) = (&record.port_here, record.address) else { return };
+    if line.has_way() {
+        return;
+    }
+    let led = line.lead(port, address).and_then(|()| line.forward(true)).and_then(|()| if record.old { line.is_gone(true) } else { Ok(()) });
+    if let Err(error) = led {
+        eprintln!("ferry: the machine's packets have no way here yet: {error:#}");
+    }
+}
+
 /// A machine whose move is not over, if there is one.
 pub fn under_way() -> Result<Option<String>> {
-    Ok(Record::all()?.into_iter().find(|one| !one.step.is_last()).map(|one| one.name))
+    Ok(Record::all()?.into_iter().find(|one| !one.is_over()).map(|one| one.name))
 }
 
 pub async fn moves(args: Moves) -> Result<()> {
     if let Some(by) = &args.take_back {
         let record = Record::meant(by)?;
         ensure!(record.old && record.step == Step::Gone, "{by} is not held still here for a server that does not answer");
-        std::fs::write(record.wish(), b"take back")?;
-        return ends(record.number, "it is not taken back yet").await;
+        record.wished("take back")?;
+        return ends(record.number, "it is not taken back yet", |now| now.step == Step::Stays).await;
+    }
+    if let Some(by) = &args.take_over {
+        let record = Record::meant(by)?;
+        ensure!(!record.old && record.step == Step::Ready, "{by} is not held still here for a server that says nothing");
+        record.wished("take over")?;
+        return ends(record.number, "it does not go on yet", |now| now.step == Step::Runs).await;
     }
     if let Some(by) = &args.end {
         let record = Record::meant(by)?;
-        ensure!(record.old, "say this on the old server");
-        ensure!(record.step == Step::Runs, "{by} has not moved yet");
-        std::fs::write(record.wish(), b"end")?;
-        return ends(record.number, "it is not ended yet").await;
+        ensure!(matches!(record.step, Step::Runs | Step::Stays), "{by} has not moved yet");
+        record.wished("end")?;
+        return ends(record.number, "it is not ended yet", Record::is_over).await;
     }
     let mut none = true;
-    for record in Record::all()?.iter().filter(|one| !one.step.is_last()) {
+    for record in Record::all()?.iter().filter(|one| !one.is_over()) {
         none = false;
         println!("{} ({:08x}): {}", record.name, record.number, record.said);
         if record.old && record.step == Step::Runs {
@@ -365,10 +466,10 @@ pub async fn moves(args: Moves) -> Result<()> {
 }
 
 /// Waits until the service has done what was wished.
-async fn ends(number: u32, yet: &str) -> Result<()> {
+async fn ends(number: u32, yet: &str, is_done: impl Fn(&Record) -> bool) -> Result<()> {
     for _ in 0..600 {
         let record = Record::read(number)?;
-        if record.step.is_last() {
+        if is_done(&record) {
             eprintln!("{}", record.said);
             return Ok(());
         }

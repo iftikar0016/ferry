@@ -194,13 +194,17 @@ impl Line {
         ip(&["link", "set", "dev", &name, "up"])?;
         let (tunnel, there, id) = (self.tunnel(), self.there().to_string(), (self.move_ & 0x00ff_ffff).to_string());
         ip(&["link", "add", &tunnel, "type", "geneve", "id", &id, "remote", &there])?;
-        ip(&["link", "set", "dev", &tunnel, "mtu", MACHINES, "up"])
+        ip(&["link", "set", "dev", &tunnel, "mtu", MACHINES])?;
+        ip(&["link", "set", "dev", &tunnel, "up"])
     }
 
     /// Whether the line is there.
     #[must_use]
     pub fn is_laid(&self) -> bool {
-        [self.device(), self.tunnel()].iter().all(|device| number_of(device).is_ok())
+        // The tunnel is set up last. One that ferry was killed over is there, but not up.
+        let flags = std::fs::read_to_string(format!("/sys/class/net/{}/flags", self.tunnel())).unwrap_or_default();
+        let is_up = u32::from_str_radix(flags.trim().trim_start_matches("0x"), 16).is_ok_and(|flags| flags & 1 == 1);
+        is_up && number_of(&self.device()).is_ok()
     }
 
     fn take_away_devices(&self) {

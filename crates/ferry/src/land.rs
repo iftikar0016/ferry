@@ -380,7 +380,7 @@ impl Landing<'_> {
     async fn empty(&self, traces: &mut Traces) -> Result<Machine> {
         let carried = &self.bill.head.machine;
         let nets = carried.nets.iter().map(|net| egress::net(net, &self.network)).collect::<Result<_>>()?;
-        let asked = Empty { client: self.client, here: self.here, carried, disks: self.name, nets };
+        let asked = Empty { client: self.client, here: self.here, carried, disks: self.name, label: "land", nets };
         asked.ask(&format!("{}-empty", self.name), traces).await
     }
 
@@ -529,8 +529,9 @@ pub struct Empty<'a> {
     pub client: &'a Client,
     pub here: &'a Worker,
     pub carried: &'a ferry_bill::Machine,
-    /// What its disks are called.
+    /// What its disks are called, and the label by which all of it is known for ferry's.
     pub disks: &'a str,
+    pub label: &'a str,
     pub nets: Vec<virtax::Net>,
 }
 
@@ -546,7 +547,7 @@ impl Empty<'_> {
                 .disks()
                 .create(Bytes::new(block.size))
                 .name(self.disks)
-                .label("ferry", "land")
+                .label("ferry", self.label)
                 .wait();
             let lacks = format!("the cluster finds no room for a disk of {}", say::size(block.size));
             let disk = cluster::within(cluster::MAKING, &lacks, making).await?;
@@ -572,7 +573,7 @@ impl Empty<'_> {
         macro_rules! shaped {
             ($creating:expr) => {{
                 let mut creating =
-                    $creating.name(name).label("ferry", "land").on(&self.here.name);
+                    $creating.name(name).label("ferry", self.label).on(&self.here.name);
                 for block in blocks {
                     creating = creating.block(block);
                 }

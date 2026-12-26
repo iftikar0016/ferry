@@ -64,12 +64,13 @@ pub enum Old {
     /// All of the machine was sent, and it is held still. The state it goes on with follows. For tests, `proof` holds the
     /// fingerprints of its memory and of its disks.
     Last { proof: Vec<String> },
-    /// The machine is the new server's from now on: it goes on there.
-    Go,
+    /// The machine is the new server's from now on: it goes on there. `who` is the token of the offer, here and below: an
+    /// invitation can be used a second time, by mistake, and that must do nothing to the machine that came by the first.
+    Go { who: u64 },
     /// The move does not happen.
-    Stay,
+    Stay { who: u64 },
     /// The old server sends nothing on any more.
-    Over,
+    Over { who: u64 },
     /// Nothing, but it is there.
     Alive,
 }
@@ -87,6 +88,8 @@ pub enum New {
     Runs,
     /// It never ran there and never will.
     Never(String),
+    /// It has heard that nothing is sent on any more.
+    Over,
     Alive,
 }
 
@@ -94,6 +97,8 @@ pub enum New {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Offer {
     pub version: u32,
+    /// Drawn for this one move by its old server.
+    pub who: u64,
     pub machine: Machine,
     /// The address its card has, and the range of addresses its network had, when that had one of its own.
     pub address: Ipv4Addr,
@@ -244,13 +249,13 @@ mod tests {
         let sent = sends.frame(&Frame { kind: Kind::Disk, part: 3, at: 1 << 40, size: FRAME as u32 }, &presses).unwrap();
         assert!(sent < 1000);
         sends.whole(Kind::State, &does_not).unwrap();
-        sends.say(&Old::Go).unwrap();
+        sends.say(&Old::Go { who: 5 }).unwrap();
         sends.mark(9).unwrap();
         let mut holds = Vec::new();
         let frame = reads.frame(&mut holds).unwrap();
         assert_eq!((frame.kind, frame.part, frame.at, holds), (Kind::Disk, 3, 1 << 40, presses));
         assert_eq!(reads.whole(Kind::State).unwrap(), does_not);
-        assert_eq!(reads.words::<Old>().unwrap(), Old::Go);
+        assert_eq!(reads.words::<Old>().unwrap(), Old::Go { who: 5 });
         reads.mark(9).unwrap();
     }
 

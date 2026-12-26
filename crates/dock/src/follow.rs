@@ -23,6 +23,8 @@ const SECTOR: u64 = 512;
 const VERSION: u16 = 1;
 const ENTRIES: usize = 32;
 const ENTRY: usize = 24;
+/// What is said when something of a log cannot be read any more. The move is given up then, and the machine stays.
+const GONE: &str = "a part of a disk's log was gone before it was read; try again";
 
 /// One write, in the order the machine made them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -175,6 +177,8 @@ impl Follow {
             // all of it is read. That there is a newer one alone says nothing: it is made while the older is written to.
             let newer = log.newer(&self.root, &self.disk)?;
             bytes += log.more(&mut take)?;
+            // Where a layer that was ended has its end is written down: all up to there has to have been read.
+            ensure!(newer.is_none() || log.ended().is_none_or(|end| log.at >= end), "{GONE}");
             match newer {
                 Some(newer) => *log = newer,
                 None => return Ok(bytes),
@@ -220,8 +224,20 @@ impl Log {
         Ok(Some(Self { number, folder, tag: tag(name), segment, at: BLOCK, sequence: 0, files: BTreeMap::new() }))
     }
 
-    /// Whether a later part of the log goes on from a batch that was never read here: then what lies between is gone.
+    /// Where the layer was ended, if it was and that is written down.
+    fn ended(&self) -> Option<u64> {
+        let record = fs::read(self.folder.join("frozen")).ok()?;
+        (record.len() == 28 && is_whole(&record) && word(&record, 8) == self.tag).then(|| word(&record, 16))
+    }
+
+    /// Whether something that comes next in the log was there and is not any more. A worker that is short of room removes
+    /// parts that are in the pool as well, and first writes down up to where.
     fn has_gone_on(&mut self) -> Result<bool> {
+        let record = fs::read(self.folder.join("layer")).context("a disk's log is gone")?;
+        ensure!(is_a(&record, b"VXLL"), "the record of a disk's log is damaged");
+        if word(&record, 24) > self.at && self.ended().is_none_or(|end| self.at < end) {
+            return Ok(true);
+        }
         let last = fs::read_dir(&self.folder)?.flatten().filter_map(|entry| entry.file_name().to_str()?.parse().ok()).max();
         let Some(last) = last.filter(|last: &u64| *last > self.at / self.segment) else { return Ok(false) };
         let mut head = vec![0; BLOCK as usize];
@@ -291,7 +307,7 @@ impl Log {
                 batch = self.batch(at)?;
             }
             let Some((head, holds)) = batch else {
-                ensure!(!self.has_gone_on()?, "a part of a disk's log was gone before it was read; try again");
+                ensure!(!self.has_gone_on()?, "{GONE}");
                 return Ok(bytes);
             };
             let mut from = 0;
@@ -499,6 +515,36 @@ mod tests {
         kept.batch(1, BLOCK, 0, &[Written::Bytes(0, &[1; 512])]);
         kept.batch(1, SEGMENT + BLOCK, 1, &[Written::Bytes(0, &[2; 512])]);
         fs::remove_file(folder.join("0")).unwrap();
+        assert!(follow.more(|_| Ok(())).is_err());
+    }
+
+    #[test]
+    fn a_layer_whose_parts_are_all_gone_is_not_taken_for_one_without_news() {
+        let kept = Kept::new("dropped");
+        let mut follow = captured(&kept, &[1]);
+        let folder = kept.layer(1);
+        kept.batch(1, BLOCK, 0, &[Written::Bytes(0, &[1; 512])]);
+        let end = kept.batch(1, 3 * BLOCK, 1, &[Written::Bytes(0, &[2; 512])]);
+        fs::remove_file(folder.join("0")).unwrap();
+        // Up to where it is gone, as virtax writes it down.
+        let gone = |up_to: u64| {
+            let mut record = fs::read(folder.join("layer")).unwrap();
+            record.truncate(record.len() - 4);
+            record[24..32].copy_from_slice(&up_to.to_le_bytes());
+            fs::write(folder.join("layer"), sealed(record)).unwrap();
+        };
+        gone(SEGMENT);
+        assert!(follow.more(|_| Ok(())).is_err());
+
+        // The same when the next layer has begun, and when nothing says that a part is gone but where the layer ended.
+        kept.layer(2);
+        kept.batch(2, BLOCK, 0, &[Written::Bytes(0, &[3; 512])]);
+        assert!(follow.more(|_| Ok(())).is_err());
+        gone(0);
+        let mut ended = b"VXPU\x01\0\0\0".to_vec();
+        ended.extend_from_slice(&tag("dsk_a.1").to_le_bytes());
+        ended.extend_from_slice(&end.to_le_bytes());
+        fs::write(folder.join("frozen"), sealed(ended)).unwrap();
         assert!(follow.more(|_| Ok(())).is_err());
     }
 

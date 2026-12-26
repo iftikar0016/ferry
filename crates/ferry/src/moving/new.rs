@@ -19,15 +19,15 @@ use virtax::{Client, MachineId, NetworkId, Phase};
 
 use super::record::{Record, Step};
 use super::wire::{self, CARRIERS, Kind, New, Offer, Old, Reads, Sends, both};
-use super::{LOST, trial};
+use super::{ALIVE, LOST, trial};
 use crate::cluster::{self, Traces};
 use crate::land::{Empty, write_whole};
 use crate::{egress, say};
 
 /// How long the cluster is given to let the machine go on.
 const RESUMING: Duration = Duration::from_secs(60);
-/// How long the old server is given to ask what became of a machine that did not come.
-const HEARING: Duration = Duration::from_secs(30);
+/// How long the old server may be silent before somebody here is told what can be done without it.
+const SILENT: Duration = Duration::from_secs(30);
 
 /// Does what is left of the move, from whatever step it was at, and ends when nothing is.
 pub async fn go_on(mut record: Record) -> Result<()> {
@@ -36,59 +36,80 @@ pub async fn go_on(mut record: Record) -> Result<()> {
     if !line.is_laid() {
         line.lay(&record.ends())?;
     }
+    if !record.begun {
+        record.begun = true;
+        record.keep()?;
+    }
     if record.step == Step::Copies {
         // It was killed while the machine came. Of what came nothing ran, and the old server still has it.
         give_up(&mut record, "ferry was ended here while the machine came").await?;
-    }
-    if record.step == Step::Go {
-        let client = cluster::connect().await?;
-        runs(&mut record, &client).await?;
     }
     let listener = TcpListener::bind((line.here(), wire::PORT)).context("cannot listen on the line")?;
     listener.set_nonblocking(true)?;
     let mut since = Instant::now();
     loop {
+        // Whatever went wrong before: a machine that is this server's goes on, with the old server or without it.
+        if record.step == Step::Go {
+            runs(&mut record).await?;
+        }
+        if record.step == Step::Runs {
+            super::keep_way(&record);
+        }
         let stream = loop {
-            if record.step == Step::Waits && record.wish().exists() {
-                record.now(Step::Stays, "Nothing was received")?;
+            wishes(&mut record).await?;
+            if record.is_over() {
                 super::clean_up(&record);
                 return Ok(());
             }
-            // The old server may still want to hear that nothing ran here. It has the machine either way.
-            if record.step == Step::Stays && since.elapsed() > HEARING {
-                super::clean_up(&record);
-                return Ok(());
+            if record.step == Step::Ready && since.elapsed() > SILENT {
+                record.say(format!(
+                    "{0} is here, held still, and the old server says nothing. It may have let it go on there. If that server is lost for good, let it go on here with `ferry moves --take-over {0}`",
+                    record.name
+                ));
+                since = Instant::now() + Duration::from_secs(600);
             }
             match listener.accept() {
                 Ok((stream, _)) => break stream,
                 Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
                     // Before the machine is here every moment counts; after that nobody is in a hurry.
-                    let pause = if matches!(record.step, Step::Runs | Step::Waits) { 200 } else { 20 };
+                    let pause = if record.step == Step::Ready { 20 } else { 200 };
                     tokio::time::sleep(Duration::from_millis(pause)).await;
                 }
                 Err(error) => return Err(error.into()),
             }
         };
         stream.set_nonblocking(false)?;
-        since = Instant::now();
         let (sends, reads) = both(stream, LOST)?;
-        match visit(&mut record, &listener, sends, reads).await {
-            Ok(()) => {}
-            Err(error) if record.step == Step::Copies => {
-                give_up(&mut record, &format!("{error:#}")).await?;
-            }
-            // The line was cut, or the old server has nothing to say now. It comes again.
-            Err(_) => {}
+        // An error is a line that was cut, or an old server that has nothing to say now. It comes again.
+        let visited = visit(&mut record, &listener, sends, reads).await;
+        since = Instant::now();
+        if record.step == Step::Copies {
+            let why = visited.err().map_or_else(|| "the old server said no more".to_owned(), |error| format!("{error:#}"));
+            give_up(&mut record, &why).await?;
         }
-        if record.step == Step::Over {
-            super::clean_up(&record);
-            return Ok(());
+    }
+}
+
+/// What somebody here has asked for with `ferry moves`, or with Ctrl-C while nothing had come yet.
+async fn wishes(record: &mut Record) -> Result<()> {
+    match record.step {
+        Step::Waits if record.is_wished("stay") => {
+            record.told = true;
+            record.now(Step::Stays, "Nothing was received")
         }
-        // A move that did not happen is remembered until the old server has heard it.
-        if record.step == Step::Stays && record.said.starts_with("heard") {
-            super::clean_up(&record);
-            return Ok(());
+        Step::Ready if record.is_wished("take over") => {
+            record.now(Step::Go, format!("{} is this server's now: somebody here said so", record.name))?;
+            runs(record).await
         }
+        Step::Runs if record.is_wished("end") => {
+            record.line().forward(false).ok();
+            record.now(Step::Over, format!("{} has nothing at its old place any more", record.name))
+        }
+        Step::Stays if record.is_wished("end") => {
+            record.told = true;
+            record.keep()
+        }
+        _ => Ok(()),
     }
 }
 
@@ -99,6 +120,7 @@ async fn visit(record: &mut Record, listener: &TcpListener, mut sends: Sends, mu
         match (words, record.step) {
             (Old::Alive, _) => sends.say(&New::Alive)?,
             (Old::Offer(offer), Step::Waits) => {
+                record.who = offer.who;
                 record.now(Step::Copies, format!("{} comes from {}", offer.machine.name, record.name))?;
                 record.name.clone_from(&offer.machine.name);
                 record.keep()?;
@@ -110,41 +132,53 @@ async fn visit(record: &mut Record, listener: &TcpListener, mut sends: Sends, mu
                 }
                 sends.say(&New::Ready)?;
             }
-            (Old::Go, Step::Ready | Step::Go | Step::Runs) => {
-                if record.step != Step::Runs {
-                    // Written before anything runs: a ferry that is killed from here on lets the machine go on all the same.
+            // Whatever is here came by the first use, and nobody else has a say in it.
+            (Old::Offer(_), _) => sends.say(&New::Refuse("this was used before: say `ferry receive` there again".to_owned()))?,
+            (Old::Stay { .. }, Step::Waits) => sends.say(&New::Never("nothing has come yet".to_owned()))?,
+            (Old::Go { who } | Old::Stay { who } | Old::Over { who }, _) if who != record.who => {
+                sends.say(&New::Never("another machine has come by this".to_owned()))?;
+            }
+            (Old::Go { .. }, Step::Ready | Step::Go | Step::Runs | Step::Over) => {
+                if record.step == Step::Ready {
                     trial::at("new-told", &record.line());
+                    // Written before anything runs: a ferry that is killed from here on lets the machine go on all the same.
                     record.now(Step::Go, format!("{} is this server's now", record.name))?;
-                    let client = cluster::connect().await?;
-                    runs(record, &client).await?;
+                }
+                if record.step == Step::Go {
+                    runs(record).await?;
                 }
                 sends.say(&New::Runs)?;
             }
-            (Old::Stay, Step::Go | Step::Runs) => bail!("the old server takes back what it gave away"),
-            (Old::Stay | Old::Go | Old::Offer(_), _) => {
-                if !matches!(record.step, Step::Stays | Step::Waits) {
+            // Somebody has taken it back there, though it runs here.
+            (Old::Stay { .. }, Step::Go | Step::Runs | Step::Over) => sends.say(&New::Runs)?,
+            (Old::Stay { .. } | Old::Go { .. }, _) => {
+                if record.step != Step::Stays {
                     give_up(record, "the old server keeps the machine").await?;
                 }
                 sends.say(&New::Never(record.said.clone()))?;
-                if record.step == Step::Stays {
-                    record.now(Step::Stays, format!("heard: {}", record.said))?;
-                    return Ok(());
-                }
-            }
-            (Old::Over, Step::Runs) => {
-                record.now(Step::Over, format!("{} has nothing at its old place any more", record.name))?;
+                record.told = true;
+                record.keep()?;
                 return Ok(());
             }
-            (Old::Over | Old::Last { .. } | Old::Carrier { .. }, _) => bail!("the old server says something out of turn"),
+            (Old::Over { .. }, Step::Runs | Step::Over) => {
+                sends.say(&New::Over)?;
+                record.now(Step::Over, format!("{} has nothing at its old place any more", record.name))?;
+                // The answer goes over a line that is taken away next.
+                tokio::time::sleep(Duration::from_secs(2)).await;
+                return Ok(());
+            }
+            (Old::Over { .. } | Old::Last { .. } | Old::Carrier { .. }, _) => bail!("the old server says something out of turn"),
         }
     }
 }
 
 /// Lets the machine go on. It is asked for as often as it takes: nobody else runs it, and nobody will.
-async fn runs(record: &mut Record, client: &Client) -> Result<()> {
+async fn runs(record: &mut Record) -> Result<()> {
+    let client = cluster::connect().await?;
     let id = MachineId::from(record.machine.clone().context("no machine was made for it")?);
     // What it sends belongs to what began at its old place, unless it begins here.
-    record.line().forward(true)?;
+    super::keep_way(record);
+    let _ = record.line().forward(true);
     loop {
         let machine = client.machine(&id);
         let resumed = tokio::time::timeout(RESUMING, machine.resume().wait()).await;
@@ -165,16 +199,10 @@ async fn runs(record: &mut Record, client: &Client) -> Result<()> {
     Ok(())
 }
 
-/// Removes what was made for a machine that does not come.
+/// Removes everything that was made for a machine that does not come.
 async fn give_up(record: &mut Record, why: &str) -> Result<()> {
-    if let Some(id) = &record.machine {
-        let client = cluster::connect().await?;
-        let mut traces = Traces::new(&client);
-        traces.machine(&MachineId::from(id.clone()));
-        if client.machine(id.as_str()).get().await.is_ok() {
-            traces.remove().await.context("what was made for the machine is not removed")?;
-        }
-    }
+    ensure!(matches!(record.step, Step::Copies | Step::Ready), "the machine is this server's, and stays");
+    super::tidy(&cluster::connect().await?, record.number).await.context("what was made for the machine is not removed")?;
     record.now(Step::Stays, why)
 }
 
@@ -210,7 +238,7 @@ async fn receive(
     let mut dock = Dock::open().await?;
     let mut traces = Traces::new(&client);
     let name = offer.machine.name.clone();
-    let asked = Empty { client: &client, here: &here, carried: &offer.machine, disks: &name, nets };
+    let asked = Empty { client: &client, here: &here, carried: &offer.machine, disks: &name, label: &super::label(record.number), nets };
     let came = async {
         let machine = asked.ask(&name, &mut traces).await?;
         record.machine = Some(machine.id.to_string());
@@ -253,10 +281,20 @@ async fn receive(
             })?;
             record.say(format!("proved: the memory and {} disk came byte for byte", disks.len()));
         }
-        for disk in place.disks {
-            disk.into_inner().map_err(|_| anyhow!("a thread that wrote the disk died"))?.close().await?;
+        let settling = async {
+            for disk in place.disks {
+                disk.into_inner().map_err(|_| anyhow!("a thread that wrote the disk died"))?.close().await?;
+            }
+            dock.settle(&held, state::without(&state, &empty)?, assets.as_ref()).await
+        };
+        // The old server holds the machine still meanwhile, and gives up when it hears nothing.
+        tokio::pin!(settling);
+        loop {
+            tokio::select! {
+                settled = &mut settling => break settled?,
+                () = tokio::time::sleep(ALIVE) => sends.say(&New::Alive)?,
+            }
         }
-        dock.settle(&held, state::without(&state, &empty)?, assets.as_ref()).await?;
         Ok(machine.id)
     }
     .await;
@@ -446,7 +484,7 @@ async fn last(sends: &mut Sends, reads: &mut Reads) -> Result<(Vec<u8>, Vec<Stri
             match reads.words()? {
                 Old::Alive => sends.say(&New::Alive)?,
                 Old::Last { proof } => return Ok((reads.whole(Kind::State)?, proof)),
-                Old::Stay => bail!("the old server keeps the machine"),
+                Old::Stay { .. } => bail!("the old server keeps the machine"),
                 _ => bail!("the old server says something out of turn"),
             }
         }
@@ -489,8 +527,64 @@ impl Together {
 
 #[cfg(test)]
 mod tests {
-    use super::Together;
-    use std::sync::Arc;
+    use super::*;
+    use crate::moving::record::sample;
+
+    /// What the new server answers in this state, one word after the other, and how it stands then.
+    fn answers(mut record: Record, asked: Vec<Old>) -> (Vec<New>, Record) {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let there = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+        let (here, _) = listener.accept().unwrap();
+        let asks = std::thread::spawn(move || {
+            let (mut sends, mut reads) = both(there, Duration::from_secs(5)).unwrap();
+            let ask = |old| {
+                sends.say(&old).unwrap();
+                reads.words().unwrap()
+            };
+            asked.into_iter().map(ask).collect()
+        });
+        let (sends, reads) = both(here, Duration::from_secs(5)).unwrap();
+        let runtime = tokio::runtime::Builder::new_multi_thread().enable_all().build().unwrap();
+        // It ends with an error when the other end closes.
+        let _ = runtime.block_on(visit(&mut record, &listener, sends, reads));
+        (asks.join().unwrap(), record)
+    }
+
+    fn offer(who: u64) -> Old {
+        Old::Offer(Box::new(Offer {
+            version: wire::VERSION,
+            who,
+            machine: ferry_bill::Machine::default(),
+            address: "10.64.7.2".parse().unwrap(),
+            range: None,
+            card: "eth0".to_owned(),
+            disks: Vec::new(),
+            memory: 0,
+            assets: String::new(),
+        }))
+    }
+
+    #[test]
+    fn a_machine_that_came_is_not_touched_by_a_second_use_of_its_invitation() {
+        for step in [Step::Ready, Step::Go, Step::Runs, Step::Over] {
+            let mut record = sample(40 + step as u32, step);
+            (record.old, record.who) = (false, 5);
+            let (said, after) = answers(record, vec![offer(6), Old::Stay { who: 6 }, Old::Go { who: 6 }, Old::Over { who: 6 }]);
+            assert!(matches!(said[0], New::Refuse(_)), "{step:?}: {said:?}");
+            assert!(said[1..].iter().all(|word| matches!(word, New::Never(_))), "{step:?}: {said:?}");
+            assert_eq!((after.step, after.who, after.told), (step, 5, false));
+        }
+    }
+
+    #[test]
+    fn a_machine_that_runs_here_is_not_given_up_because_the_old_server_took_it_back() {
+        for step in [Step::Go, Step::Runs] {
+            let mut record = sample(50 + step as u32, step);
+            (record.old, record.who) = (false, 5);
+            let (said, after) = answers(record, vec![Old::Stay { who: 5 }]);
+            assert_eq!((said, after.step), (vec![New::Runs], step));
+        }
+    }
 
     #[test]
     fn nobody_waits_for_a_thread_that_failed() {
