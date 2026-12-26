@@ -16,7 +16,7 @@ def seen(server):
     return None
 one, two = seen('stun.l.google.com:19302'), seen('stun.cloudflare.com:3478'); print(me, 'is seen as', one, two, 'from port', port, '- the same for both' if one == two else '- different: a path is unlikely', flush=True)
 json.dump({'at': one, 'more': json.loads(os.environ.get('MORE', '{}'))}, open(f'/tmp/{me}.json', 'w'))
-run = os.environ['GITHUB_RUN_ID']; open('/tmp/ready', 'w').write('1')
+run = os.environ['GITHUB_RUN_ID']; open(os.environ.get('READY', '/tmp/ready'), 'w').write('1')
 end = time.time() + 900; there = None
 while time.time() < end and not there:
     s.sendto(b'\0', ('8.8.8.8', 9)) # keeps the translation alive
@@ -36,4 +36,4 @@ while time.time() < end:
             if d.endswith(b'heard'): since = since or time.time()
     except OSError: pass
     if since and time.time() - since > 3: break
-print('a path both ways' if since else 'no path', flush=True); json.dump({'to': to, 'port': port, 'more': there['more']}, open('/tmp/path.json', 'w')); sys.exit(0 if since else 1)
+print('a path both ways' if since else 'no path', flush=True); json.dump({'to': to, 'port': port, 'more': there['more']}, open(os.environ.get('FOUND', '/tmp/path.json'), 'w')); sys.exit(0 if since else 1)
