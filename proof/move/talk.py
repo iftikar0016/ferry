@@ -21,7 +21,10 @@ if sys.argv[1]=='serve':
                 c.sendall(struct.pack('!Q',i)*8192); i+=1; time.sleep(.004)
         except Exception: pass
     def out():   # a connection the machine opened itself
-        s=socket.create_connection((sys.argv[2] if len(sys.argv)>2 else '10.9.0.2',9000)); h=hashlib.sha256(); i=0
+        while True:   # until somebody listens there
+            try: s=socket.create_connection((sys.argv[2] if len(sys.argv)>2 else '10.9.0.2',9000),5); s.settimeout(None); break
+            except OSError: time.sleep(.5)
+        h=hashlib.sha256(); i=0
         while True:
             d=str(i).encode().zfill(40); s.sendall(d); h.update(d); 
             if rx(s,32)!=h.digest(): raise SystemExit('wrong')
@@ -40,7 +43,7 @@ def take(l):
         while time.time()<end:
             c.settimeout(PATIENCE); d=rx(c,40); assert int(d)==r['n'],'wrong'; h.update(d); c.sendall(h.digest()); r['n']+=1; r['gap']=max(r['gap'],time.time()-t); t=time.time()
     except Exception as e: r['why']=repr(e)
-l=socket.socket(); l.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1); l.bind(('0.0.0.0',9000)); l.listen(4); T=[threading.Thread(target=take,args=(l,))]
+l=socket.socket(); l.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1); l.bind(('0.0.0.0',9000)); l.listen(4); T=[threading.Thread(target=take,args=(l,),daemon=True)]
 def chat(k):
     r={'kind':'chat','n':0,'gap':0,'why':None}; res.append(r)
     try:
@@ -56,11 +59,12 @@ def bulk(k):
             d=rx(s,65536); assert d==struct.pack('!Q',r['n'])*8192,'wrong'; r['n']+=1; r['gap']=max(r['gap'],time.time()-t); t=time.time()
     except Exception as e: r['why']=repr(e)
 time.sleep(.2)
-T+=[threading.Thread(target=chat,args=(k,)) for k in range(20)]+[threading.Thread(target=bulk,args=(k,)) for k in range(3)]
-[t.start() for t in T]; [t.join(secs+PATIENCE+2) for t in T]
+T+=[threading.Thread(target=chat,args=(k,),daemon=True) for k in range(20)]+[threading.Thread(target=bulk,args=(k,),daemon=True) for k in range(3)]
+[t.start() for t in T]; [t.join(max(0,end+PATIENCE+2-time.time())) for t in T]
 late=None
 try: s=socket.create_connection((host,P[0]),3); late='ok'
 except Exception as e: late=repr(e)
 for kind in ('chat','bulk','outward'):
     q=[r for r in res if r['kind']==kind]; print(f"{kind:8} {len(q):2} open, {sum(r['why'] is not None for r in q)} broke, {sum(r['n'] for r in q)} answers, longest wait {max([r['gap'] for r in q] or [0]):.2f} s", {r['why'] for r in q if r['why']} or '')
 print('a new connection to the old address:',late)
+sys.stdout.flush(); os._exit(0)
