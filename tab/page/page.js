@@ -38,7 +38,7 @@ function begin(tries = 0) {
     clearTimeout(late);
     if (here || one !== worker) return;
     one.terminate();
-    if (tries === 12) return heard.failed({ why });
+    if (tries === 12) return heard.failed({ why: "The page's own files do not come. It may help to wait a moment first.", title: "Your connection broke off" });
     notes.push(["another worker", Math.round(performance.now())]);
     kept(`worker.js?${tries + 1}`, "machine.js", "inside.js").then(() => begin(tries + 1));
   };
@@ -367,9 +367,9 @@ const heard = {
   note: ({ words }) => console.debug(words),
   went: ({ words: [at, ...words] }) => notes.push([...words, Math.round(at - performance.timeOrigin)]),
   off: () => { $("line").textContent = "The machine switched itself off. Load the page again to have it as it was taken."; $("speed").textContent = "off"; },
-  failed: ({ why, where }) => {
+  failed: ({ why, where, title = "The machine cannot go on here" }) => {
     if (where) console.error(where);
-    $("name").textContent = "The machine cannot go on here"; $("line").textContent = ""; $("facts").hidden = !whole; waits.start = false; waits.piece = 0; waits.sites.clear(); view("What happened", message("The machine cannot go on here", why, true, true)); },
+    $("name").textContent = title; $("line").textContent = ""; $("facts").hidden = !whole; waits.start = false; waits.piece = 0; waits.sites.clear(); view("What happened", message(title, why, true, true)); },
 };
 if (!lacking.length) begin();
 window.ferry = { output, order, listening, asks, notes, wanted };
