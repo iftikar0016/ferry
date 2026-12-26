@@ -165,9 +165,11 @@ async function serves() {
   if (!("serviceWorker" in navigator)) throw new Error("this browser lets no page answer for a web server");
   served ??= (async () => {
     const script = new URL(`inside-worker.js${helper ? `?${helper}` : ""}`, import.meta.url).href;
-    await navigator.serviceWorker.register(script, { scope: `${base}/` });
-    await navigator.serviceWorker.ready;
-    for (const end = performance.now() + 5000; navigator.serviceWorker.controller?.scriptURL !== script && (!navigator.serviceWorker.controller || performance.now() < end); ) await new Promise((is) => { navigator.serviceWorker.addEventListener("controllerchange", is, { once: true }); setTimeout(is, 200); });
+    // Until 0.3.0 it stood over the whole page.
+    for (const old of await navigator.serviceWorker.getRegistrations()) if (old.scope === `${base}/`) await old.unregister();
+    const stands = await navigator.serviceWorker.register(script, { scope: `${base}/~/` });
+    for (const end = performance.now() + 10000; !(stands.active?.scriptURL === script && stands.active.state === "activated"); await new Promise((is) => setTimeout(is, 50)))
+      if (performance.now() > end) throw new Error("the browser does not start what answers for the machine's web servers");
   })();
   return served;
 }
