@@ -11,6 +11,10 @@ jobs:
       - uses: actions/cache@v4
         with: { path: "~/.cargo/registry\ntarget", key: "move-${{ github.sha }}", restore-keys: move- }
       - run: sudo apt-get install -y -qq musl-tools > /dev/null && rustup target add x86_64-unknown-linux-musl && cargo build --release --target x86_64-unknown-linux-musl --bin ferry && cp target/x86_64-unknown-linux-musl/release/ferry .
+      # The line and the packet programs alone, without virtax: on one computer, with a machine that is only a program.
+      - run: |
+          cargo build --release --target x86_64-unknown-linux-musl -p ferry-way --example ends; sudo modprobe -a wireguard geneve sch_plug sch_netem || true
+          sudo ENDS=$PWD/target/x86_64-unknown-linux-musl/release/examples/ends proof/move/model.sh forward 1.5 2>&1 | tee /tmp/model; grep -c ' 0 broke' /tmp/model | grep -qx 3; grep -q 'the old one is not heard' /tmp/model; grep -q 'when they have ended: 0 open' /tmp/model
       - uses: actions/upload-artifact@v4
         with: { name: ferry, path: ferry, retention-days: 3 }
   two:
