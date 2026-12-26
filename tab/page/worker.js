@@ -448,8 +448,11 @@ async function open({ base, name, key, sparing, soon = [] }) {
     }
     await more;
   })().catch((error) => went("the second look", error.message));
-  // Piece by piece, each waited for by itself, the same would take many times as long on a slow line.
+  // The machine rests meanwhile, unless someone types: whatever it touches now it would have to wait for piece by piece, and
+  // nothing else comes over a line while it does.
+  if (!typed) rested = performance.now();
   await later;
+  goesOn();
   say("settled");
   for (const more of small.slice(2)) await more();
   // Then the rest, so that nothing holds the machine up any more, when the line is fast and the machine not too large.
@@ -466,9 +469,19 @@ let rests = 0, busy = 0, turning = false;
 const soon = () => { if (!turning) { turning = true; turn.port2.postMessage(0); } };
 turn.port1.onmessage = () => { turning = false; loop(); };
 
+/// Since when the machine rests, or 0; and whether anyone has asked something of it since its shell opened.
+let rested = 0, typed = false;
+/** Its time stood still as well: its timers must not all come due at once. */
+function goesOn() {
+  if (!rested) return;
+  machine.stood += performance.now() - rested;
+  rested = 0;
+  soon();
+}
+
 function loop() {
   clearTimeout(rests);
-  if (off) return;
+  if (off || rested) return;
   try {
     const since = performance.now() - machine.stood, rest = machine._ferry_run(12);
     busy += performance.now() - machine.stood - since;
@@ -518,4 +531,8 @@ const does = {
   send: ({ id, bytes }) => tunnels.get(id)?.send(bytes),
   hang: ({ id }) => { tunnels.get(id)?.stop(); tunnels.delete(id); },
 };
-onmessage = ({ data }) => { does[data.does]?.(data); if (data.does !== "open") wake(); };
+onmessage = ({ data }) => {
+  if (["type", "typed", "tunnel", "stop"].includes(data.does) || (data.does === "run" && spoke)) { typed = true; goesOn(); }
+  does[data.does]?.(data);
+  if (data.does !== "open") wake();
+};
