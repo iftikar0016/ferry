@@ -3,10 +3,11 @@
 //! Virtax's storage server keeps a disk in layers. What is written goes into the newest one, whose file is a log: each
 //! batch of writes is added at its end with a number and checksums, and nothing in it is ever written over. The format is
 //! virtax's own (`worker/storage/src/engine/format.rs`), given out under the MIT licence. Ferry only reads these files.
-//! A disk's layers are called after it and the moment they were made, in nanoseconds. All that is written after a moment is in what comes after the
-//! end that the newest log had then, and in the layers that were made later.
+//! A capture ends the newest layer and begins another, which is called after the disk and that moment. So what is written
+//! after a capture is all in the layer that begins with it, and in those that later captures begin. A layer that nobody has
+//! written to is not replaced by a capture: then all of it was written after.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::fs::{self, File};
 use std::io::ErrorKind;
 use std::os::unix::fs::FileExt as _;
@@ -36,7 +37,36 @@ pub enum Written<'a> {
 pub struct Follow {
     root: PathBuf,
     disk: String,
-    log: Log,
+    log: Option<Log>,
+    /// Layers of a name of their own that one of them may be this disk's, as long as it has none that is called after it.
+    nameless: Vec<Log>,
+}
+
+/// The layers a worker had at one moment.
+pub struct Before {
+    root: PathBuf,
+    names: HashSet<String>,
+}
+
+impl Before {
+    /// Looks at them now, before a capture.
+    ///
+    /// # Errors
+    ///
+    /// When virtax keeps its disks in a way ferry does not know.
+    pub fn look() -> Result<Self> {
+        Self::within(Path::new(LAYERS))
+    }
+
+    fn within(root: &Path) -> Result<Self> {
+        Ok(Self { root: root.to_owned(), names: folders(root)?.into_iter().collect() })
+    }
+}
+
+fn folders(root: &Path) -> Result<Vec<String>> {
+    let entries = fs::read_dir(root)
+        .with_context(|| format!("this virtax keeps its disks in a way ferry does not know: no {}", root.display()))?;
+    Ok(entries.flatten().filter_map(|entry| entry.file_name().into_string().ok()).collect())
 }
 
 struct Log {
@@ -80,41 +110,48 @@ fn escaped(name: &str) -> String {
         .collect()
 }
 
-/// When the layers that `disk` has in `root` were made, from the oldest.
-fn layers(root: &Path, disk: &str) -> Result<Vec<u128>> {
+/// When the layers in `names` that are called after `disk` were made, from the oldest.
+fn layers<'a>(names: impl IntoIterator<Item = &'a String>, disk: &str) -> Vec<u128> {
     let begins = escaped(&format!("{disk}."));
-    let mut numbers: Vec<u128> = fs::read_dir(root)
-        .with_context(|| format!("this virtax keeps its disks in a way ferry does not know: no {}", root.display()))?
-        .flatten()
-        .filter_map(|entry| entry.file_name().to_str()?.strip_prefix(&begins).and_then(|made| u128::from_str_radix(made, 16).ok()))
-        .collect();
+    let made = |name: &String| u128::from_str_radix(name.strip_prefix(&begins)?, 16).ok();
+    let mut numbers: Vec<u128> = names.into_iter().filter_map(made).collect();
     numbers.sort_unstable();
-    Ok(numbers)
+    numbers
 }
 
 impl Follow {
-    /// Follows `disk` from now on: what [`Follow::more`] gives is everything that is written after this.
+    /// Follows `disk` from the first capture after `before` was looked at: what [`Follow::more`] gives is everything that is
+    /// written after that capture, and nothing that was written earlier. The capture has to be done.
     ///
     /// # Errors
     ///
     /// When virtax keeps its disks in a way ferry does not know.
-    pub fn from_now(disk: &str) -> Result<Self> {
-        Self::within(Path::new(LAYERS), disk)
-    }
-
-    fn within(root: &Path, disk: &str) -> Result<Self> {
-        let unknown = || format!("virtax keeps the disk {disk} in a way ferry does not know");
-        for number in layers(root, disk)?.into_iter().rev() {
-            // One that has just been made has no record yet; the one before it is still written to then.
-            if let Some(mut log) = Log::open(root, disk, number)? {
-                log.to_its_end()?;
-                let mut follow = Self { root: root.to_owned(), disk: disk.to_owned(), log };
-                // A capture may have come between.
-                follow.more(|_| Ok(()))?;
-                return Ok(follow);
+    pub fn since_the_capture(disk: &str, before: &Before) -> Result<Self> {
+        let names = folders(&before.root)?;
+        let new = layers(names.iter().filter(|name| !before.names.contains(*name)), disk);
+        // The first that is new, or else the last that was there: nobody had written to it when the capture came.
+        let number = new.first().copied().or_else(|| layers(&names, disk).pop());
+        let mut nameless = Vec::new();
+        let log = match number {
+            Some(number) => {
+                let name = format!("{disk}.{number:x}");
+                Some(Log::open(&before.root, &name, number)?.context("the disk's log is not there yet")?)
             }
-        }
-        bail!(unknown())
+            None => {
+                for name in names.iter().filter(|name| name.starts_with("lyr_")) {
+                    let ended = before.root.join(name).join("frozen").exists();
+                    if let Some(mut log) = Log::open(&before.root, name, 0)?
+                        && !ended
+                        && log.batch(BLOCK)?.is_none()
+                    {
+                        nameless.push(log);
+                    }
+                }
+                ensure!(!nameless.is_empty(), "virtax keeps the disk {disk} in a way ferry does not know");
+                None
+            }
+        };
+        Ok(Self { root: before.root.clone(), disk: disk.to_owned(), log, nameless })
     }
 
     /// Hands everything that was written since the last call to `take`, and answers how many bytes that was. Once the
@@ -125,23 +162,33 @@ impl Follow {
     /// When `take` fails or the log cannot be read.
     pub fn more(&mut self, mut take: impl FnMut(Written<'_>) -> Result<()>) -> Result<u64> {
         let mut bytes = 0;
+        // Nothing was ever written to this disk. Once something is, nobody can say whether it was to this one.
+        let named = !layers(&folders(&self.root)?, &self.disk).is_empty();
+        let Some(log) = &mut self.log else {
+            for log in &mut self.nameless {
+                ensure!(!named && log.batch(BLOCK)?.is_none(), "the disk {} was never written to before now; try again", self.disk);
+            }
+            return Ok(0);
+        };
         loop {
             // Looked for before the log is read: a layer gets no more writes once a newer one has got its first, so then
             // all of it is read. That there is a newer one alone says nothing: it is made while the older is written to.
-            let newer = self.newer()?;
-            bytes += self.log.more(&mut take)?;
+            let newer = log.newer(&self.root, &self.disk)?;
+            bytes += log.more(&mut take)?;
             match newer {
-                Some(newer) => self.log = newer,
+                Some(newer) => *log = newer,
                 None => return Ok(bytes),
             }
         }
     }
+}
 
+impl Log {
     /// The next layer that anything was written to.
-    fn newer(&self) -> Result<Option<Log>> {
-        let written = |numbers: &[u128]| -> Result<Option<Log>> {
+    fn newer(&self, root: &Path, disk: &str) -> Result<Option<Self>> {
+        let written = |numbers: &[u128]| -> Result<Option<Self>> {
             for number in numbers {
-                if let Some(mut log) = Log::open(&self.root, &self.disk, *number)?
+                if let Some(mut log) = Self::open(root, &format!("{disk}.{number:x}"), *number)?
                     && log.batch(BLOCK)?.is_some()
                 {
                     return Ok(Some(log));
@@ -149,50 +196,37 @@ impl Follow {
             }
             Ok(None)
         };
-        let numbers: Vec<u128> =
-            layers(&self.root, &self.disk)?.into_iter().filter(|number| *number > self.log.number).collect();
+        let numbers: Vec<u128> = layers(&folders(root)?, disk).into_iter().filter(|number| *number > self.number).collect();
         // Looked at twice: one that had nothing at the first look may have been written to and followed by the next since.
         match written(&numbers)? {
             None => Ok(None),
             Some(_) => written(&numbers),
         }
     }
-}
 
-impl Log {
-    /// The log of the layer `number`; none when the storage server is still making it.
-    fn open(root: &Path, disk: &str, number: u128) -> Result<Option<Self>> {
-        let name = format!("{disk}.{number:x}");
-        let folder = root.join(escaped(&name));
+    /// The log of the layer `name`, made at `number`; none when the storage server is still making it.
+    fn open(root: &Path, name: &str, number: u128) -> Result<Option<Self>> {
+        let folder = root.join(escaped(name));
         let record = match fs::read(folder.join("layer")) {
             Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
             record => record?,
         };
         ensure!(
             is_a(&record, b"VXLL") && record.get(32..32 + name.len()) == Some(name.as_bytes()),
-            "virtax keeps the disk {disk} in a way ferry does not know"
+            "virtax keeps the layer {name} in a way ferry does not know"
         );
         let segment = word(&record, 8);
         ensure!(segment > BLOCK && segment.is_multiple_of(BLOCK), "a log in parts of {segment} bytes");
-        Ok(Some(Self { number, folder, tag: tag(&name), segment, at: BLOCK, sequence: 0, files: BTreeMap::new() }))
+        Ok(Some(Self { number, folder, tag: tag(name), segment, at: BLOCK, sequence: 0, files: BTreeMap::new() }))
     }
 
-    /// Goes to where it ends now. An older part of it may not be on this worker any more, so it is read from the last on.
-    fn to_its_end(&mut self) -> Result<()> {
-        let mut parts: Vec<u64> = fs::read_dir(&self.folder)?
-            .flatten()
-            .filter_map(|entry| entry.file_name().to_str()?.parse().ok())
-            .collect();
-        parts.sort_unstable();
-        for part in parts.into_iter().rev() {
-            let (at, mut head) = (part * self.segment + BLOCK, vec![0; BLOCK as usize]);
-            if self.read(at, &mut head)? && is_a(&head, b"VXLB") && word(&head, 8) == self.tag {
-                (self.at, self.sequence) = (at, word(&head, 16));
-                self.more(&mut |_| Ok(()))?;
-                break;
-            }
-        }
-        Ok(())
+    /// Whether a later part of the log goes on from a batch that was never read here: then what lies between is gone.
+    fn has_gone_on(&mut self) -> Result<bool> {
+        let last = fs::read_dir(&self.folder)?.flatten().filter_map(|entry| entry.file_name().to_str()?.parse().ok()).max();
+        let Some(last) = last.filter(|last: &u64| *last > self.at / self.segment) else { return Ok(false) };
+        let mut head = vec![0; BLOCK as usize];
+        let is_there = self.read(last * self.segment + BLOCK, &mut head)?;
+        Ok(is_there && is_a(&head, b"VXLB") && word(&head, 8) == self.tag && word(&head, 16) > self.sequence)
     }
 
     /// Reads `into` from the place `at` of the log; false when it does not reach so far.
@@ -256,7 +290,10 @@ impl Log {
                 at = (self.at / self.segment + 1) * self.segment + BLOCK;
                 batch = self.batch(at)?;
             }
-            let Some((head, holds)) = batch else { return Ok(bytes) };
+            let Some((head, holds)) = batch else {
+                ensure!(!self.has_gone_on()?, "a part of a disk's log was gone before it was read; try again");
+                return Ok(bytes);
+            };
             let mut from = 0;
             for write in writes(&head) {
                 let (sector, sectors, kind, _) = write?;
@@ -315,8 +352,11 @@ mod tests {
         }
 
         fn layer(&self, number: u128) -> PathBuf {
-            let name = format!("dsk_a.{number:x}");
-            let folder = self.0.join(escaped(&name));
+            self.named(&format!("dsk_a.{number:x}"))
+        }
+
+        fn named(&self, name: &str) -> PathBuf {
+            let folder = self.0.join(escaped(name));
             fs::create_dir_all(&folder).unwrap();
             let mut record = b"VXLL\x01\0".to_vec();
             record.extend_from_slice(&(name.len() as u16).to_le_bytes());
@@ -381,33 +421,35 @@ mod tests {
             .unwrap()
     }
 
+    /// Follows from a capture that began the layers `new`.
+    fn captured(kept: &Kept, new: &[u128]) -> Follow {
+        let before = Before::within(&kept.0).unwrap();
+        new.iter().for_each(|number| drop(kept.layer(*number)));
+        Follow::since_the_capture("dsk_a", &before).unwrap()
+    }
+
     #[test]
     fn all_that_is_written_after_a_capture_is_read_in_its_order() {
         let kept = Kept::new("order");
         kept.layer(7);
         kept.batch(7, BLOCK, 0, &[Written::Bytes(0, &[9; 512])]);
-        let mut follow = Follow::within(&kept.0, "dsk_a").unwrap();
+        let mut follow = captured(&kept, &[12]);
         let mut disk = vec![0; 65536];
         assert_eq!(read(&mut follow, &mut disk), 0, "what was there before is no news");
-
-        // A capture makes the next layer first, and only then ends this one.
-        kept.layer(12);
-        kept.batch(7, 3 * BLOCK, 1, &[Written::Bytes(0, &[8; 512])]);
-        assert_eq!(read(&mut follow, &mut disk), 512);
-        kept.batch(7, 5 * BLOCK, 2, &[Written::Bytes(0, &[0; 512])]);
         let at = kept.batch(12, BLOCK, 0, &[Written::Bytes(512, &[1; 1024]), Written::Bytes(1024, &[2; 512])]);
-        assert_eq!(read(&mut follow, &mut disk), 512 + 1536);
+        assert_eq!(read(&mut follow, &mut disk), 1536);
         assert_eq!((disk[0], disk[512], disk[1024]), (0, 1, 2));
         let at = kept.batch(12, at, 1, &[Written::Zeros(512, 512), Written::Bytes(8192, &[3; 5120])]);
         assert_eq!(read(&mut follow, &mut disk), 5120);
         assert_eq!(read(&mut follow, &mut disk), 0);
         assert_eq!((disk[512], disk[1024], disk[8192], disk[13311], disk[13312]), (0, 2, 3, 3, 0));
 
-        // The next batch does not fit into this part of the log, and another capture follows on it.
-        let next = SEGMENT + BLOCK;
+        // Another capture makes the next layer first, and only then ends this one. The last batch does not fit into this
+        // part of the log.
         assert!(at < SEGMENT);
-        kept.batch(12, next, 2, &[Written::Bytes(0, &[4; 32768])]);
         kept.layer(20);
+        assert_eq!(read(&mut follow, &mut disk), 0);
+        kept.batch(12, SEGMENT + BLOCK, 2, &[Written::Bytes(0, &[4; 32768])]);
         kept.batch(20, BLOCK, 0, &[Written::Bytes(0, &[5; 512])]);
         assert_eq!(read(&mut follow, &mut disk), 32768 + 512);
         assert_eq!((disk[0], disk[512]), (5, 4));
@@ -416,8 +458,8 @@ mod tests {
     #[test]
     fn half_a_batch_is_not_taken_until_all_of_it_is_there() {
         let kept = Kept::new("half");
+        let mut follow = captured(&kept, &[2]);
         let folder = kept.layer(2);
-        let mut follow = Follow::within(&kept.0, "dsk_a").unwrap();
         kept.batch(2, BLOCK, 0, &[Written::Bytes(0, &[6; 8192])]);
         let whole = fs::read(folder.join("0")).unwrap();
         let mut disk = vec![0; 65536];
@@ -439,7 +481,7 @@ mod tests {
     fn a_layer_nobody_has_written_to_goes_on_after_a_capture() {
         let kept = Kept::new("unwritten");
         kept.layer(3);
-        let mut follow = Follow::within(&kept.0, "dsk_a").unwrap();
+        let mut follow = captured(&kept, &[]);
         let mut disk = vec![0; 65536];
         kept.batch(3, BLOCK, 0, &[Written::Bytes(0, &[7; 512])]);
         assert_eq!((read(&mut follow, &mut disk), disk[0]), (512, 7));
@@ -450,28 +492,33 @@ mod tests {
     }
 
     #[test]
-    fn it_begins_where_the_log_ends_though_its_first_part_is_gone() {
+    fn a_part_that_is_gone_before_it_was_read_is_noticed() {
         let kept = Kept::new("gone");
+        let mut follow = captured(&kept, &[1]);
         let folder = kept.layer(1);
         kept.batch(1, BLOCK, 0, &[Written::Bytes(0, &[1; 512])]);
-        let at = kept.batch(1, SEGMENT + BLOCK, 1, &[Written::Bytes(0, &[2; 512])]);
-        let at = kept.batch(1, at, 2, &[Written::Bytes(0, &[3; 512])]);
+        kept.batch(1, SEGMENT + BLOCK, 1, &[Written::Bytes(0, &[2; 512])]);
         fs::remove_file(folder.join("0")).unwrap();
-        let mut follow = Follow::within(&kept.0, "dsk_a").unwrap();
-        let mut disk = vec![0; 65536];
-        assert_eq!(read(&mut follow, &mut disk), 0);
-        kept.batch(1, at, 3, &[Written::Bytes(512, &[4; 512])]);
-        assert_eq!((read(&mut follow, &mut disk), disk[0], disk[512]), (512, 0, 4));
+        assert!(follow.more(|_| Ok(())).is_err());
+    }
+
+    #[test]
+    fn a_disk_that_was_never_written_to_stops_the_move_once_it_is() {
+        let kept = Kept::new("nameless");
+        kept.named("lyr_1");
+        let mut follow = captured(&kept, &[]);
+        assert_eq!(follow.more(|_| Ok(())).unwrap(), 0);
+        kept.layer(9);
+        assert!(follow.more(|_| Ok(())).is_err());
     }
 
     #[test]
     fn a_disk_kept_in_another_way_is_refused() {
         let kept = Kept::new("other");
-        assert!(Follow::within(&kept.0, "dsk_a").is_err());
-        kept.layer(1);
-        let mut follow = Follow::within(&kept.0, "dsk_a").unwrap();
+        let before = Before::within(&kept.0).unwrap();
+        assert!(Follow::since_the_capture("dsk_a", &before).is_err());
         let folder = kept.layer(2);
         fs::write(folder.join("layer"), b"something else").unwrap();
-        assert!(follow.more(|_| Ok(())).is_err());
+        assert!(Follow::since_the_capture("dsk_a", &before).is_err());
     }
 }

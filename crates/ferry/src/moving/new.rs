@@ -460,7 +460,8 @@ impl Together {
         while came.0 == turn && !came.2 {
             came = self.changed.wait(came).unwrap_or_else(PoisonError::into_inner);
         }
-        ensure!(!came.2, "another part of the machine did not come");
+        // A round that all have come to is whole, whatever has failed since.
+        ensure!(came.0 != turn, "another part of the machine did not come");
         Ok(())
     }
 

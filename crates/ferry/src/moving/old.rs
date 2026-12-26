@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Context as _, Result, anyhow, bail, ensure};
 use ferry_dock::blocks::{Disk, Storage};
-use ferry_dock::follow::{Follow, Written};
+use ferry_dock::follow::{Before, Follow, Written};
 use ferry_dock::memory::Memory;
 use ferry_dock::{Dock, Original, assets_file, state};
 use virtax::{Client, Machine, MachineId, Net, Phase};
@@ -150,11 +150,8 @@ async fn moves(record: &mut Record, client: &Client) -> Result<()> {
 
     let original = Original::of(&id).await?;
     let memory = Memory::of(&format!("virtax-{id}"))?;
-    // From here on everything it writes is noted: its disks' logs are followed, and its memory's marks begin anew.
-    let mut follows = Vec::new();
-    for (name, volume) in &original.disks {
-        follows.push((name.clone(), Follow::from_now(volume)?));
-    }
+    // From here on everything it writes is noted: its memory's marks begin anew, and its disks' logs with the capture.
+    let layers = Before::look()?;
     memory.written()?;
 
     let mut dock = Dock::open().await?;
@@ -162,6 +159,10 @@ async fn moves(record: &mut Record, client: &Client) -> Result<()> {
     let copied = copy(client, &machine, &here, &mut dock, &mut traces, record).await;
     let result = async {
         let (point, held) = copied?;
+        let mut follows = Vec::new();
+        for (name, volume) in &original.disks {
+            follows.push((name.clone(), Follow::since_the_capture(volume, &layers)?));
+        }
         let first = held.state.clone().context("virtax handed the copy over without its state")?;
         let seen = state::read(&first)?;
         let assets = match seen.assets.as_str() {
@@ -210,14 +211,14 @@ async fn moves(record: &mut Record, client: &Client) -> Result<()> {
             disk.into_inner().unwrap_or_else(PoisonError::into_inner).close().await?;
         }
         trial::at("old-copied", &record.line());
-        Ok::<_, anyhow::Error>((talk, carriers, heart, since, all))
+        Ok::<_, anyhow::Error>((talk, carriers, heart, since, all, follows))
     }
     .await;
     // The copy goes before the machine is held still, and whether all went well or not.
     let removed = traces.remove_machines().await;
     dock.emptied().await;
     drop(dock);
-    let (talk, carriers, heart, since, mut before) = result?;
+    let (talk, carriers, heart, since, mut before, mut follows) = result?;
     removed?;
     traces.remove().await.context("not everything ferry made in the cluster is removed")?;
 
