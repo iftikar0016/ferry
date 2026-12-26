@@ -14,9 +14,11 @@ pub struct Web {
     agent: Agent,
 }
 
-/// An HTTP client that hands back every answer, whatever its status.
+/// An HTTP client that hands back every answer, whatever its status. It takes files only as they are: a host that presses
+/// them for whoever lets it, as GitHub Pages does, would answer the question for a part with a part of what it pressed.
 pub fn agent() -> Agent {
     Agent::config_builder()
+        .accept_encoding("identity")
         .http_status_as_error(false)
         .timeout_connect(Some(Duration::from_secs(15)))
         .timeout_recv_response(Some(Duration::from_secs(60)))
@@ -119,5 +121,36 @@ impl Web {
             "{} is a web server, which ferry only reads. Push into a folder and put its files there",
             self.base
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io::{BufRead as _, BufReader, Write as _};
+    use std::net::{TcpListener, TcpStream};
+
+    use super::Web;
+
+    /// Answers one request as GitHub Pages does: whoever takes gzip gets a part of the pressed file.
+    fn answer(mut stream: TcpStream) -> std::io::Result<()> {
+        let mut presses = false;
+        for line in BufReader::new(stream.try_clone()?).lines() {
+            let line = line?.to_ascii_lowercase();
+            if line.is_empty() {
+                break;
+            }
+            presses |= line.starts_with("accept-encoding") && line.contains("gzip");
+        }
+        let pressed = if presses { "content-encoding: gzip\r\n" } else { "" };
+        write!(stream, "HTTP/1.1 206 Partial Content\r\n{pressed}content-length: 4\r\nconnection: close\r\n\r\n2345")
+    }
+
+    #[test]
+    fn a_part_is_a_part_of_the_file_as_it_is() -> anyhow::Result<()> {
+        let host = TcpListener::bind("127.0.0.1:0")?;
+        let base = format!("http://{}", host.local_addr()?);
+        std::thread::spawn(move || host.incoming().flatten().try_for_each(answer));
+        assert_eq!(Web::at(&base).part("pack", 2, 4)?, b"2345");
+        Ok(())
     }
 }
