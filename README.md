@@ -2,7 +2,7 @@
 
 Ferry turns a running [virtax](https://virtax.dev) machine into a link.
 
-**[Try it now: a running server, inside your browser](https://iftikar0016.github.io/ferry/).** It is a small made-up web shop. It ran on a server until Ferry took a copy, and in your tab it goes on. Buy something, look around in its shell, or break it: it is yours alone.
+**[Try it now: a running server, inside your browser](https://iftikar0016.github.io/ferry/).** It is a small made-up web shop. It ran on a server until Ferry took a copy, and in your tab it goes on. Buy something, look around in its shell, or break it: it is yours alone. Every visitor meets the same customers in the same order: the shop had drawn its random numbers in advance, and they came along in its memory.
 
 - **Open the link in a browser,** and the machine goes on right there in the tab. Nothing to install, and no server behind it.
 - **Give the link to another virtax cluster,** and the machine goes on there at full speed.
@@ -61,7 +61,13 @@ From another computer, add `--listen 0.0.0.0:7600`. A browser shows web sites in
 ferry land '/home/you/machines#shop.eXA2yFlNucQM…' --as shop-2
 ```
 
-`vx machine list` now shows `shop-2`, a machine like any other. Over a slow line, add `--early`: the machine runs as soon as its disks are here (see [below](#starting-early-in-a-cluster)).
+To try it without a push of your own, land the machine of the public demo:
+
+```
+ferry land 'https://iftikar0016.github.io/ferry#shop.fOV19tF2CmD83f9STiLzPQ6Nicl6WaWDK9XK7KuJbcA' --as shop
+```
+
+`vx machine list` now shows it, a machine like any other. Over a slow line, add `--early`: the machine runs as soon as its disks are here (see [below](#starting-early-in-a-cluster)).
 
 **7. Remove Ferry again.** Your machines stay.
 
@@ -123,6 +129,10 @@ In seven of the clusters one more machine stayed for seven minutes, since there 
 
 Before `ferry ready`, 80 landings on the same kinds of computers were all refused, clearly and before the machine was fetched: each of them hides something our server shows.
 
+**Between AMD and Intel**, with Ferry 0.3.6. The machine of the public demo was taken on an AMD EPYC 7763. Landed by its web address, it went on, now on an Intel Xeon 6975P-C. Pushed on from there, it was landed in ten more clusters: on AMD EPYC 7763, 9V45 and 9V74, and on Intel Xeon 8370C, 8573C and 6973P-C. In each it was landed twice the ordinary way and three times early, all from a folder beside it, where everything has arrived the moment it starts: 50 of 50 went on. Up to 0.3.5 such a machine was refused when its last server had a newer kernel than the next: it brought registers for features it was never shown, with nothing in them. Those are left out now.
+
+**The same memory, seen from inside.** The shop of the demo picks its customers at random, but Node draws random numbers in advance. In two visits to the public demo's machine, in a time-lapse, all 566 orders that were compared were the same. So were those of the original and of its copies in a tab and in another cluster, after they had parted.
+
 **Starting early in a cluster** ([`proof/early-many.sh`](proof/early-many.sh)), over a line of 150 Mbit/s. All landed whole, on AMD EPYC and Intel Xeon:
 
 | | Whole | Ran after | All here and an ordinary machine after | Held still for |
@@ -183,7 +193,7 @@ Without learning at the push, the same three fetched 27, 36 and 44 MB in 94, 131
 
 **Putting it into another.** The same the other way round. Ferry asks the second cluster for an empty machine of the same shape, is handed it, fills its memory and disks, and then has *the cluster* capture it. That makes a genuine virtax point, and virtax's own monitor starts the machine from it. What lands is a machine like any other: it can be captured, moved, hibernated and pushed on.
 
-**Going on with another processor.** A machine is shown what its server's processor can do when it starts, and may rely on that ever after. Two servers of the same make and year, in two clouds, differ in what they hide. `ferry ready` starts a machine under virtax's own monitor with a filter that shows it x86-64-v3 and little more. Before it lands anywhere, Ferry compares what the machine was shown with what is there, then has KVM take the very state on trial. What cannot go on is refused before anything is fetched, in words, with an exit code of its own.
+**Going on with another processor.** A machine is shown what its server's processor can do when it starts, and may rely on that ever after. Two servers of the same make and year, in two clouds, differ in what they hide. `ferry ready` starts a machine under virtax's own monitor with a filter that shows it x86-64-v3 and little more. Before it lands anywhere, Ferry compares what the machine was shown with what is there, then has KVM take the very state on trial. What cannot go on is refused before anything is fetched, in words, with an exit code of its own. Only registers that say nothing and that the other server does not know are left out.
 
 **The browser.** The page runs the processor of [Bochs](https://bochs.sourceforge.io), compiled to WebAssembly, with a board of our own around it: the devices virtax's monitor gives a machine (disk, network card, vsock, memory, clock, interrupt controllers), taken up in the middle of what they were doing. It gets into the machine the way virtax does, by gRPC to the init that virtax puts into every machine, so a shell needs nothing prepared inside. A web server in the machine is shown beside the shell.
 
