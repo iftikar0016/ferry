@@ -144,7 +144,7 @@ class Packs {
         ask.open("GET", url, false);
         ask.responseType = "arraybuffer";
         // What it should take, with some to spare. The next try goes another way, so it need not be late to be sure.
-        ask.timeout = Math.min(1000 + 4 * line.wait + size / (line.pace || 100e3) * 3000, 8000) * 1.5 ** Math.min(tries >> 1, 3);
+        ask.timeout = Math.min(1000 + 4 * line.wait + size / (line.pace || 100e3) * 3000, 8000) * 1.8 ** Math.min(tries >> 1, 4);
         ask.setRequestHeader("range", `bytes=${gap[0]}-${gap[1] - 1}`);
         ask.send();
         this.asked++;
@@ -454,7 +454,8 @@ async function open({ base, name, key, sparing, soon = [] }) {
   await later;
   goesOn();
   say("settled");
-  for (const more of small.slice(2)) await more();
+  // On a slow line this would only stand in the way of what the visitor does.
+  if (line.pace > 400e3) for (const more of small.slice(2)) await more();
   // Then the rest, so that nothing holds the machine up any more, when the line is fast and the machine not too large.
   // Not from a place that shows one machine to everyone: that would pay for all of it with every visitor.
   if (sparing || line.pace < FAST || packs.whole > MOST || navigator.connection?.saveData) return;

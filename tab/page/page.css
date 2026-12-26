@@ -45,6 +45,7 @@ button:focus-visible { outline: 2px solid var(--warm); outline-offset: -2px; }
 @keyframes waits { to { opacity: .25; } }
 @media (prefers-reduced-motion: reduce) { #waits p::before { animation: none; } }
 .again { color: #14100a; background: var(--warm); border: 0; border-radius: 8px; padding: 6px 13px; font-weight: 600; }
+.again:disabled { opacity: .6; cursor: default; }
 .again:hover { color: #14100a; }
 .message .again { margin-top: 14px; }
 .message { padding: 26px; max-width: 70ch; }

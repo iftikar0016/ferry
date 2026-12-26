@@ -17,12 +17,12 @@ for (let number = 1; number <= +times; number++) {
   let empty = 0, since = 0, pressed = false, presses = 0;
   for (const end = Date.now() + patience * 1000; Date.now() < end; await wait(200)) {
     const now = await run(`const inside = document.querySelector(".view:not([hidden]) iframe")?.contentDocument;
-      return { at: performance.now(), shell: !!(() => { ${PROMPT} })(), shop: /-/.test(inside?.getElementById("badge")?.textContent ?? ""), empty: ${EMPTY}, words: document.getElementById("waits")?.offsetHeight ? document.getElementById("waits").innerText : "", again: !!document.querySelector("button.again")?.offsetHeight, name: document.getElementById("name")?.textContent }`).catch(() => null);
+      return { at: performance.now(), shell: !!(() => { ${PROMPT} })(), shop: /-/.test(inside?.getElementById("badge")?.textContent ?? ""), empty: ${EMPTY}, words: document.getElementById("waits")?.offsetHeight ? document.getElementById("waits").innerText : "", again: [...document.querySelectorAll("button.again")].some((b) => b.offsetHeight && !b.disabled), name: document.getElementById("name")?.textContent }`).catch(() => null);
     if (!now) continue;
     if (now.empty) { since ||= now.at; empty = Math.max(empty, now.at - since); } else since = 0;
     if (now.words) words.add(now.words.replace(/\d+/g, "N").replace(/\s+/g, " "));
     // A visitor presses the button when it is offered, and goes on with what has come.
-    if (now.again) { presses++; pressed = false; await run(`document.querySelector("button.again:not([hidden])").click()`).catch(() => {}); await wait(1500); continue; }
+    if (now.again) { presses++; pressed = false; await run(`[...document.querySelectorAll("button.again")].find((b) => b.offsetHeight && !b.disabled).click()`).catch(() => {}); await wait(1500); continue; }
     if (now.shell) took.shell ??= ((Date.now() - began) / 1000).toFixed(1);
     if (now.shell && !pressed) pressed = await run(`const b = [...document.querySelectorAll("#tries button")].find((b) => b.textContent.startsWith("Buy") && !b.disabled); b?.click(); return !!b`).catch(() => false);
     if (now.shop) { took.shop = ((Date.now() - began) / 1000).toFixed(1); break; }

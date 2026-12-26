@@ -26,7 +26,7 @@
 <section id="about" hidden><p id="says"></p><div id="tries"></div></section>
 <main>
   <nav id="tabs" role="tablist" aria-label="What to look at"></nav>
-  <section id="views"><div id="waits" class="alone" role="status"><p id="waiting">Fetching the machine…</p><button id="again" class="again" type="button" hidden onclick="sessionStorage.anew = 1; delete sessionStorage.again; location.reload()">Try again</button></div></section>
+  <section id="views"><div id="waits" class="alone" role="status"><p id="waiting">Fetching the machine…</p><button id="again" class="again" type="button" hidden onclick="anew(this)">Try again</button></div></section>
 </main>
 <footer>
   <canvas id="map" width="256" height="1" aria-hidden="true"></canvas>
@@ -40,6 +40,16 @@
   // once they are here the page is loaded again, nine times at the most: a request that stands still does not go on by itself.
   const files = ["page.js", "terminal.js", "worker.js", "machine.js", "inside.js"];
   let asking = false;
+  /** Begins the visit anew. On a bad line that takes a while itself, and pressing again would only stop it. */
+  window.anew = (button) => {
+    sessionStorage.anew = 1;
+    delete sessionStorage.again;
+    button.disabled = true;
+    button.textContent = "Trying again…";
+    setTimeout(() => { button.disabled = false; button.textContent = "Try again"; }, 20000);
+    // The page itself may still be kept by the browser; asking for it as if it were new would go over the line.
+    if (location.hash) location.reload(); else location.replace(location.href);
+  };
   const again = async () => {
     const times = +(sessionStorage.again ?? 0);
     if (window.ferry || asking) return;

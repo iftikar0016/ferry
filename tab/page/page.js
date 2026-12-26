@@ -83,7 +83,7 @@ function shut(one) {
   if (views.length) look(views.at(-1));
 }
 function message(title, text, bad, again) {
-  return node("div", { className: `message${bad ? " bad" : ""}` }, node("h2", { textContent: title }), node("p", { textContent: text }), ...(again ? [anew()] : []));
+  return node("div", { className: `message${bad ? " bad" : ""}` }, node("h2", { textContent: title }), node("p", { textContent: text }), ...(again ? [fresh()] : []));
 }
 
 // --- what is waited for ----------------------------------------------------------------------------------------------
@@ -112,7 +112,7 @@ function tell() {
   $("again").hidden = !again;
 }
 /** A button that begins the visit anew. What the browser has kept need not be fetched again. */
-const anew = () => node("button", { type: "button", className: "again", textContent: "Try again", onclick: () => { sessionStorage.anew = 1; location.reload(); } });
+const fresh = () => node("button", { type: "button", className: "again", textContent: "Try again", onclick: (event) => window.anew(event.target) });
 setInterval(tell, 200);
 document.addEventListener("visibilitychange", () => { waits.shown = performance.now(); });
 
