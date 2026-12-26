@@ -134,7 +134,7 @@ Over 60 Mbit/s ([`proof/early.sh`](proof/early.sh)), a machine with 167 MB to fe
 
 **The whole way**, in one cluster each of 0.1.20 and 0.1.21, by [`proof/round.sh`](proof/round.sh): installed by its installer, a machine made ready, pushed five times while it ran, landed five times, pushed on from where it had landed and landed again; then paused, hibernated and woken, captured, stopped and started like any other; and Ferry removed again, with nothing of it left.
 
-**In a tab.** From one push, 119 everyday commands ran on the server and in the same machine open in real Chrome 159 ([`commands.yml`](.github/workflows/commands.yml)): text tools, archives, gcc and g++, git, Python, Perl, Node, OpenSSL. So did 19 for Postgres, with a client selling in it all the while. All 138 gave the same output, letter for letter, and ended the same way. That was run seven times, twice with machines from Intel servers and five times from AMD. And they last: five times a Node and a Postgres machine each stayed open in real Chrome for 12 minutes, went on counting and selling, and their kernels had nothing to complain of. Longer times are tested faster than the clock: ten machines lived an hour each in a time-lapse ([`tab/test/long.mjs`](tab/test/long.mjs), the tab's code run in Node) without a word from their kernels. The tab runs about 185 million instructions a second on an Apple M6 (in Node 26, whose engine is Chrome's).
+**In a tab.** From one push, 119 everyday commands ran on the server and in the same machine open in real Chrome 159 ([`commands.yml`](.github/workflows/commands.yml)): text tools, archives, gcc and g++, git, Python, Perl, Node, OpenSSL. So did 19 for Postgres, with a client selling in it all the while. All 138 gave the same output, letter for letter, and ended the same way. That was run nine times, on machines from Intel and from AMD servers. And they last: seven times a Node and a Postgres machine each stayed open in real Chrome for 12 minutes, went on counting and selling, and their kernels had nothing to complain of. Longer times are tested faster than the clock: twelve machines lived an hour each in a time-lapse ([`tab/test/long.mjs`](tab/test/long.mjs), the tab's code run in Node) without a word from their kernels. The tab runs about 185 million instructions a second on an Apple M6 (in Node 26, whose engine is Chrome's).
 
 **The public demo** ([`browsers.yml`](.github/workflows/browsers.yml)), at its real address on GitHub Pages, each time in a browser that had nothing of it:
 
@@ -148,7 +148,20 @@ Over 60 Mbit/s ([`proof/early.sh`](proof/early.sh)), a machine with 167 MB to fe
 
 Those browsers ran on GitHub's computers, close to the host. The first iPhone visit was slow because the simulator had only just started: the page had come after 0.2 s and stood still for 28. From a home line far away that gave 4 to 10 Mbit/s that hour, 10 of 10 visits in Chromium went well: the shell was open after 1.7 to 6.6 s and the shop after 3.4 to 7.9 s. When the host's cache is empty, the first visit takes longer: up to 25 s until the shop. A visit fetches about 10 MB of 152.
 
-The same page was opened on hosts that fail on purpose ([`tab/test/host.mjs`](tab/test/host.mjs)). With one answer in five broken off in the middle, 25 of 25 visits each in Chrome and Safari went well, and 24 of 25 in Firefox, where one file broke off five times in a row and the page said that it could not go on. In the iPhone simulator 15 of 15 went well.
+**On a bad line.** The page keeps what has come of every file, fetches over up to three connections at once, and says what it waits for. If nothing comes for half a minute it offers to try again. This was tried over a line that the Linux kernel makes bad ([`tab/test/line.sh`](tab/test/line.sh), [`lossy.yml`](.github/workflows/lossy.yml)), to a host that speaks HTTP/2 and paces itself by BBR, each visit with up to 300 s to open the shop, or 120 s where connections die:
+
+| The line | Before, 0.3.3 | Now | Shell open after | Shop open after |
+|---|---|---|---|---|
+| 10 % of pings lost, 80 ms | 3 of 3 | 4 of 4 | 5 to 7 s | 11 to 14 s |
+| 30 % lost, 80 ms | 3 of 3 | 4 of 4 | 7 to 12 s | 14 to 49 s |
+| 30 % lost, 600 ms | 1 of 3 | 3 of 4 | 21 to 34 s | 32 to 58 s |
+| 50 % lost, 80 ms | 0 of 3 | 2 of 4 | 13 to 71 s | 96 and 232 s |
+| no loss, but one open connection after another goes dead, every 8 s | 2 of 4 | 6 of 6 | 5 s | 9 to 32 s |
+| the same, every 3 s | 0 of 6 | 3 of 6 | 5 to 54 s | 72 to 108 s |
+
+To a host that takes every lost packet for a full line (CUBIC), all of it takes much longer: at 10 % loss 35 s for the shell. With half of all pings lost, a machine often does not come; the page then says so.
+
+On hosts that lose, break off or delay answers ([`tab/test/host.mjs`](tab/test/host.mjs)) it was opened in all five browsers as well.
 
 Known and not explained: in one of more than a hundred visits in the iPhone simulator, on a computer that was overloaded, the shop's own program died inside the machine. We could not make it happen again. Loading the page anew starts the machine as it was taken.
 
