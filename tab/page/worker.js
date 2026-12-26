@@ -22,6 +22,15 @@ const say = (what, more = {}, moved = []) => postMessage({ what, ...more }, move
 const went = (...words) => say("went", { words: [Math.round(performance.timeOrigin + performance.now()), ...words] });
 went("here");
 
+/** The address to ask at, by how often it was asked before. A host's cache can be stuck on a file it is only just getting,
+ *  and then everyone who asks for it waits, for up to a minute. Every other time one letter of the name is therefore written
+ *  as its number: the same file to the host, and another one to its cache. */
+const spelt = (url, tries) => {
+  if (tries % 2 === 0) return url;
+  const at = url.lastIndexOf("/") + 1 + (tries >> 1) % 8;
+  return `${url.slice(0, at)}%${url.charCodeAt(at).toString(16)}${url.slice(at + 1)}`;
+};
+
 // --- the bill and the pieces -----------------------------------------------------------------------------------------
 
 /** The Rust half: the same code a virtax worker reads bills and pieces with. */
@@ -70,7 +79,7 @@ class Reader {
 class Packs {
   constructor(base, packs) {
     this.base = base;
-    this.packs = packs.map(({ digest, size }) => ({ digest, size, bytes: null, here: new Uint8Array(Math.ceil(size / BLOCK)) }));
+    this.packs = packs.map(({ digest, size }) => ({ digest, size, bytes: null, here: new Uint8Array(Math.ceil(size / BLOCK)), spelling: 0 }));
     this.whole = packs.reduce((all, { size }) => all + size, 0);
     this.fetched = 0;
     this.asked = 0;
@@ -99,18 +108,19 @@ class Packs {
     for (let gap, tries = 0; (gap = this.missing(pack, from, until, along)); ) {
       try {
         const ask = new XMLHttpRequest(), since = performance.now();
-        ask.open("GET", this.url(pack), false);
+        ask.open("GET", spelt(this.url(pack), this.packs[pack].spelling + tries), false);
         ask.responseType = "arraybuffer";
         // What a piece should take, with much to spare, and twice that each time it is asked for again.
-        ask.timeout = Math.min(3000 + (pace ? (gap[1] - gap[0]) / pace * 5000 : 5000), 20000) * 2 ** tries;
+        ask.timeout = Math.min(2000 + (pace ? (gap[1] - gap[0]) / pace * 5000 : 5000), 20000) * 2 ** tries;
         ask.setRequestHeader("range", `bytes=${gap[0]}-${gap[1] - 1}`);
-        say("waits", { url: this.url(pack), from: gap[0], tries });
-        try { ask.send(); } finally { say("waits"); }
+        ask.send();
         this.asked++;
         if (ask.status !== 206 && ask.status !== 200) throw new Error(`the server answers ${ask.status}`);
         const bytes = new Uint8Array(ask.response);
         measured(bytes.length, performance.now() - since);
         this.keep(pack, ask.status === 206 ? gap[0] : 0, bytes);
+        this.packs[pack].spelling += tries;
+        tries = 0;
       } catch (error) {
         went(this.packs[pack].digest.slice(0, 12), "piece lost", error.message);
         if (++tries === 6) throw new Error(`a piece of the machine does not come: ${error.message}`);
@@ -132,7 +142,7 @@ class Packs {
 }
 
 /** How long a file may stand still before it is asked for anew: a line can lose an answer without anyone being told. */
-const STILL = 6000;
+const STILL = 4000;
 /** All of a file. `came` is told what is here of it each time more comes, as a list of parts, and how much that is. */
 const got = async (url, came, tries = 5) => {
   const stops = new AbortController();
@@ -142,7 +152,7 @@ const got = async (url, came, tries = 5) => {
   const called = url.split("/").pop().slice(0, 12);
   went(called, "asked");
   try {
-    const answer = await fetch(url, { signal: stops.signal });
+    const answer = await fetch(spelt(url, 5 - tries), { signal: stops.signal });
     went(called, "answers", answer.status);
     if (!answer.ok) throw Object.assign(new Error(answer.status === 404 ? "there is no such machine here" : `${url}: the server answers ${answer.status}`), { is: answer.status });
     const parts = [], since = performance.now();
@@ -159,9 +169,10 @@ const got = async (url, came, tries = 5) => {
     return joined(parts);
   } catch (error) {
     went(called, "lost", stops.signal.aborted ? "stood still" : error.message);
-    if (tries <= 1 || (error.is >= 400 && error.is < 500)) throw stops.signal.aborted ? new Error(`${url} does not come`) : error;
+    // A host that knows no numbers for letters has nothing at the other spelling.
+    if (tries <= 1 || (error.is >= 400 && error.is < 500 && tries % 2)) throw stops.signal.aborted ? new Error(`${url} does not come`) : error;
     clearTimeout(still);
-    await new Promise((done) => setTimeout(done, stops.signal.aborted ? 0 : 500));
+    await new Promise((done) => setTimeout(done, stops.signal.aborted || error.is === 404 ? 0 : 500));
     return got(url, came, tries - 1);
   } finally { clearTimeout(still); }
 };

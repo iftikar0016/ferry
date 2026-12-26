@@ -10,7 +10,16 @@ const [folder, port, page] = process.argv.slice(2);
 // LOSES=0.1: one answer in ten begins and then stands still for good, as on a bad line; the page's own scripts excepted.
 const loses = +(process.env.LOSES ?? 0);
 const kinds = { ".html": "text/html; charset=utf-8", ".js": "application/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json; charset=utf-8" };
+// STUCK=0.2: one file in five never comes under its own name, as when a cache is stuck on it, and does when it is spelt
+// another way. HELPER=broken: what answers for the web servers inside fails, until the page puts another in its place.
+const stuck = +(process.env.STUCK ?? 0), sticks = new Map();
 http.createServer((question, answer) => {
+  if (process.env.HELPER && question.url.endsWith("/inside-worker.js")) {
+    answer.writeHead(200, { "content-type": kinds[".js"] });
+    answer.end('self.addEventListener("install", () => self.skipWaiting()); self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim())); self.addEventListener("fetch", (e) => { if (e.request.url.includes("/~/")) e.respondWith(Response.error()); });');
+    return;
+  }
+  if (!/%|\.\w{2,4}$|\/$/.test(question.url.replace(/\.(z|bill)$/, "")) && sticks.set(question.url, sticks.get(question.url) ?? Math.random() < stuck).get(question.url)) return;
   let name = path.normalize(decodeURIComponent(question.url.split(/[?#]/)[0]));
   if (name.endsWith("/")) name += "index.html";
   const file = [page, folder].filter(Boolean).map((from) => path.join(from, name)).find((one) => fs.existsSync(one) && fs.statSync(one).isFile());

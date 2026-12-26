@@ -160,13 +160,14 @@ async function ask({ port, method, path, headers, body }) {
 
 /** What tells this page from others that are open at the same address. */
 const own = crypto.getRandomValues(new Uint32Array(2)).reduce((name, number) => name + number.toString(36), "");
-let served;
+let served, helper = 0;
 async function serves() {
   if (!("serviceWorker" in navigator)) throw new Error("this browser lets no page answer for a web server");
   served ??= (async () => {
-    await navigator.serviceWorker.register(new URL("inside-worker.js", import.meta.url), { scope: `${base}/` });
+    const script = new URL(`inside-worker.js${helper ? `?${helper}` : ""}`, import.meta.url).href;
+    await navigator.serviceWorker.register(script, { scope: `${base}/` });
     await navigator.serviceWorker.ready;
-    while (!navigator.serviceWorker.controller) await new Promise((is) => { navigator.serviceWorker.addEventListener("controllerchange", is, { once: true }); setTimeout(is, 200); });
+    for (const end = performance.now() + 5000; navigator.serviceWorker.controller?.scriptURL !== script && (!navigator.serviceWorker.controller || performance.now() < end); ) await new Promise((is) => { navigator.serviceWorker.addEventListener("controllerchange", is, { once: true }); setTimeout(is, 200); });
   })();
   return served;
 }
@@ -184,12 +185,22 @@ async function site(port) {
   const frame = node("iframe", { title: `What port ${port} of the machine serves` });
   const place = node("input", { value: "/", ariaLabel: "Path" });
   // A helper that has only just been put in place may lose the first thing it is asked, and then nothing arrives here.
-  const go = (_, left = 6) => {
+  // Firefox may also give up the helper itself. Then another one takes its place.
+  const go = (_, left = 12) => {
     const before = asks.length;
     notes.push(["goes", Math.round(performance.now())]);
     frame.src = `${base}/~/${port}-${own}${place.value.startsWith("/") ? "" : "/"}${place.value}`;
     clearTimeout(again);
-    again = setTimeout(() => { if (asks.length === before && left) go(null, left - 1); }, 1500);
+    again = setTimeout(async () => {
+      if (asks.length !== before || !left) return;
+      if (left % 3 === 1) {
+        helper = Date.now();
+        served = null;
+        notes.push(["another helper", Math.round(performance.now())]);
+        await serves().catch(() => {});
+      }
+      go(null, left - 1);
+    }, 1500);
   };
   let again = 0;
   const form = node("form", { onsubmit: (event) => { event.preventDefault(); go(); } }, place, node("button", { type: "submit", textContent: "Go" }));
@@ -231,7 +242,6 @@ function drawn(pieces, sizes) {
   for (const at of pieces[0]) map(at, "#2c3640");
 }
 
-let waiting = 0;
 const heard = {
   bill: ({ head, parts }) => {
     const { machine, processor, taken } = head;
@@ -277,17 +287,6 @@ const heard = {
   },
   note: ({ words }) => console.debug(words),
   went: ({ words: [at, ...words] }) => notes.push([...words, Math.round(at - performance.timeOrigin)]),
-  waits: ({ url, from, tries }) => {
-    clearTimeout(waiting);
-    if (url) waiting = setTimeout(() => {
-      notes.push(["stuck", tries, Math.round(performance.now())]);
-      for (const credentials of ["same-origin", "omit"]) {
-        const since = performance.now(), stops = AbortSignal.timeout(20000);
-        fetch(url, { credentials, cache: "no-store", signal: stops, headers: { range: `bytes=${from}-${from}` } }).then((answer) => answer.arrayBuffer())
-          .then(() => "comes", (error) => error.message).then((how) => notes.push([credentials, how, Math.round(since), Math.round(performance.now())]));
-      }
-    }, 1500);
-  },
   off: () => { $("line").textContent = "The machine switched itself off. Load the page again to have it as it was taken."; $("speed").textContent = "off"; },
   failed: ({ why, where }) => {
     if (where) console.error(where);
