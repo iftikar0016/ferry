@@ -36,18 +36,18 @@ pub fn read(bytes: &[u8]) -> Result<State> {
 const PROCESSORS: u32 = 4;
 const MSRS: u32 = 9;
 
-/// The state without the registers in `empty` where they hold nothing. All else stays as virtax wrote it, byte for byte,
-/// also what ferry does not know of.
+/// The state without the registers in `empty` where they hold what stands beside them there. All else stays as virtax wrote
+/// it, byte for byte, also what ferry does not know of.
 ///
 /// # Errors
 ///
 /// When it is no state ferry can read.
-pub fn without(bytes: &[u8], empty: &[u32]) -> Result<Vec<u8>> {
+pub fn without(bytes: &[u8], empty: &[(u32, u64)]) -> Result<Vec<u8>> {
     read(bytes)?;
     let (head, body) = bytes.split_at(MAGIC.len() + 4);
     let kept = |register: &[u8]| -> Result<Option<Vec<u8>>> {
         let Msr { index, data } = Msr::decode(register)?;
-        Ok((data != 0 || !empty.contains(&index)).then(|| register.to_vec()))
+        Ok((!empty.contains(&(index, data))).then(|| register.to_vec()))
     };
     let body = each(body, PROCESSORS, &|processor| each(processor, MSRS, &kept).map(Some))?;
     Ok([head, &body[..]].concat())
@@ -98,10 +98,11 @@ mod tests {
 
     #[test]
     fn only_empty_registers_are_left_out_and_nothing_else_changes() {
-        let all = state(&[(0x10, 5), (0x6a0, 0), (0x6a2, 0), (0x174, 0), (0x6a4, 3)]);
+        let all = state(&[(0x10, 5), (0x6a0, 0), (0x6a2, 0), (0x174, 0), (0x6a4, 3), (0xc000_0104, 1 << 32)]);
         assert_eq!(without(&all, &[]).unwrap(), all);
-        assert_eq!(without(&all, &[0x6a0, 0x6a2, 0x6a4, 0x6a5]).unwrap(), state(&[(0x10, 5), (0x174, 0), (0x6a4, 3)]));
-        assert!(without(&all[..all.len() - 1], &[0x6a0]).is_err());
+        let empty = [(0x6a0, 0), (0x6a2, 0), (0x6a4, 0), (0x6a5, 0), (0xc000_0104, 1 << 32)];
+        assert_eq!(without(&all, &empty).unwrap(), state(&[(0x10, 5), (0x174, 0), (0x6a4, 3)]));
+        assert!(without(&all[..all.len() - 1], &empty).is_err());
     }
 
     #[test]

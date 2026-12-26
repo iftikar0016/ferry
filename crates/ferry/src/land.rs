@@ -112,7 +112,7 @@ pub fn fits(bill: &Bill, state: &[u8]) -> Result<Vec<u8>> {
         return Err(Refused(refused).into());
     }
     if !empty.is_empty() {
-        say::step(&format!("{} registers are left out: they hold nothing, and are not known here", empty.len()));
+        say::step(&format!("{} registers are left out: they say nothing, and are not known here", empty.len()));
     }
     state::without(state, &empty)
 }

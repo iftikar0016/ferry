@@ -196,10 +196,16 @@ fn maker(vendor: &str) -> &str {
 pub struct Tried {
     /// What the machine cannot go on without, in words.
     pub refused: Vec<String>,
-    /// Registers that hold nothing and that KVM does not know here. A newer kernel saves registers for features that the
-    /// machine was never shown, such as shadow stacks, and an older one or one of another maker takes them from nobody,
-    /// not even as zeros. All the machine was shown is compared before, so it misses nothing without them.
-    pub empty: Vec<u32>,
+    /// Registers that say nothing and that KVM does not know here, with what they hold. A newer kernel saves registers for
+    /// features that the machine was never shown, such as shadow stacks, and an older one or one of another maker takes them
+    /// from nobody, not even as zeros. All the machine was shown is compared before, so it misses nothing without them.
+    pub empty: Vec<(u32, u64)>,
+}
+
+/// Whether a register holds what it holds in a processor nobody has set up: zero, but for how fast an AMD processor lets the
+/// clock of a machine inside this machine go, which is one to one.
+fn says_nothing(index: u32, data: u64) -> bool {
+    data == 0 || (index, data) == (0xc000_0104, 1 << 32)
 }
 
 /// Gives a processor of its own on this worker the state of each of the machine's, and says what KVM does not take of
@@ -325,7 +331,7 @@ fn tried(kvm: &Kvm, vcpu: &VcpuFd, saved: &Processor) -> Result<Tried> {
             .map_err(|error| anyhow::anyhow!("{error:?}"))?;
         match vcpu.set_msrs(&one) {
             Ok(1) => {}
-            Ok(_) if data == 0 => empty.push(index),
+            Ok(_) if says_nothing(index, data) => empty.push((index, data)),
             Ok(_) => refused.push(format!("its register {index:#x} with {data:#x} in it")),
             Err(error) => refused.push(format!("its register {index:#x} ({error})")),
         }
