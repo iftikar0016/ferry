@@ -66,5 +66,5 @@ try: s=socket.create_connection((host,P[0]),3); late='ok'
 except Exception as e: late=repr(e)
 for kind in ('chat','bulk','outward'):
     q=[r for r in res if r['kind']==kind]; print(f"{kind:8} {len(q):2} open, {sum(r['why'] is not None for r in q)} broke, {sum(r['n'] for r in q)} answers, longest wait {max([r['gap'] for r in q] or [0]):.2f} s", {r['why'] for r in q if r['why']} or '')
-print('a new connection to the old address:',late)
+print('a new connection to the old address:',late); print('patience',PATIENCE)
 sys.stdout.flush(); os._exit(0)

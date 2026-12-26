@@ -332,7 +332,7 @@ fn first(loader: &mut Loader, state: &[u8], learned: &[Learned], numbers: &[u32]
 }
 
 /// What the bill says of the machine before a single piece is read.
-fn head(machine: &Machine, here: &Worker, point: &Point, before: Option<&Bill>) -> Result<Head> {
+pub fn head(machine: &Machine, here: &Worker, point: &Point, before: Option<&Bill>) -> Result<Head> {
     let shape = &point.shape;
     let taken = point.made.and_then(|made| made.duration_since(UNIX_EPOCH).ok()).unwrap_or_default();
     let most = shape.most.clone().unwrap_or_default();

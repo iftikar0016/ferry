@@ -27,6 +27,7 @@ const VHOST: &str = "/run/virtax/storage/vhost";
 const SECTOR: u64 = 512;
 const VERSION_1: u64 = 1 << 32;
 const FLUSH_FEATURE: u64 = 1 << 9;
+const ZEROES_FEATURE: u64 = 1 << 14;
 
 /// Requests under way at once, and the most one of them carries.
 const DEPTH: usize = 32;
@@ -47,6 +48,9 @@ const DEVICE_WRITES: u16 = 2;
 const IN: u32 = 0;
 const OUT: u32 = 1;
 const FLUSH: u32 = 4;
+const ZEROES: u32 = 13;
+/// The most sectors one request makes zeros: 1 GiB.
+const MOST_ZEROES: u64 = 1 << 21;
 
 /// How long the storage server may take for one answer.
 const PATIENCE: Duration = Duration::from_secs(60);
@@ -67,6 +71,7 @@ pub struct Disk {
     answered: u16,
     kick: EventFd,
     call: EventFd,
+    makes_zeros: bool,
     // Last, so that the queue's memory is still there while the link closes.
     _link: Frontend,
 }
@@ -186,7 +191,8 @@ impl Disk {
         let protocol = VhostUserVirtioFeatures::PROTOCOL_FEATURES.bits();
         let offered = link.get_features()?;
         ensure!(offered & (VERSION_1 | protocol) == VERSION_1 | protocol, "the disk speaks an older virtio");
-        link.set_features(VERSION_1 | protocol | (offered & FLUSH_FEATURE))?;
+        let makes_zeros = offered & ZEROES_FEATURE != 0;
+        link.set_features(VERSION_1 | protocol | (offered & (FLUSH_FEATURE | ZEROES_FEATURE)))?;
         let offered = link.get_protocol_features()?;
         ensure!(offered.contains(VhostUserProtocolFeatures::CONFIG), "the disk does not say its size");
         link.set_protocol_features(
@@ -232,6 +238,7 @@ impl Disk {
             answered: 0,
             kick,
             call,
+            makes_zeros,
             _link: link,
         })
     }
@@ -351,6 +358,35 @@ impl Disk {
                 at += piece.len() as u64;
             }
             self.answers()?;
+        }
+        Ok(())
+    }
+
+    /// Makes `size` bytes from `at` on zeros, whole sectors.
+    ///
+    /// # Errors
+    ///
+    /// When the disk answers with one.
+    pub fn zero(&mut self, at: u64, size: u64) -> Result<()> {
+        within(self.size, at, usize::try_from(size)?)?;
+        if !self.makes_zeros {
+            let zeros = vec![0; LARGEST];
+            for from in (at..at + size).step_by(LARGEST) {
+                self.write(from, &zeros[..LARGEST.min(usize::try_from(at + size - from)?)])?;
+            }
+            return Ok(());
+        }
+        let (mut sector, end) = (at / SECTOR, (at + size) / SECTOR);
+        while sector < end {
+            let sectors = MOST_ZEROES.min(end - sector);
+            // Where, how many, and that the disk may give the room back.
+            let asks = self.shared.data(0, 16);
+            asks[..8].copy_from_slice(&sector.to_le_bytes());
+            asks[8..12].copy_from_slice(&u32::try_from(sectors)?.to_le_bytes());
+            asks[12..].copy_from_slice(&1u32.to_le_bytes());
+            self.ask(0, ZEROES, 0, 16);
+            self.answers()?;
+            sector += sectors;
         }
         Ok(())
     }

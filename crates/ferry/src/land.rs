@@ -379,83 +379,9 @@ impl Landing<'_> {
     /// Asks the cluster for an empty machine of the carried one's shape, on this worker.
     async fn empty(&self, traces: &mut Traces) -> Result<Machine> {
         let carried = &self.bill.head.machine;
-        let mut boot = None;
-        let mut blocks = Vec::new();
-        for block in &carried.blocks {
-            let making = self
-                .client
-                .disks()
-                .create(Bytes::new(block.size))
-                .name(self.name)
-                .label("ferry", "land")
-                .wait();
-            let lacks = format!("the cluster finds no room for a disk of {}", say::size(block.size));
-            let disk = cluster::within(cluster::MAKING, &lacks, making).await?;
-            traces.disk(&disk.id);
-            match block.name.as_str() {
-                "boot" => boot = Some(disk.id),
-                name => {
-                    let mut given = Block::new(name, disk.id);
-                    given.mount_at.clone_from(&block.mount_at);
-                    blocks.push(given);
-                }
-            }
-        }
-        let boot = boot.context("the carried machine has no disk called boot")?;
-        let mut most = Most::new();
-        if carried.most_cpus > 0 {
-            most = most.cpus(carried.most_cpus);
-        }
-        if carried.most_memory > 0 {
-            most = most.memory(Bytes::new(carried.most_memory));
-        }
-        let size = Size::new(carried.cpus, Bytes::new(carried.memory)).most(most);
-        macro_rules! shaped {
-            ($creating:expr) => {{
-                let mut creating =
-                    $creating.name(format!("{}-empty", self.name)).label("ferry", "land").on(&self.here.name);
-                for block in blocks {
-                    creating = creating.block(block);
-                }
-                for net in &carried.nets {
-                    creating = creating.net(egress::net(net, &self.network)?);
-                }
-                creating.await
-            }};
-        }
-        let machine = match (carried.kind.as_str(), &carried.run) {
-            ("oci", Some(run)) => {
-                let mut creating = self
-                    .client
-                    .machines()
-                    .create_oci(boot, size)
-                    .command(run.command.clone())
-                    .args(run.args.clone());
-                if let Some(workdir) = &run.workdir {
-                    creating = creating.workdir(workdir);
-                }
-                if let Some(user) = &run.user {
-                    creating = creating.user(user);
-                }
-                if let Some(signal) = &run.stop_signal {
-                    creating = creating.stop_signal(signal);
-                }
-                creating = match run.when_it_ends.as_deref() {
-                    Some("restart") => creating.when_it_ends(WhenItEnds::Restart),
-                    Some("restart-on-failure") => creating.when_it_ends(WhenItEnds::RestartOnFailure),
-                    _ => creating,
-                };
-                for (name, value) in &run.env {
-                    creating = creating.env(name, value.as_str());
-                }
-                shaped!(creating)
-            }
-            ("efi", _) => shaped!(self.client.machines().create_efi(boot, size)),
-            (kind, _) => bail!("ferry does not know how to make a machine of the kind {kind:?}"),
-        }
-        .context("the cluster does not make room for the machine")?;
-        traces.machine(&machine.id);
-        Ok(machine)
+        let nets = carried.nets.iter().map(|net| egress::net(net, &self.network)).collect::<Result<_>>()?;
+        let asked = Empty { client: self.client, here: self.here, carried, disks: self.name, nets };
+        asked.ask(&format!("{}-empty", self.name), traces).await
     }
 
     /// Fetches everything and lays it into the empty machine.
@@ -598,6 +524,100 @@ impl Landing<'_> {
     }
 }
 
+/// An empty machine of the shape of a carried one.
+pub struct Empty<'a> {
+    pub client: &'a Client,
+    pub here: &'a Worker,
+    pub carried: &'a ferry_bill::Machine,
+    /// What its disks are called.
+    pub disks: &'a str,
+    pub nets: Vec<virtax::Net>,
+}
+
+impl Empty<'_> {
+    /// Asks the cluster for it, under the name `name`, on this worker.
+    pub async fn ask(&self, name: &str, traces: &mut Traces) -> Result<Machine> {
+        let carried = self.carried;
+        let mut boot = None;
+        let mut blocks = Vec::new();
+        for block in &carried.blocks {
+            let making = self
+                .client
+                .disks()
+                .create(Bytes::new(block.size))
+                .name(self.disks)
+                .label("ferry", "land")
+                .wait();
+            let lacks = format!("the cluster finds no room for a disk of {}", say::size(block.size));
+            let disk = cluster::within(cluster::MAKING, &lacks, making).await?;
+            traces.disk(&disk.id);
+            match block.name.as_str() {
+                "boot" => boot = Some(disk.id),
+                name => {
+                    let mut given = Block::new(name, disk.id);
+                    given.mount_at.clone_from(&block.mount_at);
+                    blocks.push(given);
+                }
+            }
+        }
+        let boot = boot.context("the carried machine has no disk called boot")?;
+        let mut most = Most::new();
+        if carried.most_cpus > 0 {
+            most = most.cpus(carried.most_cpus);
+        }
+        if carried.most_memory > 0 {
+            most = most.memory(Bytes::new(carried.most_memory));
+        }
+        let size = Size::new(carried.cpus, Bytes::new(carried.memory)).most(most);
+        macro_rules! shaped {
+            ($creating:expr) => {{
+                let mut creating =
+                    $creating.name(name).label("ferry", "land").on(&self.here.name);
+                for block in blocks {
+                    creating = creating.block(block);
+                }
+                for net in &self.nets {
+                    creating = creating.net(net.clone());
+                }
+                creating.await
+            }};
+        }
+        let machine = match (carried.kind.as_str(), &carried.run) {
+            ("oci", Some(run)) => {
+                let mut creating = self
+                    .client
+                    .machines()
+                    .create_oci(boot, size)
+                    .command(run.command.clone())
+                    .args(run.args.clone());
+                if let Some(workdir) = &run.workdir {
+                    creating = creating.workdir(workdir);
+                }
+                if let Some(user) = &run.user {
+                    creating = creating.user(user);
+                }
+                if let Some(signal) = &run.stop_signal {
+                    creating = creating.stop_signal(signal);
+                }
+                creating = match run.when_it_ends.as_deref() {
+                    Some("restart") => creating.when_it_ends(WhenItEnds::Restart),
+                    Some("restart-on-failure") => creating.when_it_ends(WhenItEnds::RestartOnFailure),
+                    _ => creating,
+                };
+                for (name, value) in &run.env {
+                    creating = creating.env(name, value.as_str());
+                }
+                shaped!(creating)
+            }
+            ("efi", _) => shaped!(self.client.machines().create_efi(boot, size)),
+            (kind, _) => bail!("ferry does not know how to make a machine of the kind {kind:?}"),
+        }
+        .context("the cluster does not make room for the machine")?;
+        traces.machine(&machine.id);
+        Ok(machine)
+    }
+}
+
 /// How many pieces a waiting machine is brought at once.
 const WANTERS: usize = 4;
 
@@ -640,7 +660,7 @@ fn whole_pages(piece: &[u8]) -> std::borrow::Cow<'_, [u8]> {
 }
 
 /// Writes a file so that nobody finds half of it.
-fn write_whole(path: &Path, bytes: &[u8]) -> Result<()> {
+pub fn write_whole(path: &Path, bytes: &[u8]) -> Result<()> {
     let making = path.with_extension("ferry");
     if let Some(folder) = path.parent() {
         std::fs::create_dir_all(folder)?;

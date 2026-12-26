@@ -14,7 +14,7 @@ if [ "$role" = old ]; then
   ferry ready moves --grace 3; sleep 4; port=$(comm -12 <(ls /sys/class/net | sort) <(ip -o link | awk -F': ' '/state/{print $2}' | sort) | grep '^vx' | head -3 | tr '\n' ' '); echo "ports: $port"
   P=(); for p in 7000 7001; do i=$(vx --json port allocate ports tcp); n=$(jq -r .port <<< "$i"); vx port route "$(id <<< "$i")" --to "$machine:eth0:$p" > /dev/null; P+=("$n"); done; echo "public ports: ${P[*]}"
   heard 10.99.0.2 waits > /dev/null
-  PATIENCE=60 sudo -E ip netns exec world python3 talk.py ask 198.51.100.1 ${SECS:-60} "${P[@]}" > /tmp/talked 2>&1 & asks=$!; sleep 8
+  sudo ip netns exec world env PATIENCE=60 python3 talk.py ask 198.51.100.1 ${SECS:-60} "${P[@]}" > /tmp/talked 2>&1 & asks=$!; sleep 8
   t=$(date +%s.%N); vx machine pause "$machine" --wait; echo "paused at $(bc <<< "$(date +%s.%N)-$t") s"
   tap=$(python3 -c 'import sys,functools; print(("virtax-x%08x" % functools.reduce(lambda h, b: (h ^ b) * 0x1000193 & 0xffffffff, sys.argv[1].encode(), 0x811c9dc5))[:15])' "$machine/eth0"); echo "its port is $tap: $(ip -br link show "$tap" 2>&1)"
   [ "$how" = nothing ] || { sudo /tmp/way old far0 "$tap" 10.64.7.2 /tmp/way.bpf.o > /tmp/way.log 2>&1 & way=$!; }

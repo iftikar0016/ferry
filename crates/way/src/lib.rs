@@ -187,6 +187,12 @@ impl Line {
         ip(&["link", "set", "dev", &tunnel, "mtu", MACHINES, "up"])
     }
 
+    /// Whether the line is there.
+    #[must_use]
+    pub fn is_laid(&self) -> bool {
+        [self.device(), self.tunnel()].iter().all(|device| number_of(device).is_ok())
+    }
+
     fn take_away_devices(&self) {
         for device in [self.tunnel(), self.device()] {
             let _ = ip(&["link", "del", "dev", &device]);

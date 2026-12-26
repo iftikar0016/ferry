@@ -446,6 +446,16 @@ impl Memory {
         Ok(())
     }
 
+    /// Lays whole pages from `from` on as they are, zeros too, over what is there.
+    ///
+    /// # Errors
+    ///
+    /// When the module refuses.
+    pub fn put(&self, from: u64, pages: &[u8]) -> Result<()> {
+        whole_pages(from, pages.len())?;
+        self.write(from, pages)
+    }
+
     /// Lays what `other` holds at `runs` here, zeros too, and answers how many pages that were.
     ///
     /// # Errors

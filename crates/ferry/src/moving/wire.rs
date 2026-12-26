@@ -171,6 +171,11 @@ impl Reads {
         Ok(self.0.set_read_timeout(Some(patience))?)
     }
 
+    /// The connection itself, to end it from elsewhere.
+    pub fn line(&self) -> Result<TcpStream> {
+        Ok(self.0.try_clone()?)
+    }
+
     /// Reads one frame, and what it holds into `into`.
     pub fn frame(&mut self, into: &mut Vec<u8>) -> Result<Frame> {
         let mut head = [0; HEAD];

@@ -604,10 +604,12 @@ name = "ferry"
 version = "0.3.7"
 dependencies = [
  "anyhow",
+ "base64 0.22.1",
  "clap",
  "ferry-bill",
  "ferry-dock",
  "ferry-store",
+ "ferry-way",
  "libc",
  "rayon",
  "serde",
@@ -615,6 +617,7 @@ dependencies = [
  "tempfile",
  "tokio",
  "virtax",
+ "zstd",
 ]
 
 [[package]]

@@ -5,6 +5,7 @@ mod egress;
 mod land;
 mod links;
 mod load;
+mod moving;
 mod page;
 mod push;
 mod ready;
@@ -38,6 +39,12 @@ enum Does {
     Push(push::Push),
     /// Lets the machine of a link go on in this cluster
     Land(land::Land),
+    /// Moves a machine to another cluster: it keeps its address, and what is open to it goes on
+    Move(moving::Move),
+    /// Waits for a machine that is moved here from another cluster
+    Receive(moving::Receive),
+    /// Says which machines move from here and to here, and ends the forwarding of one that has moved
+    Moves(moving::Moves),
     /// Says what a link holds
     Look {
         /// The link
@@ -66,7 +73,15 @@ impl Does {
     fn needs_root(&self) -> bool {
         matches!(
             self,
-            Self::Ready(_) | Self::Push(_) | Self::Land(_) | Self::Fits { .. } | Self::Processor | Self::Uninstall(_)
+            Self::Ready(_)
+                | Self::Push(_)
+                | Self::Land(_)
+                | Self::Move(_)
+                | Self::Receive(_)
+                | Self::Moves(_)
+                | Self::Fits { .. }
+                | Self::Processor
+                | Self::Uninstall(_)
         )
     }
 }
@@ -83,6 +98,17 @@ fn main() -> ExitCode {
             ferry_dock::guard(pid);
         }
         return ExitCode::FAILURE;
+    }
+    if std::env::args_os().nth(1).is_some_and(|first| first == moving::SERVICE) {
+        let number = std::env::args().nth(2).and_then(|number| number.parse().ok());
+        return match number.map(moving::service) {
+            Some(Ok(())) => ExitCode::SUCCESS,
+            Some(Err(error)) => {
+                eprintln!("ferry: {error:#}");
+                ExitCode::FAILURE
+            }
+            None => ExitCode::FAILURE,
+        };
     }
     let ferry = Ferry::parse();
     if ferry.does.needs_root() && !root::is() {
@@ -108,6 +134,9 @@ fn run(ferry: Ferry) -> Result<()> {
         Does::Ready(args) => runtime.block_on(ready::ready(args)),
         Does::Push(args) => runtime.block_on(push::push(args)),
         Does::Land(args) => runtime.block_on(land::land(args)),
+        Does::Move(args) => runtime.block_on(moving::move_(args)),
+        Does::Receive(args) => runtime.block_on(moving::receive(args)),
+        Does::Moves(args) => runtime.block_on(moving::moves(args)),
         Does::Look { link, json } => look(&link, json),
         Does::Fits { link } => {
             let (store, bill) = land::bill(&link)?;
