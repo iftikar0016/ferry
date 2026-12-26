@@ -1,9 +1,10 @@
-# Puts the machine that a run of `demo` made and searched on GitHub Pages.
+# Puts the machine that a run of `demo` made and searched on GitHub Pages, and the one of the film beside it.
 name: pages
 on:
   workflow_dispatch:
     inputs:
       demo: { description: Run of `demo`, required: true, type: string }
+      film: { description: "A run and its artifact with the machine the film shows, for the folder film/", default: "", type: string }
 permissions: { contents: read, actions: read, pages: write, id-token: write }
 concurrency: { group: pages }
 jobs:
@@ -21,6 +22,13 @@ jobs:
           ls site/packs > site/packs.txt
           node demo/soon.mjs site
           node demo/search.mjs site "$(jq -r .open site/about.json)" | tail -3
+      - if: inputs.film != ''
+        env: { FILM: "${{ inputs.film }}" }
+        run: |
+          read -r run artifact <<< "$FILM"; gh run download "$run" -n "$artifact" -D /tmp/film
+          mkdir site/film && tar xf "$(find /tmp/film -name machines.tar)" -C site/film --strip-components=1
+          node demo/search.mjs site/film "$(cut -d'#' -f2 "$(find /tmp/film -name link)")" | tail -3
+          du -sh site
       - uses: actions/upload-pages-artifact@v4
         with: { path: site }
       - id: out
