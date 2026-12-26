@@ -1,0 +1,54 @@
+"""db.py HOST PORT SECONDS CLIENTS: clients of a Postgres that stay connected while its machine moves. Each writes one row after
+the other over one connection and notes a row only once Postgres has confirmed it. At the end every confirmed row has to be
+there, once, and nothing else but at most the one row that each had under way when it ended. PATIENCE is how long one waits."""
+import os, socket, struct, sys, threading, time
+
+host, port, seconds, clients = sys.argv[1], int(sys.argv[2]), float(sys.argv[3]), int(sys.argv[4])
+patience = float(os.environ.get('PATIENCE', 60))
+
+class Postgres:
+    """As much of Postgres's protocol as it takes."""
+    def __init__(self, patience=patience):
+        self.s = socket.create_connection((host, port), 10); self.s.settimeout(patience); self.s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        words = b'user\0postgres\0database\0bench\0\0'; self.s.sendall(struct.pack('!II', 8 + len(words), 196608) + words); self.rows()
+    def take(self, n):
+        b = b''
+        while len(b) < n:
+            d = self.s.recv(n - len(b))
+            if not d: raise ConnectionError('closed')
+            b += d
+        return b
+    def rows(self):
+        found, failed = [], None
+        while True:
+            kind = self.take(1); body = self.take(struct.unpack('!I', self.take(4))[0] - 4)
+            if kind == b'D':
+                row, at = [], 2
+                for _ in range(struct.unpack('!H', body[:2])[0]): n, = struct.unpack('!i', body[at:at + 4]); at += 4; row.append(body[at:at + n].decode() if n >= 0 else None); at += max(n, 0)
+                found.append(row)
+            if kind == b'E': failed = body.replace(b'\0', b' ').decode(errors='replace')
+            if kind == b'Z':
+                if failed: raise RuntimeError(failed)
+                return found
+    def ask(self, words):
+        b = words.encode() + b'\0'; self.s.sendall(b'Q' + struct.pack('!I', len(b) + 4) + b); return self.rows()
+
+first = Postgres(); first.ask('drop table if exists written'); first.ask('create table written (client int, n int, filler text, primary key (client, n))')
+end = time.time() + seconds; state = [dict(confirmed=0, longest=0.0, why=None, pid=None, now=None) for _ in range(clients)]
+def write(k):
+    mine = state[k]
+    try:
+        c = Postgres(); mine['pid'] = c.ask('select pg_backend_pid()')[0][0]
+        while time.time() < end:
+            began = time.time(); c.ask(f"insert into written values ({k}, {mine['confirmed'] + 1}, repeat('x', 200))"); mine['confirmed'] += 1; mine['longest'] = max(mine['longest'], time.time() - began); time.sleep(.005)
+        mine['now'] = c.ask('select pg_backend_pid()')[0][0]
+    except Exception as error: mine['why'] = repr(error)
+threads = [threading.Thread(target=write, args=(k,), daemon=True) for k in range(clients)]
+[t.start() for t in threads]; [t.join(max(0, end + patience + 5 - time.time())) for t in threads]
+lost = doubled = more = 0
+found = {int(k): (int(n), int(most)) for k, n, most in Postgres(30).ask('select client, count(*), max(n) from written group by client')}
+for k, mine in enumerate(state):
+    count, most = found.get(k, (0, 0)); lost += max(0, mine['confirmed'] - count); more += max(0, most - mine['confirmed'] - 1); doubled += max(0, count - most)
+broke = sum(m['why'] is not None for m in state); same = sum(m['pid'] is not None and m['pid'] == m['now'] for m in state)
+print(f"db: {clients} connections, {broke} broke, {same} still the same; {sum(m['confirmed'] for m in state)} writes confirmed, {lost} lost, {doubled + more} that nobody wrote; longest wait {max(m['longest'] for m in state):.2f} s", {m['why'] for m in state if m['why']} or '')
+sys.stdout.flush(); os._exit(0 if not (lost or doubled or more) else 1)

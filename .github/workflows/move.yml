@@ -15,15 +15,16 @@ jobs:
         with: { name: ferry, path: ferry, retention-days: 3 }
   two:
     needs: build
-    strategy: { fail-fast: false, matrix: { me: [old, new], n: [1, 2] } }
+    strategy: { fail-fast: false, matrix: { me: [old, new], n: ["talk 8", "load 4", "load 4 again", "alone 2", "trials 1 4", "trials 2 4", "trials 3 4", "trials 4 4"] } }
     runs-on: ubuntu-26.04
-    timeout-minutes: 45
-    env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}", ME: "${{ matrix.me }}-${{ matrix.n }}", OTHER: "${{ matrix.me == 'old' && 'new' || 'old' }}-${{ matrix.n }}" }
+    timeout-minutes: 70
+    env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}", WHAT: "${{ matrix.n }}" }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4
         with: { name: ferry, path: /tmp/new }
       - run: |
+          n=$(echo "$WHAT" | tr ' ' -); [ ${{ matrix.me }} = old ] && o=new || o=old; echo "ME=${{ matrix.me }}-$n" >> "$GITHUB_ENV"; echo "OTHER=$o-$n" >> "$GITHUB_ENV"
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /usr/share/swift /opt/hostedtoolcache/CodeQL /usr/local/.ghcup /opt/microsoft /opt/google &
           sudo apt-get install -y -qq wireguard-tools iperf3 > /dev/null 2>&1; (umask 077; sudo sh -c 'wg genkey > /etc/wireguard/key'); echo "MORE={\"key\":\"$(sudo cat /etc/wireguard/key | wg pubkey)\"}" >> "$GITHUB_ENV"
           grep -m1 'model name' /proc/cpuinfo; uname -r; curl -s https://ipinfo.io/json | jq -c '{city}'; proof/move/lay.sh; CARD=out0 ADDR=198.51.100.1 proof/cluster.sh latest 2>&1 | tail -3
@@ -45,6 +46,6 @@ jobs:
           sudo ip link add keep type wireguard; sudo wg set keep listen-port 41642 private-key /etc/wireguard/key peer "$key" allowed-ips 10.98.0.0/24 endpoint "$(to /tmp/path2.json)" persistent-keepalive 5; sudo ip link set keep up
           sudo ip addr add 10.99.0.$me/24 dev wg0; sudo ip link set dev wg0 mtu 1420 up; for i in $(seq 40); do ping -c1 -W1 10.99.0.$it > /dev/null && break; done; ping -c 20 -i .1 10.99.0.$it | tail -2
           if [ $me = 1 ]; then timeout 60 iperf3 -s -1 > /dev/null; else sleep 3; iperf3 -c 10.99.0.1 -t 6 | tail -4; fi
-      - run: timeout 1200 proof/move/move.sh ${{ matrix.me }}
+      - run: set -- $WHAT; case $1 in trials) timeout 2400 proof/move/trials.sh ${{ matrix.me }} $2 $3;; *) timeout 2400 proof/move/move.sh ${{ matrix.me }} $1 $2;; esac
       - if: always()
         run: sudo journalctl -u 'virtax-*' -n 300 --no-pager -o cat | sed 's/\x1b\[[0-9;]*m//g' | grep -E ' WARN | ERROR ' | cut -c1-300 | tail -15; sudo dmesg | tail -5

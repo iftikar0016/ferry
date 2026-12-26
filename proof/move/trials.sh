@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# A move in which ferry is killed, or its line is cut, at one step after the other: exactly one machine has to go on, and no
+# write that Postgres has confirmed to a client outside may be lost.
+#   trials.sh old|new PART OF      on two computers as in move.sh; goes through every OFth trial from the PARTth on
+set -uo pipefail
+cd "$(dirname "$0")"; role=$1 part=$2 of=$3; . ./both.sh; export FERRY_TRIAL=/run/ferry-trial; fails=0
+steps=(old-begun old-offered old-copied old-holds old-paused old-sent old-given old-gone old-told old-runs new-offered new-made new-placed new-came new-settled new-ready new-told new-resumed new-runs)
+trials=(); for s in "${steps[@]}"; do trials+=("$s kill" "$s cut 8"); done; for n in 1 2 3 4; do trials+=("none"); done
+settled() { for _ in $(seq "$1"); do ! ferry moves 2> /dev/null | grep -qvE '^  |^No machine|runs on the new|runs here' && return; sleep .5; done; }
+if [ "$role" = old ]; then
+  net=$(vx --json network create --name moves --range 10.64.7.0/24 | id); disk=$(vx --json disk from-image docker.io/library/postgres:17 --name db | id); vx disk wait "$disk"
+fi
+for ((t = part - 1; t < ${#trials[@]}; t += of)); do
+  trial=${trials[t]} name=t$t; sudo rm -f /run/ferry-trial
+  if [ "$role" = old ]; then
+    copy=$(vx --json disk copy "$disk" --name $name | id); vx disk wait "$copy" > /dev/null
+    machine=$(vx --json machine create "$copy" --name $name --memory 1G --net eth0="$net":10.64.7.$((t + 2)) -- bash -c "$(cat ../postgres-small.sh)" | id); vx machine wait "$machine" running > /dev/null; ferry ready $name --grace 3 > /dev/null 2>&1
+    until vx machine exec "$machine" -- test -e /dev/shm/ready 2> /dev/null; do sleep .5; done
+    p=$(public "$machine" 5432)
+    code=$(heard 10.99.0.2 code$t); [[ $trial = old* ]] && echo "$trial" | sudo tee /run/ferry-trial > /dev/null
+    sudo ip netns exec world env PATIENCE=45 python3 db.py 198.51.100.1 "$p" "${SECS:-40}" 4 > /tmp/db 2>&1 & asks=$!; sleep 4
+    free; ferry move $name "$other#${code#*#}" --port 41642 > /tmp/move 2>&1; moved=$?; wait $asks; good=$?; settled 60; tell ended$t; there=$(heard 10.99.0.2 phase$t); here=$(phase $name)
+    ferry moves > /tmp/moves 2>&1; case "$here/$there" in running/none) where="stays at the old server";; paused/running) where="runs at the new server";; *) where="WRONG: old $here, new $there"; good=1;; esac
+    [ $good = 0 ] && word=OK || { word=WRONG; fails=$((fails + 1)); }; echo "$word | $trial | $where | $(tail -1 /tmp/db)"
+    [ $word = OK ] || { sed 's/^/  said: /' /tmp/move /tmp/moves | tail -12; sudo journalctl -u 'ferry-move-*' --since '-3min' --no-pager -o cat | tail -40 | sed 's/^/  old: /'; }
+    ferry moves --end $name > /dev/null 2>&1; tell done$t; heard 10.99.0.2 cleaned$t > /dev/null
+    gone $name; keep
+  else
+    [[ $trial = new* ]] && echo "$trial" | sudo tee /run/ferry-trial > /dev/null; receives code$t; heard 10.99.0.1 ended$t > /dev/null; settled 60; tell phase$t "$(phase $name)"; heard 10.99.0.1 done$t > /dev/null
+    gone $name
+    sleep 1; left=$(ferry moves); [[ $left = No\ machine* ]] || echo "left: $left"
+    sudo systemctl stop 'ferry-move-*' 2> /dev/null; for d in $(ip -br link | grep -oE '^ferryt?[0-9a-f]{8}'); do sudo ip link del "$d" 2> /dev/null; done; keep; tell cleaned$t
+  fi
+done
+[ "$role" = new ] || { echo "MOVES done, $fails wrong"; [ $fails = 0 ]; }
