@@ -3,8 +3,8 @@
 //! Virtax's storage server keeps a disk in layers. What is written goes into the newest one, whose file is a log: each
 //! batch of writes is added at its end with a number and checksums, and nothing in it is ever written over. The format is
 //! virtax's own (`worker/storage/src/engine/format.rs`), given out under the MIT licence. Ferry only reads these files.
-//! A disk's layers are called after it and numbered upwards. All that is written after a moment is in what comes after the
-//! end that the newest log had then, and in the layers with higher numbers.
+//! A disk's layers are called after it and the moment they were made, in nanoseconds. All that is written after a moment is in what comes after the
+//! end that the newest log had then, and in the layers that were made later.
 
 use std::collections::BTreeMap;
 use std::fs::{self, File};
@@ -40,7 +40,7 @@ pub struct Follow {
 }
 
 struct Log {
-    number: u64,
+    number: u128,
     folder: PathBuf,
     tag: u64,
     segment: u64,
@@ -80,13 +80,13 @@ fn escaped(name: &str) -> String {
         .collect()
 }
 
-/// The numbers of the layers `disk` has in `root`, from the lowest.
-fn layers(root: &Path, disk: &str) -> Result<Vec<u64>> {
+/// When the layers that `disk` has in `root` were made, from the oldest.
+fn layers(root: &Path, disk: &str) -> Result<Vec<u128>> {
     let begins = escaped(&format!("{disk}."));
-    let mut numbers: Vec<u64> = fs::read_dir(root)
+    let mut numbers: Vec<u128> = fs::read_dir(root)
         .with_context(|| format!("this virtax keeps its disks in a way ferry does not know: no {}", root.display()))?
         .flatten()
-        .filter_map(|entry| entry.file_name().to_str()?.strip_prefix(&begins)?.parse().ok())
+        .filter_map(|entry| entry.file_name().to_str()?.strip_prefix(&begins).and_then(|made| u128::from_str_radix(made, 16).ok()))
         .collect();
     numbers.sort_unstable();
     Ok(numbers)
@@ -139,7 +139,7 @@ impl Follow {
 
     /// The next layer that anything was written to.
     fn newer(&self) -> Result<Option<Log>> {
-        let written = |numbers: &[u64]| -> Result<Option<Log>> {
+        let written = |numbers: &[u128]| -> Result<Option<Log>> {
             for number in numbers {
                 if let Some(mut log) = Log::open(&self.root, &self.disk, *number)?
                     && log.batch(BLOCK)?.is_some()
@@ -149,7 +149,7 @@ impl Follow {
             }
             Ok(None)
         };
-        let numbers: Vec<u64> =
+        let numbers: Vec<u128> =
             layers(&self.root, &self.disk)?.into_iter().filter(|number| *number > self.log.number).collect();
         // Looked at twice: one that had nothing at the first look may have been written to and followed by the next since.
         match written(&numbers)? {
@@ -161,8 +161,8 @@ impl Follow {
 
 impl Log {
     /// The log of the layer `number`; none when the storage server is still making it.
-    fn open(root: &Path, disk: &str, number: u64) -> Result<Option<Self>> {
-        let name = format!("{disk}.{number}");
+    fn open(root: &Path, disk: &str, number: u128) -> Result<Option<Self>> {
+        let name = format!("{disk}.{number:x}");
         let folder = root.join(escaped(&name));
         let record = match fs::read(folder.join("layer")) {
             Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
@@ -314,8 +314,8 @@ mod tests {
             Self(root)
         }
 
-        fn layer(&self, number: u64) -> PathBuf {
-            let name = format!("dsk_a.{number}");
+        fn layer(&self, number: u128) -> PathBuf {
+            let name = format!("dsk_a.{number:x}");
             let folder = self.0.join(escaped(&name));
             fs::create_dir_all(&folder).unwrap();
             let mut record = b"VXLL\x01\0".to_vec();
@@ -327,10 +327,10 @@ mod tests {
         }
 
         /// Puts one batch at `at` of the layer's log.
-        fn batch(&self, number: u64, at: u64, sequence: u64, writes: &[Written<'_>]) -> u64 {
+        fn batch(&self, number: u128, at: u64, sequence: u64, writes: &[Written<'_>]) -> u64 {
             let mut head = b"VXLB\x01\0".to_vec();
             head.extend_from_slice(&(writes.len() as u16).to_le_bytes());
-            head.extend_from_slice(&tag(&format!("dsk_a.{number}")).to_le_bytes());
+            head.extend_from_slice(&tag(&format!("dsk_a.{number:x}")).to_le_bytes());
             head.extend_from_slice(&sequence.to_le_bytes());
             let mut holds = Vec::new();
             let mut entries = Vec::new();
@@ -356,7 +356,7 @@ mod tests {
             let mut batch = sealed(head);
             batch.extend_from_slice(&holds);
             batch.resize(((1 + blocks) * BLOCK) as usize, 0);
-            let path = self.0.join(escaped(&format!("dsk_a.{number}"))).join((at / SEGMENT).to_string());
+            let path = self.0.join(escaped(&format!("dsk_a.{number:x}"))).join((at / SEGMENT).to_string());
             let file = File::options().create(true).truncate(false).write(true).open(path).unwrap();
             file.write_all_at(&batch, at % SEGMENT).unwrap();
             at + batch.len() as u64
