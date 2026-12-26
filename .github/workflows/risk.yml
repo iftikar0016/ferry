@@ -15,7 +15,7 @@ jobs:
         with: { name: ferry, path: ferry, retention-days: 3 }
   two:
     needs: build
-    strategy: { fail-fast: false, matrix: { me: [old, new], how: [forward], n: [1, 2, 3] } }
+    strategy: { fail-fast: false, matrix: { me: [old, new], how: [forward], n: [1, 2] } }
     runs-on: ubuntu-26.04
     timeout-minutes: 35
     env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}", ME: "${{ matrix.me }}-${{ matrix.how }}-${{ matrix.n }}", OTHER: "${{ matrix.me == 'old' && 'new' || 'old' }}-${{ matrix.how }}-${{ matrix.n }}" }

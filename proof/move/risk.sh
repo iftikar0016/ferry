@@ -14,16 +14,16 @@ if [ "$role" = old ]; then
   ferry ready moves --grace 3; sleep 4; port=$(comm -12 <(ls /sys/class/net | sort) <(ip -o link | awk -F': ' '/state/{print $2}' | sort) | grep '^vx' | head -3 | tr '\n' ' '); echo "ports: $port"
   P=(); for p in 7000 7001; do i=$(vx --json port allocate ports tcp); n=$(jq -r .port <<< "$i"); vx port route "$(id <<< "$i")" --to "$machine:eth0:$p" > /dev/null; P+=("$n"); done; echo "public ports: ${P[*]}"
   heard 10.99.0.2 waits > /dev/null
-  PATIENCE=100 sudo -E ip netns exec world python3 talk.py ask 198.51.100.1 ${SECS:-90} "${P[@]}" > /tmp/talked 2>&1 & asks=$!; sleep 8
+  PATIENCE=60 sudo -E ip netns exec world python3 talk.py ask 198.51.100.1 ${SECS:-60} "${P[@]}" > /tmp/talked 2>&1 & asks=$!; sleep 8
   t=$(date +%s.%N); vx machine pause "$machine" --wait; echo "paused at $(bc <<< "$(date +%s.%N)-$t") s"
   tap=$(python3 -c 'import sys,functools; print(("virtax-x%08x" % functools.reduce(lambda h, b: (h ^ b) * 0x1000193 & 0xffffffff, sys.argv[1].encode(), 0x811c9dc5))[:15])' "$machine/eth0"); echo "its port is $tap: $(ip -br link show "$tap" 2>&1)"
   [ "$how" = nothing ] || { sudo /tmp/way old far0 "$tap" 10.64.7.2 /tmp/way.bpf.o > /tmp/way.log 2>&1 & way=$!; }
   link=$(ferry push moves $share --yes --json 2> /dev/null | jq -r .link); sudo chmod -R a+rX $share; echo "pushed at $(bc <<< "$(date +%s.%N)-$t") s"; tell link "${link#*#}"
-  heard 10.99.0.2 landed; echo "landed at $(bc <<< "$(date +%s.%N)-$t") s"; sudo /tmp/way drops; for card in "$tap" out0 far0; do sudo timeout 6 tcpdump -nn -e -c 14 -i "$card" 'tcp or udp' 2> /dev/null | cut -c1-200 | sed "s/^/$card | /" > "/tmp/seen.$card" & done; sleep 7; cat /tmp/seen.*; sudo /tmp/way drops
+  heard 10.99.0.2 landed; echo "landed at $(bc <<< "$(date +%s.%N)-$t") s"; sudo /tmp/way drops; (for _ in $(seq 10); do sudo ip netns exec world timeout 1 bash -c "echo > /dev/tcp/198.51.100.1/${P[0]}" 2> /dev/null && echo "new connection: ok"; sleep .3; done) & ./look.sh "$tap" out0 far0; sudo /tmp/way drops
   wait $asks; grep -vE '^  File|^    |Traceback|Exception|ConnectionError' /tmp/talked; [ "$how" = nothing ] || { sudo pkill -TERM -x way; sleep 1; ip -br link; cat /tmp/way.log; }; tell over
 else
   net=$(vx --json network create --name moves --range 10.64.7.0/24 | id)
   [ "$how" = nothing ] || { sudo /tmp/way new far0 virtax-x 10.64.7.2 /tmp/way.bpf.o > /tmp/way.log 2>&1 & sleep 1; }
   sudo /tmp/way drops; tell waits; key=$(heard 10.99.0.1 link); FERRY_STEPS=1 ferry land "http://10.99.0.1:8000#$key" --as moves --network "$net" --address 10.64.7.2 2>&1 | tail -3 | tee /tmp/landed; tell landed "$(grep 'goes on' /tmp/landed)"
-  sleep 8; sudo /tmp/way drops; heard 10.99.0.1 over > /dev/null; machine=$(vx --json machine list | jq -r '.. | objects | select(.name? == "moves") | .id'); vx machine exec "$machine" -- sh -c 'ip -br addr; ip route; ip neigh; cat /proc/net/tcp | wc -l; cat /tmp/out'; [ "$how" = nothing ] || { sudo pkill -TERM -x way; sleep 1; ip -br link; cat /tmp/way.log; }
+  new=$(ip -br link | grep -o "^virtax-x[0-9a-f]*" | head -1); ./look.sh "$new" far0; machine=$(vx --json machine list | jq -r '.. | objects | select(.name? == "moves") | .id'); vx machine exec "$machine" -- sh -c "date; cat /proc/net/snmp | grep -E '^(Tcp|Ip):'; ip neigh; cat /tmp/out"; sudo /tmp/way drops; heard 10.99.0.1 over > /dev/null; machine=$(vx --json machine list | jq -r '.. | objects | select(.name? == "moves") | .id'); vx machine exec "$machine" -- sh -c 'ip -br addr; ip route; ip neigh; cat /proc/net/tcp | wc -l; cat /tmp/out'; [ "$how" = nothing ] || { sudo pkill -TERM -x way; sleep 1; ip -br link; cat /tmp/way.log; }
 fi
