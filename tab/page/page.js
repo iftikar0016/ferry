@@ -107,7 +107,7 @@ function tell() {
   $("again").hidden = !again;
 }
 /** A button that begins the visit anew. What the browser has kept need not be fetched again. */
-const anew = () => node("button", { type: "button", className: "again", textContent: "Try again", onclick: () => location.reload() });
+const anew = () => node("button", { type: "button", className: "again", textContent: "Try again", onclick: () => { sessionStorage.anew = 1; location.reload(); } });
 setInterval(tell, 200);
 document.addEventListener("visibilitychange", () => { waits.shown = performance.now(); });
 
@@ -322,7 +322,8 @@ const heard = {
     for (const part of parts) if (part.kind === "memory") $("mapped").textContent = `Each dot is 64 KiB of its ${mib(part.size)} of memory. Bright ones were fetched because the machine touched them.`;
   },
   byte: () => { waits.byte = performance.now(); },
-  waits: (what) => { if (what.for) waits.piece = performance.now(); else { waits.piece = 0; waits.byte = performance.now(); } },
+  waits: (what) => { const now = performance.now();
+    if (what.for) { waits.piece = now; if (now - (waits.ended ?? 0) > 1000) waits.byte = now; } else { waits.piece = 0; waits.ended = waits.byte = now; } },
   comes: ({ size, of }) => { waits.byte = performance.now(); waits.came = size; waits.of = of; $("fetched").textContent = mib(size); $("speed").textContent = `${Math.floor((size / of) * 100)} % of its start`; },
   runs: ({ pieces, sizes }) => {
     drawn(pieces, sizes);
@@ -365,6 +366,9 @@ const heard = {
 if (!lacking.length) begin();
 window.ferry = { output, order, listening, asks, notes };
 delete sessionStorage.again;
+/// Whether this visit was begun anew by the button: then what came of it before may lie aside.
+const anewed = !!sessionStorage.anew;
+delete sessionStorage.anew;
 
 /** Buttons that do what a visitor could try first. */
 function tries(list) {
@@ -405,7 +409,7 @@ if (lacking.length) {
     $("about").hidden = false;
     tries(about.tries ?? []);
   }
-  if (name) order("open", { base, name, key: key ?? "", sparing: !!about });
+  if (name) order("open", { base, name, key: key ?? "", sparing: !!about, again: anewed });
   else {
     waits.start = false;
     $("name").textContent = "No machine in this address";

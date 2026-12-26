@@ -7,12 +7,13 @@ on:
       page: { description: 'Commit whose page is tried; empty for this one', default: '', type: string }
       lines: { description: 'Share of pings lost and milliseconds there and back', default: '["0.1 80","0.3 80","0.5 80","0.3 600"]', type: string }
       browsers: { description: Browsers, default: '["chrome"]', type: string }
-      times: { description: How often each, default: '5', type: string }
+      each: { description: Computers for each, default: '[1,2,3,4]', type: string }
+      times: { description: How often on each, default: '1', type: string }
       seconds: { description: Patience, default: '120', type: string }
 permissions: { contents: read, actions: read }
 jobs:
   visit:
-    strategy: { fail-fast: false, matrix: { line: "${{ fromJSON(inputs.lines) }}", browser: "${{ fromJSON(inputs.browsers) }}" } }
+    strategy: { fail-fast: false, matrix: { line: "${{ fromJSON(inputs.lines) }}", browser: "${{ fromJSON(inputs.browsers) }}", each: "${{ fromJSON(inputs.each) }}" } }
     runs-on: ubuntu-26.04
     timeout-minutes: 40
     env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
