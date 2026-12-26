@@ -33,3 +33,4 @@ for (let number = 1; number <= +times; number++) {
   await close();
 }
 console.log(`${browser}: ${good} of ${times}`);
+process.exit(0);

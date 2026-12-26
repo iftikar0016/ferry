@@ -9,8 +9,8 @@ const BLOCK = 32 << 10;
 /// The line, as far as it was seen: the bytes it brings in a second, and the milliseconds until an answer begins.
 const line = { pace: 0, wait: 200 };
 /// When one piece of a pack is needed, what lies beside it is often needed next. This much comes with it: what the line
-/// brings in a tenth of a second, or in half the time an answer takes to begin, within bounds.
-let along = 128 << 10, most = 1 << 20;
+/// brings in a tenth of a second, within bounds.
+let along = 128 << 10;
 const measured = (url, bytes, waited, milliseconds) => {
   // What the browser had kept says nothing of the line, and would make everything asked for next seem late.
   const seen = performance.getEntriesByName(url).at(-1);
@@ -20,7 +20,7 @@ const measured = (url, bytes, waited, milliseconds) => {
   if (bytes < 1 << 16) return;
   const pace = bytes / Math.max(milliseconds - waited, milliseconds / 4, 1) * 1000;
   line.pace = line.pace ? (line.pace + pace) / 2 : pace;
-  along = Math.min(Math.max(line.pace * Math.max(0.1, line.wait / 2000), 32 << 10), most);
+  along = Math.min(Math.max(line.pace / 10, 32 << 10), 1 << 18);
 };
 /// On a line of at least so many bytes a second the rest of a machine of at most this size comes by itself.
 const FAST = 1 << 20, MOST = 256 << 20;
@@ -317,8 +317,6 @@ reading.catch(() => {});
 
 async function open({ base, name, key, sparing, again }) {
   let reader, front = null, ahead = [];
-  // Whoever shows a machine to everyone pays for what each visitor fetches.
-  if (sparing) most = 256 << 10;
   const begins = (bytes) => {
     if (front || !reader || !bytes.length || !(front = reader.open(key, bytes))) return;
     const { head, parts: held } = front;
