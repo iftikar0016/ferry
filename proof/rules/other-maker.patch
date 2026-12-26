@@ -1,0 +1,15 @@
+Rule: Between Intel and AMD only a machine made ready may go.
+Broken: any may
+Noticed by: programs
+
+--- a/crates/dock/src/processor.rs
++++ b/crates/dock/src/processor.rs
+@@ -163,7 +163,7 @@
+ /// What a machine that was shown `machine` lacks on a worker that has `here`, in words; nothing when it can go on.
+ #[must_use]
+ pub fn lacks(machine: &Shown, here: &Shown) -> Vec<String> {
+-    if machine.vendor != here.vendor && !crate::is_ready(machine) {
++    if false {
+         return vec![format!(
+             "a processor made by {}: this worker's are made by {}, and only a machine made ready to travel (`ferry ready`) can change between the two",
+             maker(&machine.vendor),

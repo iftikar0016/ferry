@@ -1,0 +1,35 @@
+# Breaks Ferry's safety rules one at a time (proof/rules), to see that a test notices each. Green means: every one was noticed.
+name: rules
+on:
+  workflow_dispatch:
+  push: { branches: [rules] }
+permissions: { contents: read }
+env: { CARGO_TERM_COLOR: never }
+jobs:
+  programs:
+    strategy: { fail-fast: false, matrix: { part: ["1/4", "2/4", "3/4", "4/4"] } }
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - run: sudo apt-get install -y -qq musl-tools >/dev/null && rustup target add x86_64-unknown-linux-musl
+      - run: proof/rules.sh programs ${{ matrix.part }}
+  cluster:
+    strategy:
+      fail-fast: false
+      matrix: { rule: [held-until-whole, missing-is-not-zeros, changes-are-kept, asked-meanwhile, killed-ends-it] }
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /usr/share/swift /opt/hostedtoolcache/CodeQL /usr/local/.ghcup /opt/microsoft /opt/google
+          sudo apt-get install -y -qq musl-tools >/dev/null && rustup target add x86_64-unknown-linux-musl
+          git apply proof/rules/${{ matrix.rule }}.patch && cargo build --release --target x86_64-unknown-linux-musl --bin ferry
+      - run: |
+          grep -m1 'model name' /proc/cpuinfo; proof/cluster.sh latest 2>&1 | tail -3
+          curl -fsSL https://github.com/${{ github.repository }}/releases/latest/download/install.sh | sudo sh
+          sudo install -m 755 target/x86_64-unknown-linux-musl/release/ferry "$(readlink -f "$(command -v ferry)")"
+      - run: . ~/virtax/env; proof/rules.sh cluster ${{ matrix.rule }}
+      - if: always()
+        run: grep -vE '^    [|#]' /tmp/early | cut -c1-260 | tail -70

@@ -1,0 +1,15 @@
+Rule: When the rest never comes, whoever waits gets an error and not zeros.
+Broken: they are told all is well
+Noticed by: programs
+
+--- a/crates/dock/src/arriving.rs
++++ b/crates/dock/src/arriving.rs
+@@ -173,7 +173,7 @@
+         };
+         self.wants.notify_all();
+         for read in waiting {
+-            let _ = self.answer(read.unique, -libc::EIO, &[]);
++            let _ = self.answer(read.unique, 0, &vec![0; read.size]);
+         }
+     }
+ 

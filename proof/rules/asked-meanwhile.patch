@@ -1,0 +1,15 @@
+Rule: When virtax was asked to stop or hibernate a machine that still arrives, the landing is given up.
+Broken: it goes on
+Noticed by: cluster
+
+--- a/crates/ferry/src/land.rs
++++ b/crates/ferry/src/land.rs
+@@ -226,7 +226,7 @@
+         if early {
+             // Virtax remembers what it was asked for meanwhile, and would do it now, in the middle of this.
+             let now = self.client.machine(&empty.id).get().await?;
+-            if now.wanted != virtax::Phase::Running || now.moving.is_some() {
++            if false && (now.wanted != virtax::Phase::Running || now.moving.is_some()) {
+                 bail!(
+                     "somebody asked virtax to hold, hibernate, stop or move {} while it was still arriving. It is not here, and nothing of it was kept: land it again",
+                     now.name

@@ -1,0 +1,15 @@
+Rule: Nothing is read or written beyond the end of a disk.
+Broken: the end is not looked at
+Noticed by: programs
+
+--- a/crates/dock/src/blocks.rs
++++ b/crates/dock/src/blocks.rs
+@@ -377,7 +377,7 @@
+ 
+ fn within(size: u64, at: u64, len: usize) -> Result<()> {
+     ensure!(
+-        at.is_multiple_of(SECTOR) && (len as u64).is_multiple_of(SECTOR) && at + len as u64 <= size,
++        at.is_multiple_of(SECTOR) && (len as u64).is_multiple_of(SECTOR) && size > 0,
+         "a disk is read and written in whole sectors within its size"
+     );
+     Ok(())

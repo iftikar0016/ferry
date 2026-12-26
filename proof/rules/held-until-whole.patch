@@ -1,0 +1,15 @@
+Rule: Nothing is captured, hibernated, paused or moved before all of it has arrived.
+Broken: the refusal is gone
+Noticed by: both
+
+--- a/crates/dock/src/monitor.rs
++++ b/crates/dock/src/monitor.rs
+@@ -641,7 +641,7 @@
+     }
+ 
+     async fn pause(&self, _: Request<Unread>) -> Result<Response<Busy>, Status> {
+-        if self.shared.arriving.load(Ordering::Acquire) && lock(&self.shared.filled).is_none() {
++        if false {
+             return Err(Status::unavailable(ARRIVING));
+         }
+         self.now(PAUSED)

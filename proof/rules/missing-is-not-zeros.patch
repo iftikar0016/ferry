@@ -1,0 +1,15 @@
+Rule: A page of memory that has not arrived is waited for, never given out.
+Broken: it is answered at once with what lies there
+Noticed by: both
+
+--- a/crates/dock/src/arriving.rs
++++ b/crates/dock/src/arriving.rs
+@@ -202,7 +202,7 @@
+     fn read(&self, read: Waiting) -> Result<()> {
+         {
+             let mut state = lock(&self.state);
+-            if let Some(piece) = lacks(&state.here, &read) {
++            if let Some(piece) = lacks(&state.here, &read).filter(|_| false) {
+                 if state.given_up {
+                     drop(state);
+                     return self.answer(read.unique, -libc::EIO, &[]);

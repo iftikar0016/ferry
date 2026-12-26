@@ -1,0 +1,15 @@
+Rule: When Ferry is killed, the machine whose memory it was bringing ends with it.
+Broken: it is left running
+Noticed by: cluster
+
+--- a/crates/dock/src/monitor.rs
++++ b/crates/dock/src/monitor.rs
+@@ -363,7 +363,7 @@
+ /// Waits until whoever started this is gone, then ends the process `pid`.
+ pub fn guard(pid: i32) -> ! {
+     let _ = std::io::Read::read(&mut std::io::stdin(), &mut [0]);
+-    let _ = nix::sys::signal::kill(nix::unistd::Pid::from_raw(pid), nix::sys::signal::Signal::SIGKILL);
++    let _ = nix::unistd::Pid::from_raw(pid);
+     std::process::exit(0)
+ }
+ 

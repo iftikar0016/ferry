@@ -1,0 +1,17 @@
+Rule: From a saved state nothing is left out but those registers.
+Broken: registers are left out by number alone
+Noticed by: programs
+
+--- a/crates/dock/src/state.rs
++++ b/crates/dock/src/state.rs
+@@ -46,8 +46,8 @@
+     read(bytes)?;
+     let (head, body) = bytes.split_at(MAGIC.len() + 4);
+     let kept = |register: &[u8]| -> Result<Option<Vec<u8>>> {
+-        let Msr { index, data } = Msr::decode(register)?;
+-        Ok((!empty.contains(&(index, data))).then(|| register.to_vec()))
++        let Msr { index, .. } = Msr::decode(register)?;
++        Ok((!empty.iter().any(|(left, _)| *left == index)).then(|| register.to_vec()))
+     };
+     let body = each(body, PROCESSORS, &|processor| each(processor, MSRS, &kept).map(Some))?;
+     Ok([head, &body[..]].concat())

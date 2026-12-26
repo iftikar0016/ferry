@@ -1,0 +1,15 @@
+Rule: `ferry serve` gives out nothing that lies outside its folder.
+Broken: links lead out of it
+Noticed by: programs
+
+--- a/crates/ferry/src/serve.rs
++++ b/crates/ferry/src/serve.rs
+@@ -74,7 +74,7 @@
+         return None;
+     }
+     let path = folder.join(path).canonicalize().ok()?;
+-    (path.starts_with(folder) && path.is_file()).then_some(path)
++    path.is_file().then_some(path)
+ }
+ 
+ fn answer(

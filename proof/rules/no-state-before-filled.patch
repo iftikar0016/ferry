@@ -1,0 +1,14 @@
+Rule: A machine that is not filled yet has no state to give.
+Broken: it gives an empty one
+Noticed by: programs
+
+--- a/crates/dock/src/monitor.rs
++++ b/crates/dock/src/monitor.rs
+@@ -663,6 +663,7 @@
+         let filled = lock(&self.shared.filled).as_ref().map(|filled| filled.state.clone());
+         filled
+             .or_else(|| lock(&self.state).clone())
++            .or(Some(Vec::new()))
+             .map(|bytes| Response::new(Saved { bytes }))
+             .ok_or_else(|| Status::unavailable("ferry has not filled this machine yet"))
+     }

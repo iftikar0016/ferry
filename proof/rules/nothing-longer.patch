@@ -1,0 +1,15 @@
+Rule: A piece never unpresses to more than it may hold.
+Broken: it may be any size
+Noticed by: programs
+
+--- a/crates/bill/src/seal.rs
++++ b/crates/bill/src/seal.rs
+@@ -191,7 +191,7 @@
+ /// When it is something else, or longer.
+ pub fn unpress(pressed: &[u8], most: usize) -> Result<Vec<u8>, Damaged> {
+     match pressed.split_first() {
+-        Some((&AS_IT_IS, plain)) if plain.len() <= most => Ok(plain.to_vec()),
++        Some((&AS_IT_IS, plain)) => Ok(plain.to_vec()),
+         Some((&AS_IT_IS, _)) => Err(Damaged("it holds more than it may")),
+         #[cfg(feature = "press")]
+         Some((&ZSTD, small)) => {
