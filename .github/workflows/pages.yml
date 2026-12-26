@@ -18,6 +18,7 @@ jobs:
           [ "$(gh run view ${{ inputs.demo }} --json conclusion,workflowName --jq '.workflowName + " " + .conclusion')" = "demo success" ] || { echo "run ${{ inputs.demo }} made no demo that passed its search"; exit 1; }
           gh run download ${{ inputs.demo }} -n demo -D site
           cp tab/page/* site/   # the page as it is in this commit, which is how `browsers` visits it
+          ls site/packs > site/packs.txt
           node demo/search.mjs site "$(jq -r .open site/about.json)" | tail -3
       - uses: actions/upload-pages-artifact@v4
         with: { path: site }
