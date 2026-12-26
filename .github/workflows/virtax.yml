@@ -2,7 +2,6 @@
 name: virtax
 on:
   workflow_dispatch:
-  push: { branches: [found] }
 permissions: { contents: read }
 env: { CARGO_TERM_COLOR: never }
 jobs:

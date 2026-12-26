@@ -2,7 +2,6 @@
 name: rules
 on:
   workflow_dispatch:
-  push: { branches: [rules] }
 permissions: { contents: read }
 env: { CARGO_TERM_COLOR: never }
 jobs:

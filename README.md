@@ -204,7 +204,7 @@ Without learning at the push, the same three fetched 27, 36 and 44 MB in 94, 131
 
 ## Its safety rules, broken on purpose
 
-A test that never fails proves little. So we broke 22 rules that keep a machine or its secrets safe, one at a time, and looked whether a test notices ([`proof/rules.sh`](proof/rules.sh), [`rules.yml`](.github/workflows/rules.yml)). Of the 19 that the programs' own tests can see, only 6 were noticed at first, and 13 were not ([red run](https://github.com/iftikar0016/ferry/actions/runs/51981559327)). Those 13 have a test now, and every break is noticed ([run](https://github.com/iftikar0016/ferry/actions/runs/51982807659)). Nothing in Ferry itself had to be mended for it. The cluster test is [`proof/early.sh`](proof/early.sh).
+A test that never fails proves little. So we broke 23 rules that keep a machine or its secrets safe, one at a time, and looked whether a test notices ([`proof/rules.sh`](proof/rules.sh), [`rules.yml`](.github/workflows/rules.yml)). Of the first 19 that the programs' own tests can see, only 6 were noticed, and 13 were not ([red run](https://github.com/iftikar0016/ferry/actions/runs/51981559327)). Those 13 have a test now. The cluster test, [`proof/early.sh`](proof/early.sh), overlooked three of the five that it was meant to see: each time a second safeguard had caught the machine, so nothing was harmed and nothing was said. It looks closer now. Every one of the 23 breaks is noticed ([run](https://github.com/iftikar0016/ferry/actions/runs/51991054130)). The rule about what a machine may send was not only untested but missing: until 0.3.6 a machine that was allowed to reach nothing outside could reach everything once it had landed. That is mended in 0.3.7.
 
 | The rule | How it was broken | Noticed by |
 |---|---|---|
@@ -228,6 +228,7 @@ A test that never fails proves little. So we broke 22 rules that keep a machine 
 | [A push of which one file was not kept makes no link.](proof/rules/no-bill-for-half.patch) | it goes on as if all were kept | program tests, new |
 | [Nothing is read or written beyond the end of a disk.](proof/rules/within-the-disk.patch) | the end is not looked at | program tests, new |
 | [`ferry serve` gives out nothing that lies outside its folder.](proof/rules/within-the-folder.patch) | links lead out of it | program tests |
+| [What a machine may send to the outside is the same after a landing.](proof/rules/may-send-as-before.patch) | it may send everything | program tests, new |
 | [Without somebody to say yes, or `--yes`, no link is made.](proof/rules/asks-first.patch) | it is made all the same | program tests, new |
 | [The keys of the links are readable by root alone.](proof/rules/keys-for-root-alone.patch) | everybody can read them | program tests, new |
 
@@ -244,6 +245,14 @@ A test that never fails proves little. So we broke 22 rules that keep a machine 
 **Starting before it is all there.** A machine that goes on touches little of what it holds, scattered all over it. While a push reads the machine, a throwaway copy of it runs for a few seconds in the same software processor, opens a shell and asks its web servers for a page. Every page of memory and disk it touched goes into two small files, one for the shell and one for what came after, and the browser fetches those first. The rest comes when it is touched.
 
 **Only what changed.** Memory and disks are cut into pieces of 64 KiB, named by a keyed hash. The next push under the same link finds the pieces that are there and sends the others.
+
+## What we found in virtax
+
+**A machine is refused for registers that hold nothing.** When virtax saves a machine, it writes down every register that the server's kernel lists, also those of features the machine was never shown, with nothing in them (`read_msrs` and `save_processor` in [`worker/vmm/src/vm/arch/x86_64/state.rs`](https://github.com/boxd-sh/virtax/blob/v0.1.21/worker/vmm/src/vm/arch/x86_64/state.rs)). To start it again, another server must know each of them by number; what they hold is not looked at (`restore_processor` in the same file). A move is refused by the same comparison before it begins (`lacks_msrs` in [`worker/bin/src/peers.rs`](https://github.com/boxd-sh/virtax/blob/v0.1.21/worker/bin/src/peers.rs)). So a machine that could go on is turned away where the processor or its kernel is another, although the file says that a restore asks the host for no more than what the machine was shown.
+
+We let virtax 0.1.21 try it on GitHub's computers, with a Ferry that leaves those registers in ([`virtax.yml`](.github/workflows/virtax.yml), [`proof/virtax`](proof/virtax)). On six of six, virtax's own monitor would not start the machine: "this host does not take the machine's MSR 0x3a" on AMD, 0x48 on Intel. Without the 19 or 10 registers that hold nothing, the same machine went on there in about 2 s ([run](https://github.com/iftikar0016/ferry/actions/runs/51989737322)). Ferry leaves them out at a landing.
+
+We suspected two more things and could not prove them, so they are no findings: commands that get lost while a worker gives a machine its own init (some 7,200 asked in those seconds and after, [none lost](https://github.com/iftikar0016/ferry/actions/runs/51983579340)), and the race behind our own slow push, which virtax's monitor avoids by waiting as Ferry does now.
 
 ## Earlier work
 
