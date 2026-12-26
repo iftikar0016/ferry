@@ -15,6 +15,7 @@ async function visit(number) {
     const stood = await until("shell", PROMPT), fetched = await run(`return document.getElementById("fetched").textContent`);
     if (number === 1) console.log("   drawn:", await run(`const at = (e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round).join(" "); }; return JSON.stringify({ window: [innerWidth, innerHeight, scrollY, visualViewport?.scale], body: at(document.body), h1: at(document.querySelector("h1")), about: at(document.getElementById("about")), views: at(document.getElementById("views")), by: at(document.getElementById("by")), dvh: CSS.supports("height", "100dvh"), seen: document.visibilityState })`));
     const took = { shell: (stood / 1000).toFixed(1) };
+    if (stood > 6000) console.log("   a slow shell:", await run(`const n = performance.getEntriesByType("navigation")[0], ms = (list) => list.map((t) => Math.round(t)).join(" "); return JSON.stringify({ page: ms([n.fetchStart, n.domainLookupStart, n.domainLookupEnd, n.connectStart, n.connectEnd, n.requestStart, n.responseStart, n.responseEnd, n.domInteractive, n.loadEventEnd]) + " " + n.nextHopProtocol, files: performance.getEntriesByType("resource").map((e) => [e.name.split("/").pop(), ms([e.startTime, e.connectStart, e.connectEnd, e.requestStart, e.responseStart, e.responseEnd]), e.nextHopProtocol].join(" ")), notes: ferry.notes })`));
     if (number === 1) await picture("shell");
     if (await run(`return !!document.querySelector("#tries button")`)) {
       await press("Buy something");
