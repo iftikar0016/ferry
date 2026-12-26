@@ -2,12 +2,12 @@
 
 Ferry turns a running [virtax](https://virtax.dev) machine into a link.
 
-**[Try it now: a running server, inside your browser](https://iftikar0016.github.io/ferry/).** It is a small made-up web shop. It ran on a server until Ferry took a copy, and in your tab it goes on. Buy something, look around in its shell, or break it: it is yours alone. Every visitor meets the same customers in the same order: the shop had drawn its random numbers in advance, and they came along in its memory.
+**[Try it now: a running server, inside your browser](https://iftikar0016.github.io/ferry/).** It is a small made-up web shop: its own program picks the customers. It ran on a server until Ferry took a copy, and in your tab it goes on: its badge, drawn at random when it started and kept only in memory, is still `amber-gull-548`. Buy something, look around in its shell, or break it: it is yours alone. Every visitor meets the same customers in the same order: the shop had drawn its random numbers in advance, and they came along in its memory.
 
 - **Open the link in a browser,** and the machine goes on right there in the tab. Nothing to install, and no server behind it.
 - **Give the link to another virtax cluster,** and the machine goes on there at full speed.
 
-No program starts again. A counter counts on, a database keeps its clients, an open file stays open. The machine you pushed keeps running and notices nothing.
+No program starts again. A counter counts on, a database keeps its clients, an open file stays open. The machine you pushed keeps running and hardly notices: its longest stop was about a tenth of a second.
 
 ## What is new
 
@@ -133,7 +133,7 @@ Before `ferry ready`, 80 landings on the same kinds of computers were all refuse
 
 For the film of this project it was done once more, and recorded. The demo's machine was landed by its web address on an Intel Xeon Platinum 8573C (140 MiB, 6.7 s) and pushed on from there while it ran. That push went on in a browser, with a shell open after 3.8 of 151 MiB, and in five of five other clusters: on AMD EPYC 7763 and 9V74, and on Intel Xeon 6975P-C.
 
-**The same memory, seen from inside.** The shop of the demo picks its customers at random, but Node draws random numbers in advance. In two visits to the public demo's machine, in a time-lapse, all 566 orders that were compared were the same. So were those of the film's machine and of its copies in a tab and in five other clusters, after they had parted: 133 of 133.
+**The same memory, seen from inside.** The shop of the demo picks its customers at random, but Node draws random numbers in advance. In two visits to the public demo's machine, in a time-lapse, all 566 orders that were compared were the same. So were those of the film's machine and of its copies in a tab and in five other clusters, after they had parted: 133 of 133. Whoever opens the demo's shop finds #42 Lars at the top, and then come #43 Ada, #44 Ada, #45 Jun, #46 Kaya, #47 Ivo, #48 Dana and #49 Mina, unless they buy something themselves.
 
 **Starting early in a cluster** ([`proof/early-many.sh`](proof/early-many.sh)), over a line of 150 Mbit/s. All landed whole, on AMD EPYC and Intel Xeon:
 
@@ -173,6 +173,8 @@ Those browsers ran on GitHub's computers, close to the host. The first iPhone vi
 
 To a host that takes every lost packet for a full line (CUBIC), all of it takes much longer: at 10 % loss 35 s for the shell. With half of all pings lost, a machine often does not come; the page then says so.
 
+**When the network goes away altogether.** The demo's page fetches only what its machine touches, so without a network it stands still at the first piece it lacks: in five tries that was after 1 to 99 s. Opened by its whole link, `https://iftikar0016.github.io/ferry/#shop.fOV…`, the page also fetches the rest, all 152 MiB, while the machine runs. Once all of it is here nothing more is fetched. So it was for the film: the tab had been in use for almost 4 minutes when that computer's network was switched off, and the shop sold on for the 172 s that were recorded, 81 orders, with 4.3 s at the most between two of them.
+
 On hosts that lose, break off or delay answers ([`tab/test/host.mjs`](tab/test/host.mjs)) it was opened in all five browsers as well.
 
 Known and not explained: in one of more than a hundred visits in the iPhone simulator, on a computer that was overloaded, the shop's own program died inside the machine. We could not make it happen again. Loading the page anew starts the machine as it was taken.
@@ -186,6 +188,8 @@ Known and not explained: in one of more than a hundred visits in the iPhone simu
 | Postgres 17 on Debian, 276 MB | 3.0 s | 10 s | 30 s | 8 MB in 3 |
 
 Without learning at the push, the same three fetched 27, 36 and 44 MB in 94, 131 and 149 requests, one after another. In a Chromium beside the server the shell stood after 1 to 2 s. What is learned differs a little from push to push, and so do these numbers.
+
+**What the pushed machine notices** ([`proof/pause.sh`](proof/pause.sh)). The demo's shop was asked for its state all the while, one question right after the other, some 3,000 a second. In 18 pushes on three computers its longest wait was 104 ms, and 35 to 71 ms in the other 17. Left alone, the same shop once took 19 to 61 ms. One of the 18 pushes took 42 s and not 6 to 9: probably the copy that is tried out was waited for until its limit of 40 s.
 
 **Pushing again.** A test machine whose first push sent 88 MB in 5.6 s sent 5 to 5.5 MB in about 4 s each time after: 1 to 1.5 MB that had changed, and a new start for the page. Postgres under full load sent 595 MB in 27 s the first time, and 43 MB in 7.5 s the third. The machine runs on all the while.
 
