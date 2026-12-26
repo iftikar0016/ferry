@@ -22,7 +22,7 @@ let opened = 0;
 const secure = process.env.TLS, began = Date.now();
 let sessions = 0;
 const serves = async (question, answer) => {
-  if (secure) {
+  if (secure || process.env.SAYS) {
     const over = question.stream?.session ?? question.socket;
     over.number ??= ++sessions;
     console.log(`${Date.now() - began} connection ${over.number} ${question.authority ?? question.headers.host} ${question.url.slice(0, 40)} ${question.headers.range ?? ""}`);

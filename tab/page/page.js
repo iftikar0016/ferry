@@ -156,7 +156,7 @@ const output = (command) => new Promise((done) => {
 // --- web servers inside the machine ----------------------------------------------------------------------------------
 
 /** One request to a port inside the machine, as the service worker asks for it. */
-const asks = [], notes = [];
+const asks = [], notes = [], wanted = [];
 async function ask({ port, method, path, headers, body }) {
   const id = next++, notes = [Math.round(performance.now()), id, path, "asked"];
   asks.push(notes);
@@ -321,6 +321,7 @@ const heard = {
     document.title = `${machine.name} in this tab`;
     $("name").textContent = about?.title ?? `${machine.name} goes on in this tab`;
     $("line").textContent = `It was running under virtax on ${processor.model || "a server"} and was taken ${ago(taken)}: same memory, same disks, same programs. No server runs it now.`;
+    window.ferry.packs = head.packs.map(({ digest }) => digest);
     whole = [...head.packs, ...(head.first ?? []).map((first) => first.pack)].reduce((size, pack) => size + pack.size, 0);
     $("whole").textContent = mib(whole);
     $("facts").hidden = false;
@@ -356,7 +357,8 @@ const heard = {
   tunnel: ({ id }) => tunnels.get(id)?.stands(),
   came: ({ id, bytes }) => tunnels.get(id)?.came(bytes),
   closed: ({ id }) => tunnels.get(id)?.closed(),
-  goes: ({ speed, works, fetched, touched }) => {
+  goes: ({ speed, works, fetched, touched, wanted: some }) => {
+    wanted.push(...some);
     $("fetched").textContent = mib(fetched);
     $("speed").textContent = works < 0.02 ? "asleep" : `${Math.round(speed)} million/s`;
     $("speed").title = "Instructions of the machine, run in software";
@@ -370,7 +372,7 @@ const heard = {
     $("name").textContent = "The machine cannot go on here"; $("line").textContent = ""; $("facts").hidden = !whole; waits.start = false; waits.piece = 0; waits.sites.clear(); view("What happened", message("The machine cannot go on here", why, true, true)); },
 };
 if (!lacking.length) begin();
-window.ferry = { output, order, listening, asks, notes };
+window.ferry = { output, order, listening, asks, notes, wanted };
 delete sessionStorage.again;
 
 
@@ -413,7 +415,7 @@ if (lacking.length) {
     $("about").hidden = false;
     tries(about.tries ?? []);
   }
-  if (name) order("open", { base, name, key: key ?? "", sparing: !!about });
+  if (name) order("open", { base, name, key: key ?? "", sparing: !!about, soon: about?.soon });
   else {
     waits.start = false;
     $("name").textContent = "No machine in this address";

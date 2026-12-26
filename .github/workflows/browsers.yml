@@ -22,6 +22,7 @@ jobs:
           address='${{ inputs.address }}'; mkdir -p pictures
           if [ -z "$address" ]; then
             gh run download ${{ inputs.demo }} -n demo -D /tmp/demo
+            case ${{ matrix.browser }} in safari|iphone) ;; *) cp tab/page/* /tmp/demo/; node demo/soon.mjs /tmp/demo;; esac
             (env ${{ inputs.fails }} node tab/test/host.mjs /tmp/demo 8100 tab/page > /dev/null 2>&1 &); address=http://localhost:8100/
           fi
           case ${{ matrix.browser }} in safari|iphone) sudo safaridriver --enable;; esac; (sleep 45; screencapture -x pictures/screen.png 2> /dev/null || true) &

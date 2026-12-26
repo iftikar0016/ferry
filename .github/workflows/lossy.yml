@@ -25,6 +25,7 @@ jobs:
       - run: |
           gh run download ${{ inputs.demo }} -n demo -D /tmp/demo
           mkdir /tmp/page; git archive ${{ inputs.page || 'HEAD' }} tab/page | tar -x --strip-components=2 -C /tmp/page
+          if [ -z "${{ inputs.page }}" ]; then cp /tmp/page/* /tmp/demo/; node demo/soon.mjs /tmp/demo; fi
           export PACE=${{ inputs.pace }}
           tab/test/line.sh /tmp/demo /tmp/page
           tab/test/line.sh lose ${{ matrix.line }}

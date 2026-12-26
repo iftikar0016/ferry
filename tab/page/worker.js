@@ -100,6 +100,14 @@ class Packs {
     this.whole = packs.reduce((all, { size }) => all + size, 0);
     this.fetched = 0;
     this.asked = 0;
+    /** Pieces that came by themselves, by pack and place. */
+    this.brought = new Map();
+  }
+  /** Takes in a file of pieces that lie one after another: `list` says of each which pack it is from, where, and its size. */
+  bring(list, bytes) {
+    let at = 0;
+    for (const [pack, from, size] of list) { this.brought.set(`${pack}:${from}`, bytes.subarray(at, at + size)); at += size; }
+    this.fetched += bytes.length;
   }
   url(pack) { return `${this.base}/packs/${this.packs[pack].digest}`; }
   /** The first stretch of missing blocks in a part of a pack, with up to `more` bytes that follow it; null when all is here. */
@@ -123,6 +131,8 @@ class Packs {
   /** A stretch of a pack, now: the machine stands still until it is here. The page says so to whoever waits, and offers to
    *  begin anew; here it is asked for until it comes. */
   now(pack, from, until) {
+    const own = this.brought.get(`${pack}:${from}`);
+    if (own?.length === until - from) return own;
     if (!this.missing(pack, from, until)) return this.part(pack, from, until);
     say("waits", { for: "piece" });
     for (let gap, tries = 0; (gap = this.missing(pack, from, until, tries ? 0 : along)); ) {
@@ -285,7 +295,7 @@ const got = (url, came, size = 0) => new Promise((done, gives) => {
     }
   }, 250);
   const starts = () => begin(works % all_, 0, 0);
-  if (self.name !== "again") return starts();
+  if (globalThis.name !== "again") return starts();
   aside(async (place) => {
     const [which, some] = await Promise.all([place.match(`${url}?here`), place.match(`${url}?bytes`)]);
     const kept = which && await which.json(), held = kept?.length && some && new Uint8Array(await some.arrayBuffer());
@@ -306,7 +316,7 @@ const program = async (name) => {
 
 // --- the machine -----------------------------------------------------------------------------------------------------
 
-let machine, inside, packs, brought = 0, off = false, touched = [];
+let machine, inside, packs, brought = 0, off = false, touched = [], wanted = [];
 /// Whether anything that was run in the machine has written something yet.
 let spoke = false;
 const failed = (error) => { off = true; say("failed", { why: error.message, where: error.stack }); };
@@ -317,7 +327,8 @@ const code = program("machine.z"), reading = program("page.z").then((answer) => 
 code.catch(() => {});
 reading.catch(() => {});
 
-async function open({ base, name, key, sparing }) {
+/** `soon` names files of pieces that visitors turned out to need one by one: before the shell is open, and after. */
+async function open({ base, name, key, sparing, soon = [] }) {
   let reader, front = null, ahead = [];
   const begins = (bytes) => {
     if (front || !reader || !bytes.length || !(front = reader.open(key, bytes))) return;
@@ -330,6 +341,8 @@ async function open({ base, name, key, sparing }) {
       ahead[0].here.catch(() => {});
     }
   };
+  const small = soon.map(({ file, list }) => () => got(`${base}/${file}`, null, list.reduce((sum, [, , size]) => sum + size, 0)).then((bytes) => { packs.bring(list, bytes); went("pieces ahead", list.length); }, () => {}));
+  let early = null;
   let kept = new Uint8Array(0);
   const billing = got(`${base}/${name}.bill`, (bytes) => { kept = bytes; begins(kept); });
   billing.catch(() => {});
@@ -341,6 +354,7 @@ async function open({ base, name, key, sparing }) {
   reader.rest(bill.subarray(front.size));
   const { head, parts } = front;
   packs = new Packs(base, head.packs);
+  early = small[0]?.();
   const of = (kind) => parts.map((part, index) => ({ ...part, index })).filter((part) => part.kind === kind);
   const [memory] = of("memory"), [saved] = of("state"), [assets] = of("assets");
   if (head.machine.cpus > 1) throw new Error(`this machine has ${head.machine.cpus} processors, and this page can run one with one alone so far`);
@@ -372,6 +386,7 @@ async function open({ base, name, key, sparing }) {
       machine.stood += performance.now() - since;
       brought++;
       touched.push(part, at);
+      wanted.push([pack, from, size]);
     },
     said: (bytes) => say("console", { bytes }),
     note: (words) => say("note", { words }),
@@ -406,6 +421,7 @@ async function open({ base, name, key, sparing }) {
   };
   went("made");
   if (ahead.length) await give(0);
+  await early;
   machine.HEAPU8.set(state, machine._ferry_state(state.length));
   if (!machine._ferry_start()) throw new Error("the machine's state cannot be read");
   inside = new Inside({
@@ -423,11 +439,13 @@ async function open({ base, name, key, sparing }) {
     await new Promise((done) => setTimeout(done, 100));
     quiet = spoke && machine._ferry_count() - count < 3e6 ? quiet + 1 : 0;
   }
+  const more = small[1]?.();
   const later = (async () => {
     for (let which = 1; which < ahead.length && !off; which++) {
       ahead[which].here = got(ahead[which].url, (_, size) => say("more", { size, of: ahead[which].size }), ahead[which].size);
       await give(which);
     }
+    await more;
   })().catch((error) => went("the second look", error.message));
   // Piece by piece, each waited for by itself, the same would take many times as long on a slow line.
   await later;
@@ -466,9 +484,10 @@ setInterval(() => {
   const at = performance.now(), count = machine._ferry_count();
   say("goes", {
     speed: (count - last.count) / 1000 / Math.max(busy - last.busy, 0.001), works: (busy - last.busy) / (at - last.at),
-    brought: brought * PIECE, fetched: packs.fetched, asked: packs.asked, touched,
+    brought: brought * PIECE, fetched: packs.fetched, asked: packs.asked, touched, wanted,
   });
   touched = [];
+  wanted = [];
   last = { at, count, busy };
 }, 500);
 
