@@ -40,6 +40,9 @@ pub struct Land {
     /// The network it is put on, by name or id; needed only when the cluster has several
     #[arg(long)]
     network: Option<String>,
+    /// The address its first card is given, as it had in its old cluster
+    #[arg(long, hide = true)]
+    address: Option<String>,
     /// Keeps the point it started from, to start more machines from
     #[arg(long)]
     keep_point: bool,
@@ -151,6 +154,7 @@ pub async fn land(args: Land) -> Result<()> {
         bill: &bill,
         network,
         name: &name,
+        address: args.address.as_deref(),
         since,
     };
     let landed = tokio::select! {
@@ -203,6 +207,7 @@ struct Landing<'a> {
     bill: &'a Arc<Bill>,
     network: NetworkId,
     name: &'a str,
+    address: Option<&'a str>,
     since: Instant,
 }
 
@@ -577,8 +582,11 @@ impl Landing<'_> {
         for block in blocks {
             creating = creating.block(block);
         }
-        for net in &carried.nets {
+        for (number, net) in carried.nets.iter().enumerate() {
             let mut given = egress::net(net, &self.network)?;
+            if let Some(address) = self.address.filter(|_| number == 0) {
+                given = given.address(address);
+            }
             for name in &net.names {
                 given = given.found_as(name);
             }

@@ -9,6 +9,7 @@ releases=https://storage.googleapis.com/virtax-releases
 mkdir -p ~/virtax && cd ~/virtax
 
 read -r card addr < <(ip -4 route get 1.1.1.1 | awk '{for(i=1;i<NF;i++){if($i=="dev")d=$(i+1);if($i=="src")s=$(i+1)}} END{print d,s}')
+card=${CARD:-$card} addr=${ADDR:-$addr}
 [ -e /dev/kvm ] || { echo "this computer has no /dev/kvm"; exit 1; }
 free=$(df --output=avail -B1G /var/lib | tail -1)
 [ "$free" -ge 24 ] || { echo "this computer has $free GiB free: with less than 20, a virtax worker holds every write of its machines back"; exit 1; }

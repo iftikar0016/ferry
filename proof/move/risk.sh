@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# The riskiest parts of a move, on real virtax: does a machine that lands elsewhere with the address it had keep its open
+# connections, when the port of the paused original sends its packets after it?
+#   risk.sh old|new forward|nothing       on two computers joined by the line `wg0`, 10.99.0.1 (old) and 10.99.0.2 (new)
+set -uo pipefail
+cd "$(dirname "$0")"; . ~/virtax/env; role=$1 how=$2; share=/srv/risk; sudo mkdir -p $share; sudo chmod 777 $share; id() { jq -r .id; }
+as_root() { sudo --preserve-env=VIRTAX_API,VIRTAX_API_KEY,FERRY_STEPS "$@"; }; ferry() { as_root /usr/local/bin/ferry "$@"; }
+tell() { echo "${2:-1}" > $share/.t; mv $share/.t "$share/$1"; }; heard() { for _ in $(seq 3000); do curl -fsS -m 3 "http://$1:8000/$2" 2> /dev/null && return; sleep .1; done; echo "never heard $2" >&2; exit 1; }
+clang -O2 -g -target bpf -I/usr/include/x86_64-linux-gnu -c way.bpf.c -o /tmp/way.bpf.o; gcc -O2 way.c -o /tmp/way -lbpf
+(cd $share && exec python3 -m http.server 8000 > /dev/null 2>&1) & serves=$!; trap 'kill $serves' EXIT
+if [ "$role" = old ]; then
+  net=$(vx --json network create --name moves --range 10.64.7.0/24 | id); disk=$(vx --json disk from-image docker.io/library/python:3.13-alpine --name moves | id); vx disk wait "$disk"
+  machine=$(vx --json machine create "$disk" --name moves --memory 512M --net eth0="$net":10.64.7.2 -- python3 -u -c "$(cat talk.py)" serve 198.51.100.2 | id); vx machine wait "$machine" running
+  ferry ready moves --grace 3; sleep 4; port=$(comm -12 <(ls /sys/class/net | sort) <(ip -o link | awk -F': ' '/state/{print $2}' | sort) | grep '^vx' | head -3 | tr '\n' ' '); echo "ports: $port"
+  P=(); for p in 7000 7001; do i=$(vx --json port allocate ports tcp); n=$(jq -r .port <<< "$i"); vx port route "$(id <<< "$i")" --to "$machine:eth0:$p" > /dev/null; P+=("$n"); done; echo "public ports: ${P[*]}"
+  heard 10.99.0.2 waits > /dev/null
+  PATIENCE=100 sudo -E ip netns exec world python3 talk.py ask 198.51.100.1 ${SECS:-90} "${P[@]}" > /tmp/talked 2>&1 & asks=$!; sleep 8
+  t=$(date +%s.%N); vx machine pause "$machine" --wait; echo "paused at $(bc <<< "$(date +%s.%N)-$t") s"
+  tap=$(for f in /proc/[0-9]*/fdinfo/*; do sudo grep -hs '^iff:' "$f"; done | awk '{print $2}' | sort -u | grep vx | head -1); echo "its port is $tap: $(ip -br link show "$tap")"
+  [ "$how" = nothing ] || { sudo /tmp/way old wg0 "$tap" 10.64.7.2 10.64.0.1 /tmp/way.bpf.o > /tmp/way.log 2>&1 & way=$!; }
+  link=$(ferry push moves $share --yes --json 2> /dev/null | jq -r .link); sudo chmod -R a+rX $share; echo "pushed at $(bc <<< "$(date +%s.%N)-$t") s"; tell link "${link#*#}"
+  heard 10.99.0.2 landed; echo "landed at $(bc <<< "$(date +%s.%N)-$t") s"
+  wait $asks; grep -vE '^  File|^    |Traceback|Exception|ConnectionError' /tmp/talked; [ "$how" = nothing ] || { sudo pkill -TERM -x way; sleep 1; cat /tmp/way.log; }; tell over
+else
+  net=$(vx --json network create --name moves --range 10.64.7.0/24 | id)
+  [ "$how" = nothing ] || { sudo /tmp/way new wg0 vx 10.64.7.2 10.64.0.1 /tmp/way.bpf.o > /tmp/way.log 2>&1 & sleep 1; }
+  tell waits; key=$(heard 10.99.0.1 link); FERRY_STEPS=1 ferry land "http://10.99.0.1:8000#$key" --as moves --network "$net" --address 10.64.7.2 2>&1 | tail -3 | tee /tmp/landed; tell landed "$(grep 'goes on' /tmp/landed)"
+  heard 10.99.0.1 over > /dev/null; machine=$(vx --json machine list | jq -r '.. | objects | select(.name? == "moves") | .id'); vx machine exec "$machine" -- sh -c 'ip -br addr; ip route; ip neigh; cat /proc/net/tcp | wc -l; cat /tmp/out'; [ "$how" = nothing ] || { sudo pkill -TERM -x way; sleep 1; cat /tmp/way.log; }
+fi
