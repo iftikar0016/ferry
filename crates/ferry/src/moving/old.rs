@@ -15,7 +15,7 @@ use virtax::{Client, Machine, MachineId, Net, Phase};
 
 use super::record::{Measured, Record, Step};
 use super::wire::{self, CARRIERS, FRAME, Frame, Kind, New, Offer, Old, Reads, Sends, both};
-use super::{ALIVE, LOST};
+use super::{ALIVE, LOST, trial};
 use crate::cluster::{self, Traces};
 use crate::{push, say};
 
@@ -39,7 +39,10 @@ pub async fn go_on(mut record: Record) -> Result<()> {
         line.lay(&record.ends())?;
     }
     let client = cluster::connect().await?;
-    if record.step == Step::Copies && record.port_here.is_none() {
+    if record.step == Step::Copies && !record.begun {
+        record.begun = true;
+        record.keep()?;
+        trial::at("old-begun", &line);
         if let Err(error) = moves(&mut record, &client).await {
             // Nothing that failed before the machine was given away takes it from here.
             if record.step != Step::Gone {
@@ -48,7 +51,7 @@ pub async fn go_on(mut record: Record) -> Result<()> {
         }
     }
     match record.step {
-        // It was killed in the middle, and the machine was not given away.
+        // It was killed in the middle, before the machine was given away.
         Step::Copies | Step::Holds => return stays(&mut record, &client, "ferry was ended here before the machine was gone").await,
         Step::Gone => {
             if !given(&mut record).await? {
@@ -193,6 +196,7 @@ async fn moves(record: &mut Record, client: &Client) -> Result<()> {
         record.address = Some(address);
         record.keep()?;
         let carriers = Carriers::open(record)?;
+        trial::at("old-offered", &record.line());
         let heart = Heart::beats(&talk);
 
         record.say(format!("{} is copied while it runs", machine.name));
@@ -205,6 +209,7 @@ async fn moves(record: &mut Record, client: &Client) -> Result<()> {
         for disk in disks {
             disk.into_inner().unwrap_or_else(PoisonError::into_inner).close().await?;
         }
+        trial::at("old-copied", &record.line());
         Ok::<_, anyhow::Error>((talk, carriers, heart, since, all))
     }
     .await;
@@ -241,20 +246,24 @@ async fn moves(record: &mut Record, client: &Client) -> Result<()> {
     drop(heart);
     let copied = since.elapsed();
     record.now(Step::Holds, format!("{} is held still for its last changes", machine.name))?;
+    trial::at("old-holds", &record.line());
     let held = Instant::now();
     client.machine(id.as_str()).pause().wait().await.context("virtax does not hold it still")?;
     say::step("it is paused");
+    trial::at("old-paused", &record.line());
     // What comes for it now goes after it already, and waits at its new port.
     record.line().forward(true)?;
     let state = original.save().await?;
     say::step("its state is taken");
     let last = tokio::task::block_in_place(|| changes(&carriers, round + 1, &memory, &mut follows))?;
     say::step(&format!("its last changes are there: {}", say::size(last)));
+    trial::at("old-sent", &record.line());
     tokio::task::block_in_place(|| {
         let (sends, reads) = &mut *locked(&talk);
         sends.say(&Old::Last)?;
         sends.whole(Kind::State, &state)?;
         sends.flush()?;
+        trial::at("old-given", &record.line());
         loop {
             match reads.words()? {
                 New::Ready => return Ok(()),
@@ -268,8 +277,9 @@ async fn moves(record: &mut Record, client: &Client) -> Result<()> {
     record.measured = Some(Measured { copied: copied.as_secs_f64(), held: 0.0, before, last, rounds: round + 1 });
     // Once this is written it never runs here again by itself. Only then does the new server hear that it may.
     record.now(Step::Gone, format!("{} is given to the new server", machine.name))?;
+    trial::at("old-gone", &record.line());
     record.line().is_gone(true)?;
-    let runs = tokio::task::block_in_place(|| go(&mut locked(&talk)));
+    let runs = tokio::task::block_in_place(|| go(&mut locked(&talk), &record.line()));
     if let Ok(true) = runs {
         let held = held.elapsed();
         if let Some(measured) = &mut record.measured {
@@ -284,13 +294,16 @@ async fn moves(record: &mut Record, client: &Client) -> Result<()> {
 fn ran(record: &mut Record) -> Result<()> {
     let held = record.measured.as_ref().map_or(0.0, |measured| measured.held);
     let said = if held > 0.0 { format!(", and was held still for {held:.2} s") } else { String::new() };
-    record.now(Step::Runs, format!("{} runs on the new server{said}. This server sends on what still comes for it here, and has to stay on until its old connections end", record.name))
+    record.now(Step::Runs, format!("{} runs on the new server{said}. This server sends on what still comes for it here, and has to stay on until its old connections end", record.name))?;
+    trial::at("old-runs", &record.line());
+    Ok(())
 }
 
 /// Tells the new server that the machine is its own. True when it runs there, false when it never will.
-fn go(talk: &mut (Sends, Reads)) -> Result<bool> {
+fn go(talk: &mut (Sends, Reads), line: &ferry_way::Line) -> Result<bool> {
     let (sends, reads) = talk;
     sends.say(&Old::Go)?;
+    trial::at("old-told", line);
     reads.patience(Duration::from_secs(70))?;
     loop {
         match reads.words()? {
@@ -309,7 +322,7 @@ async fn given(record: &mut Record) -> Result<bool> {
     record.line().is_gone(true)?;
     record.line().forward(true)?;
     loop {
-        let heard = tokio::task::block_in_place(|| go(&mut call(record)?));
+        let heard = tokio::task::block_in_place(|| go(&mut call(record)?, &record.line()));
         match heard {
             Ok(true) => {
                 ran(record)?;

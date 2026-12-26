@@ -81,6 +81,8 @@ pub struct Record {
     /// The machine's port on this server and its address, once its packets have a way here.
     pub port_here: Option<String>,
     pub address: Option<Ipv4Addr>,
+    /// Whether the service of this move has begun before: then it was killed, and what it did not write down is lost.
+    pub begun: bool,
     /// What to say to whoever looks.
     pub said: String,
     pub began: u64,
@@ -229,6 +231,7 @@ pub fn sample(number: u32, step: Step) -> Record {
         api_key: String::new(),
         port_here: None,
         address: None,
+        begun: false,
         said: String::new(),
         began: 0,
         measured: None,

@@ -7,6 +7,7 @@
 mod new;
 mod old;
 mod record;
+mod trial;
 mod wire;
 
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
@@ -181,6 +182,7 @@ pub async fn receive(args: Receive) -> Result<()> {
         api_key: from_environment("VIRTAX_API_KEY")?,
         port_here: None,
         address: None,
+        begun: false,
         said: String::new(),
         began: record::now(),
         measured: None,
@@ -220,6 +222,7 @@ pub async fn move_(args: Move) -> Result<()> {
         api_key: from_environment("VIRTAX_API_KEY")?,
         port_here: None,
         address: None,
+        begun: false,
         said: String::new(),
         began: record::now(),
         measured: None,
@@ -242,7 +245,7 @@ fn begin(record: &Record) -> Result<()> {
     for property in ["Restart=on-failure", "RestartSec=50ms", "StartLimitIntervalSec=0", "Type=exec"] {
         command.args(["-p", property]);
     }
-    for kept in ["FERRY_STEPS", "FERRY_MOVES"] {
+    for kept in ["FERRY_STEPS", "FERRY_MOVES", "FERRY_TRIAL"] {
         if let Ok(value) = std::env::var(kept) {
             command.arg(format!("--setenv={kept}={value}"));
         }

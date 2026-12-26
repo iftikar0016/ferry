@@ -19,7 +19,7 @@ use virtax::{Client, MachineId, NetworkId, Phase};
 
 use super::record::{Record, Step};
 use super::wire::{self, CARRIERS, Kind, New, Offer, Old, Reads, Sends, both};
-use super::LOST;
+use super::{LOST, trial};
 use crate::cluster::{self, Traces};
 use crate::land::{Empty, write_whole};
 use crate::{egress, say};
@@ -60,7 +60,9 @@ pub async fn go_on(mut record: Record) -> Result<()> {
             match listener.accept() {
                 Ok((stream, _)) => break stream,
                 Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
-                    tokio::time::sleep(Duration::from_millis(20)).await;
+                    // Before the machine is here every moment counts; after that nobody is in a hurry.
+                    let pause = if matches!(record.step, Step::Runs | Step::Waits) { 200 } else { 20 };
+                    tokio::time::sleep(Duration::from_millis(pause)).await;
                 }
                 Err(error) => return Err(error.into()),
             }
@@ -96,6 +98,7 @@ async fn visit(record: &mut Record, listener: &TcpListener, mut sends: Sends, mu
                 record.now(Step::Copies, format!("{} comes from {}", offer.machine.name, record.name))?;
                 record.name.clone_from(&offer.machine.name);
                 record.keep()?;
+                trial::at("new-offered", &record.line());
                 if let Err(error) = receive(record, listener, *offer, &mut sends, &mut reads).await {
                     // Whoever asked hears why, if the line still carries it.
                     let _ = sends.say(&New::Refuse(format!("{error:#}")));
@@ -106,6 +109,7 @@ async fn visit(record: &mut Record, listener: &TcpListener, mut sends: Sends, mu
             (Old::Go, Step::Ready | Step::Go | Step::Runs) => {
                 if record.step != Step::Runs {
                     // Written before anything runs: a ferry that is killed from here on lets the machine go on all the same.
+                    trial::at("new-told", &record.line());
                     record.now(Step::Go, format!("{} is this server's now", record.name))?;
                     let client = cluster::connect().await?;
                     runs(record, &client).await?;
@@ -151,7 +155,10 @@ async fn runs(record: &mut Record, client: &Client) -> Result<()> {
         }
         tokio::time::sleep(Duration::from_millis(300)).await;
     }
-    record.now(Step::Runs, format!("{} runs here", record.name))
+    trial::at("new-resumed", &record.line());
+    record.now(Step::Runs, format!("{} runs here", record.name))?;
+    trial::at("new-runs", &record.line());
+    Ok(())
 }
 
 /// Removes what was made for a machine that does not come.
@@ -205,6 +212,7 @@ async fn receive(
         record.machine = Some(machine.id.to_string());
         record.address = Some(offer.address);
         record.keep()?;
+        trial::at("new-made", &record.line());
         let held = dock.expect(machine.id.as_str()).await?;
         let port = held.ports.iter().find(|(card, _)| *card == offer.card);
         let port = port.context("virtax gives the machine no port here")?.1.clone();
@@ -218,6 +226,7 @@ async fn receive(
         sends.say(&New::Take)?;
 
         let carriers = carriers(listener)?;
+        trial::at("new-placed", &record.line());
         let laying = Laying::begin(carriers, &place)?;
         let last = last(sends, reads).await;
         let laid = tokio::task::block_in_place(|| laying.end(last.is_ok()));
@@ -226,6 +235,7 @@ async fn receive(
             (Ok(state), Ok(())) => state,
             (_, Err(error)) | (Err(error), Ok(())) => return Err(error),
         };
+        trial::at("new-came", &record.line());
         let place = Arc::into_inner(place).context("somebody still lays pages")?;
         for disk in place.disks {
             disk.into_inner().map_err(|_| anyhow!("a thread that wrote the disk died"))?.close().await?;
@@ -238,11 +248,16 @@ async fn receive(
         Ok(id) => {
             traces.keep_machine(&id);
             drop(dock);
-            record.now(Step::Ready, format!("{name} is here, held still"))
+            trial::at("new-settled", &record.line());
+            record.now(Step::Ready, format!("{name} is here, held still"))?;
+            trial::at("new-ready", &record.line());
+            Ok(())
         }
         Err(error) => {
-            drop(dock);
+            // The machine goes first: while it is there, its disks and its memory are the dock's.
             let removed = traces.remove().await;
+            dock.emptied().await;
+            drop(dock);
             // Then there is nothing to remove any more.
             if removed.is_ok() {
                 record.machine = None;

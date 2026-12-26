@@ -125,7 +125,9 @@ impl Line {
         Self { move_, side }
     }
 
-    fn device(&self) -> String {
+    /// The name of the encrypted line's device here.
+    #[must_use]
+    pub fn device(&self) -> String {
         format!("ferry{:08x}", self.move_)
     }
 
