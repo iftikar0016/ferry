@@ -36,7 +36,7 @@ function begin(tries = 0) {
     one.terminate();
     if (tries === 12) return heard.failed({ why });
     notes.push(["another worker", Math.round(performance.now())]);
-    begin(tries + 1);
+    kept(`worker.js?${tries + 1}`, "machine.js", "inside.js").then(() => begin(tries + 1));
   };
   const one = worker = new Worker(new URL(`worker.js${tries ? `?${tries}` : ""}`, import.meta.url), { type: "module" });
   const late = setTimeout(again, Math.min(6000 * (tries + 1), 30000), "The page's own code does not come.");
@@ -44,6 +44,9 @@ function begin(tries = 0) {
   one.onerror = (event) => { if (here) heard.failed({ why: event.message || "The page's own code failed." }); else setTimeout(again, 300, event.message || "The page's own code did not load."); };
   if (opens) one.postMessage(opens);
 }
+/** Has the browser keep these files of the page, asked for in both ways it has to this host, so that they are there when a
+ *  program asks for them. */
+const kept = (...files) => Promise.race([Promise.allSettled(files.map((file) => Promise.any(["same-origin", "omit"].map((credentials) => fetch(file, { cache: "reload", credentials }).then((answer) => answer.ok ? answer.text() : Promise.reject()))))), new Promise((is) => setTimeout(is, 8000))]);
 const order = (does, more = {}, moved = []) => {
   if (does === "open") opens = { does, ...more };
   worker.postMessage({ does, ...more }, moved);
@@ -75,9 +78,38 @@ function shut(one) {
   views.splice(views.indexOf(one), 1);
   if (views.length) look(views.at(-1));
 }
-function message(title, text, bad) {
-  return node("div", { className: `message${bad ? " bad" : ""}` }, node("h2", { textContent: title }), node("p", { textContent: text }));
+function message(title, text, bad, again) {
+  return node("div", { className: `message${bad ? " bad" : ""}` }, node("h2", { textContent: title }), node("p", { textContent: text }), ...(again ? [anew()] : []));
 }
+
+// --- what is waited for ----------------------------------------------------------------------------------------------
+
+/** What a visitor waits for: the start, sites that have not answered yet, and a piece the machine stands still for. `byte`
+ *  is when something last came over the line. */
+const waits = { start: true, sites: new Set(), piece: 0, byte: performance.now(), came: 0, of: 0, stood: 0, words: "" };
+const LINE = "Your connection is slow, still fetching…";
+/** Says what is waited for, wherever nothing else is to be seen. After half a minute without a byte it offers to begin anew. */
+function tell() {
+  const now = performance.now(), box = $("waits"), site = views.find((one) => !one.element.hidden && waits.sites.has(one));
+  const piece = waits.piece ? now - waits.piece : 0, open = waits.start || !!site;
+  // Many short waits one after another are a slow line as well.
+  waits.stood += ((piece ? 1 : 0) - waits.stood) * 0.08;
+  const asks = piece > 0 || (waits.start && (!waits.of || waits.came < waits.of));
+  const slow = piece > 1500 || (asks && open && now > 3000 && (waits.start || waits.stood > 0.4)), quiet = asks ? now - Math.max(waits.byte, waits.shown ?? 0) : 0;
+  let words = "";
+  if (slow) words = `${LINE}${waits.start && waits.of && waits.came < waits.of ? ` ${mib(waits.came)} of ${mib(waits.of)}` : ""}${quiet > 8000 ? ` Nothing has come for ${Math.round(quiet / 1000)} seconds.` : ""}`;
+  else if (waits.start) words = waits.of && waits.came >= waits.of ? "The machine is here. Opening a shell in it…" : "Fetching the machine…";
+  else if (site) words = "The machine is preparing its page…";
+  const again = quiet > 30000;
+  box.hidden = !words;
+  box.className = open ? "alone" : "";
+  if (words !== waits.words) $("waiting").textContent = waits.words = words;
+  $("again").hidden = !again;
+}
+/** A button that begins the visit anew. What the browser has kept need not be fetched again. */
+const anew = () => node("button", { type: "button", className: "again", textContent: "Try again", onclick: () => location.reload() });
+setInterval(tell, 200);
+document.addEventListener("visibilitychange", () => { waits.shown = performance.now(); });
 
 /** The shell that opened by itself. */
 let first;
@@ -94,8 +126,9 @@ function shell() {
   });
   one.focus = () => terminal.focus();
   runs.set(id, {
-    wrote: (bytes) => terminal.write(bytes),
+    wrote: (bytes) => { waits.start = false; terminal.write(bytes); },
     ended: (how) => {
+      waits.start = false;
       if (how === null) terminal.write(encoder.encode("\r\n\x1b[2mThe machine did not answer. Has it no shell? The console may tell.\x1b[0m\r\n"));
       else terminal.write(encoder.encode(`\r\n\x1b[2mThe shell has ended (${how}).\x1b[0m\r\n`));
     },
@@ -233,8 +266,14 @@ async function site(port) {
   };
   let again = 0;
   const form = node("form", { onsubmit: (event) => { event.preventDefault(); go(); } }, place, node("button", { type: "submit", textContent: "Go" }));
-  sites.set(port, view(`Port ${port}`, node("div", { className: "site" }, form, frame), { closes: () => {} }));
-  try { await serves(); notes.push(["served", Math.round(performance.now())]); go(); } catch (error) { frame.replaceWith(message("serviceWorker" in navigator ? "The machine's site does not open" : "No sites in this browser", error.message, true)); }
+  const one = view(`Port ${port}`, node("div", { className: "site" }, form, frame), { closes: () => waits.sites.delete(one) });
+  sites.set(port, one);
+  waits.sites.add(one);
+  frame.addEventListener("load", () => {
+    // Its first page is here once there is more in it than the words that it is asked again.
+    try { if (frame.contentDocument?.URL.includes("/~/") && !frame.contentDocument.querySelector("meta[http-equiv=refresh]")) waits.sites.delete(one); } catch { waits.sites.delete(one); }
+  });
+  try { await serves(); notes.push(["served", Math.round(performance.now())]); go(); } catch (error) { waits.sites.delete(one); frame.replaceWith(message("serviceWorker" in navigator ? "The machine's site does not open" : "No sites in this browser", error.message, true, "serviceWorker" in navigator)); }
 }
 
 /** The ports something listens on inside the machine. */
@@ -282,7 +321,9 @@ const heard = {
     $("facts").hidden = false;
     for (const part of parts) if (part.kind === "memory") $("mapped").textContent = `Each dot is 64 KiB of its ${mib(part.size)} of memory. Bright ones were fetched because the machine touched them.`;
   },
-  comes: ({ size, of }) => { $("fetched").textContent = mib(size); $("speed").textContent = `${Math.floor((size / of) * 100)} % of its start`; },
+  byte: () => { waits.byte = performance.now(); },
+  waits: (what) => { if (what.for) waits.piece = performance.now(); else { waits.piece = 0; waits.byte = performance.now(); } },
+  comes: ({ size, of }) => { waits.byte = performance.now(); waits.came = size; waits.of = of; $("fetched").textContent = mib(size); $("speed").textContent = `${Math.floor((size / of) * 100)} % of its start`; },
   runs: ({ pieces, sizes }) => {
     drawn(pieces, sizes);
     const box = node("div");
@@ -319,7 +360,7 @@ const heard = {
   off: () => { $("line").textContent = "The machine switched itself off. Load the page again to have it as it was taken."; $("speed").textContent = "off"; },
   failed: ({ why, where }) => {
     if (where) console.error(where);
-    $("name").textContent = "The machine cannot go on here"; $("line").textContent = ""; $("facts").hidden = !whole; view("What happened", message("The machine cannot go on here", why, true)); },
+    $("name").textContent = "The machine cannot go on here"; $("line").textContent = ""; $("facts").hidden = !whole; waits.start = false; waits.piece = 0; waits.sites.clear(); view("What happened", message("The machine cannot go on here", why, true, true)); },
 };
 if (!lacking.length) begin();
 window.ferry = { output, order, listening, asks, notes };
@@ -336,18 +377,24 @@ function tries(list) {
 
 /** A place can show one machine by itself: `about.json` beside the page names it, and says what the visitor sees. */
 async function shown() {
-  for (let tries = 0; tries < 6; tries++) {
-    const answer = await fetch(`${base}/about.json`, { signal: AbortSignal.timeout(4000 * (tries + 1)) }).catch(() => null);
-    if (answer?.status === 404) return null;
-    const said = answer?.ok ? await answer.json().catch(() => null) : null;
-    if (said) return said;
-    await new Promise((is) => setTimeout(is, 300));
-  }
-  return null;
+  // Asked again every other second, by both names of the host in turn, until one answers; those before may still.
+  return new Promise((done) => {
+    let tries = 0;
+    const other = base.replace(/^(https:\/\/[^/:]+\.(?:github\.io|test))(?=\/|$)/, "$1.");
+    const ask = () => {
+      const far = tries++ % 2 === 1 && other !== base;
+      fetch(`${far ? other : base}/about.json`, far ? { credentials: "omit" } : {}).then(async (answer) => {
+        if (answer.ok) { const said = await answer.json(); waits.byte = performance.now(); end(said); } else if (answer.status === 404 && !far) end(null);
+      }).catch(() => {});
+    };
+    const again = setInterval(ask, 2000), end = (said) => { clearInterval(again); done(said); };
+    ask();
+  });
 }
 
 let [name, key] = location.hash.slice(1).split(".");
 if (lacking.length) {
+  waits.start = false;
   $("name").textContent = "This browser cannot run the machine";
   $("line").textContent = "";
   view("What is missing", message("It needs a newer browser", `A whole computer runs in this page, and this browser lacks what its processor is built with: ${lacking.join(", ")}. It works in Chrome or Edge 112, Firefox 121 and Safari 18.2 (also on an iPhone or iPad), and in anything newer.`, true));
@@ -360,7 +407,9 @@ if (lacking.length) {
   }
   if (name) order("open", { base, name, key: key ?? "", sparing: !!about });
   else {
+    waits.start = false;
     $("name").textContent = "No machine in this address";
+    view("What is missing", message("No machine in this address", "Its link is not whole.", true));
     $("line").textContent = "A link that ferry made ends in # and the machine's name and key. This one has lost that part.";
   }
 }

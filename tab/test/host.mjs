@@ -28,8 +28,6 @@ const serves = async (question, answer) => {
     console.log(`${Date.now() - began} connection ${over.number} ${question.authority ?? question.headers.host} ${question.url.slice(0, 40)} ${question.headers.range ?? ""}`);
     answer.stream?.on("error", () => {});
   }
-  // DROPS=0.2: one answer in five breaks off in the middle, whatever was asked; the page itself excepted.
-  if (question.url !== "/" && Math.random() < +(process.env.DROPS ?? 0)) { answer.writeHead(200, { "content-type": kinds[path.extname(question.url.split("?")[0])] ?? "application/octet-stream", "content-length": 5000 }); answer.write("/"); setTimeout(() => question.socket.destroy(), 20); return; }
   if (slow) await new Promise((done) => setTimeout(done, slow));
   if (question.url === "/") opened = Date.now();
   if (question.headers.range && Date.now() - opened < 2500) await new Promise((done) => setTimeout(done, +(process.env.RACE ?? 0)));
@@ -47,6 +45,8 @@ const serves = async (question, answer) => {
   const part = /^bytes=(\d+)-(\d*)$/.exec(question.headers.range ?? "");
   const from = part ? +part[1] : 0, until = part?.[2] ? Math.min(+part[2], size - 1) : size - 1;
   answer.writeHead(part ? 206 : 200, { ...head, "content-length": until - from + 1, ...(part ? { "content-range": `bytes ${from}-${until}/${size}` } : {}) });
+  // DROPS=0.2: one answer in five breaks off in the middle, whatever was asked; the page itself excepted.
+  if (question.url !== "/" && Math.random() < +(process.env.DROPS ?? 0)) { answer.write(fs.readFileSync(file).subarray(from, from + Math.ceil((until - from) / 2))); setTimeout(() => question.socket.destroy(), 20); return; }
   if (!kinds[path.extname(file)] && Math.random() < loses) { answer.write(fs.readFileSync(file).subarray(from, from + Math.min(1000, until - from))); return; }
   fs.createReadStream(file, { start: from, end: until }).pipe(answer);
 };

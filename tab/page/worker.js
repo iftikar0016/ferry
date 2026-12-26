@@ -6,13 +6,21 @@ import { Inside } from "./inside.js";
 const PIECE = 65536, PAGE = 4096;
 /// Packs are fetched in blocks of this size.
 const BLOCK = 32 << 10;
+/// The line, as far as it was seen: the bytes it brings in a second, and the milliseconds until an answer begins.
+const line = { pace: 0, wait: 200 };
 /// When one piece of a pack is needed, what lies beside it is often needed next. This much comes with it: what the line
 /// brings in a tenth of a second, within bounds.
-let along = 128 << 10, pace = 0;
-const measured = (bytes, milliseconds) => {
+let along = 128 << 10;
+const measured = (url, bytes, waited, milliseconds) => {
+  // What the browser had kept says nothing of the line, and would make everything asked for next seem late.
+  const seen = performance.getEntriesByName(url).at(-1);
+  performance.clearResourceTimings?.();
+  if (seen && seen.transferSize === 0 && seen.encodedBodySize > 0) return;
+  line.wait = (line.wait + waited) / 2;
   if (bytes < 1 << 16) return;
-  pace = bytes / Math.max(milliseconds, 1) * 1000;
-  along = Math.min(Math.max(pace / 10, 32 << 10), 1 << 20);
+  const pace = bytes / Math.max(milliseconds, 1) * 1000;
+  line.pace = line.pace ? (line.pace + pace) / 2 : pace;
+  along = Math.min(Math.max(line.pace / 10, 32 << 10), 1 << 20);
 };
 /// On a line of at least so many bytes a second the rest of a machine of at most this size comes by itself.
 const FAST = 1 << 20, MOST = 256 << 20;
@@ -22,14 +30,21 @@ const say = (what, more = {}, moved = []) => postMessage({ what, ...more }, move
 const went = (...words) => say("went", { words: [Math.round(performance.timeOrigin + performance.now()), ...words] });
 went("here");
 
-/** The address to ask at, by how often it was asked before. A host's cache can be stuck on a file it is only just getting,
- *  and then everyone who asks for it waits, for up to a minute. Every other time one letter of the name is therefore written
- *  as its number: the same file to the host, and another one to its cache. */
-const spelt = (url, tries) => {
-  if (tries % 2 === 0) return url;
-  const at = url.lastIndexOf("/") + 1 + (tries >> 1) % 8;
-  return `${url.slice(0, at)}%${url.charCodeAt(at).toString(16)}${url.slice(at + 1)}`;
+/** The same host by its full name, with the dot at its end. To a browser that is another host, to which it opens another
+ *  connection. All requests to one host share one, and when packets are lost on it, it falls silent for longer each time:
+ *  whoever asks again over it waits as well. Only hosts that are known to answer to that name. */
+const apart = (url) => url.replace(/^(https:\/\/[^/:]+\.(?:github\.io|test))\//, "$1./");
+/** The address to ask at, by how often it was asked before: by both names of the host in turn. A host's cache can also be
+ *  stuck on a file it is only just getting, and then everyone who asks for it waits, for up to a minute. Later tries
+ *  therefore write one letter of the name as its number: the same file to the host, and another one to its cache. */
+const way = (url, tries) => {
+  const other = apart(url), hosts = other === url ? 1 : 2, from = tries % hosts ? other : url, turn = Math.floor(tries / hosts);
+  if (turn % 2 === 0) return from;
+  const at = from.lastIndexOf("/") + 1 + (turn >> 1) % 8;
+  return `${from.slice(0, at)}%${from.charCodeAt(at).toString(16)}${from.slice(at + 1)}`;
 };
+/// Which way worked last: whatever is asked for next begins there.
+let works = 0;
 
 // --- the bill and the pieces -----------------------------------------------------------------------------------------
 
@@ -79,7 +94,7 @@ class Reader {
 class Packs {
   constructor(base, packs) {
     this.base = base;
-    this.packs = packs.map(({ digest, size }) => ({ digest, size, bytes: null, here: new Uint8Array(Math.ceil(size / BLOCK)), spelling: 0 }));
+    this.packs = packs.map(({ digest, size }) => ({ digest, size, bytes: null, here: new Uint8Array(Math.ceil(size / BLOCK)) }));
     this.whole = packs.reduce((all, { size }) => all + size, 0);
     this.fetched = 0;
     this.asked = 0;
@@ -103,35 +118,43 @@ class Packs {
     this.fetched += bytes.length;
   }
   part(pack, from, until) { return this.packs[pack].bytes.subarray(from, until); }
-  /** A stretch of a pack, now: the machine stands still until it is here. */
+  /** A stretch of a pack, now: the machine stands still until it is here. The page says so to whoever waits, and offers to
+   *  begin anew; here it is asked for until it comes. */
   now(pack, from, until) {
-    for (let gap, tries = 0; (gap = this.missing(pack, from, until, along)); ) {
+    if (!this.missing(pack, from, until)) return this.part(pack, from, until);
+    say("waits", { for: "piece" });
+    for (let gap, tries = 0; (gap = this.missing(pack, from, until, tries ? 0 : along)); ) {
+      const url = way(this.url(pack), works + tries), since = performance.now(), size = gap[1] - gap[0];
       try {
-        const ask = new XMLHttpRequest(), since = performance.now();
-        ask.open("GET", spelt(this.url(pack), this.packs[pack].spelling + tries), false);
+        const ask = new XMLHttpRequest();
+        ask.open("GET", url, false);
         ask.responseType = "arraybuffer";
-        // What a piece should take, with much to spare, and twice that each time it is asked for again.
-        ask.timeout = Math.min(2000 + (pace ? (gap[1] - gap[0]) / pace * 5000 : 5000), 20000) * 2 ** tries;
+        // What it should take, with some to spare. The next try goes another way, so it need not be late to be sure.
+        ask.timeout = Math.min(1000 + 4 * line.wait + size / (line.pace || 100e3) * 3000, 8000) * 1.5 ** Math.min(tries >> 1, 3);
         ask.setRequestHeader("range", `bytes=${gap[0]}-${gap[1] - 1}`);
         ask.send();
         this.asked++;
         if (ask.status !== 206 && ask.status !== 200) throw new Error(`the server answers ${ask.status}`);
-        const bytes = new Uint8Array(ask.response);
-        measured(bytes.length, performance.now() - since);
+        const bytes = new Uint8Array(ask.response), took = performance.now() - since;
+        if (ask.status === 206 && bytes.length !== size) throw new Error("a part of it is missing");
+        measured(url, bytes.length, Math.min(took, line.wait), took);
         this.keep(pack, ask.status === 206 ? gap[0] : 0, bytes);
-        this.packs[pack].spelling += tries;
+        works += tries;
         tries = 0;
       } catch (error) {
-        went(this.packs[pack].digest.slice(0, 12), "piece lost", error.message);
-        if (++tries === 6) throw new Error(`a piece of the machine does not come: ${error.message}`);
+        went(this.packs[pack].digest.slice(0, 12), "piece lost", error.message.slice(0, 60), "way", (works + tries) % 4, "bytes", size, "after", Math.round(performance.now() - since));
+        // Quick refusals must not become a flood of requests.
+        if (performance.now() - since < 300 && tries > 3) hold(Math.min(200 * tries, 3000));
+        tries++;
       }
     }
+    say("waits", {});
     return this.part(pack, from, until);
   }
   /** The same, without holding anything up. */
   async soon(pack, from, until) {
     for (let gap; (gap = this.missing(pack, from, until)); ) {
-      const answer = await fetch(this.url(pack), { headers: { range: `bytes=${gap[0]}-${gap[1] - 1}` } });
+      const answer = await fetch(this.url(pack), { headers: { range: `bytes=${gap[0]}-${gap[1] - 1}` }, signal: AbortSignal.timeout(15000) });
       if (!answer.ok) throw new Error(`${this.url(pack)}: the server answers ${answer.status}`);
       const bytes = new Uint8Array(await answer.arrayBuffer());
       // Some of it may have come in another way meanwhile.
@@ -141,51 +164,110 @@ class Packs {
   }
 }
 
-/** How long a file may stand still before it is asked for anew: a line can lose an answer without anyone being told. */
-const STILL = 4000;
-/** All of a file. `came` is told what is here of it each time more comes, as a list of parts, and how much that is. */
-const got = async (url, came, tries = 5) => {
-  const stops = new AbortController();
-  let still = 0;
-  const comes = () => { clearTimeout(still); still = setTimeout(() => stops.abort(), STILL * 2 ** (5 - tries)); };
-  comes();
-  const called = url.split("/").pop().slice(0, 12);
-  went(called, "asked");
-  try {
-    const answer = await fetch(spelt(url, 5 - tries), { signal: stops.signal });
-    went(called, "answers", answer.status);
-    if (!answer.ok) throw Object.assign(new Error(answer.status === 404 ? "there is no such machine here" : `${url}: the server answers ${answer.status}`), { is: answer.status });
-    const parts = [], since = performance.now();
-    let size = 0;
-    for (const reader = answer.body.getReader(); ;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      comes();
-      parts.push(value);
-      size += value.length;
-      came?.(parts, size);
-    }
-    measured(size, performance.now() - since);
-    went(called, "here", size);
-    return joined(parts);
-  } catch (error) {
-    went(called, "lost", stops.signal.aborted ? "stood still" : error.message);
-    // A host that knows no numbers for letters has nothing at the other spelling.
-    if (tries <= 1 || (error.is >= 400 && error.is < 500 && tries % 2)) throw stops.signal.aborted ? new Error(`${url} does not come`) : error;
-    clearTimeout(still);
-    await new Promise((done) => setTimeout(done, stops.signal.aborted || error.is === 404 ? 0 : 500));
-    return got(url, came, tries - 1);
-  } finally { clearTimeout(still); }
-};
-const joined = (parts) => {
-  if (parts.length === 1) return parts[0];
-  const whole = new Uint8Array(parts.reduce((size, part) => size + part.length, 0));
-  parts.reduce((at, part) => (whole.set(part, at), at + part.length), 0);
-  return whole;
-};
+/** Stands still for so long, as the machine does while it waits. */
+const hold = (milliseconds) => { for (const end = performance.now() + milliseconds; performance.now() < end; ); };
+
+/** All of a file, of `size` bytes where that is known. What has come is kept: a request that stands still is joined by
+ *  another over the other connection that goes on from there, and on a slow line two fetch it from the start, each its
+ *  own part. `came` is told the bytes that are here from the beginning on, and how many there are in all. */
+const got = (url, came, size = 0) => new Promise((done, gives) => {
+  const called = url.split("/").pop().slice(0, 12), began = performance.now(), legs = new Set(), hosts = apart(url) === url ? 1 : 2, first = works;
+  let bytes = new Uint8Array(size || 1 << 16), here = [], tries = 0, still = 0, last = began, over = false, answered = 0, later = 0, told = 0;
+  const all = () => here.reduce((sum, [from, until]) => sum + until - from, 0);
+  const keep = (from, some) => {
+    const until = from + some.length;
+    if (until > bytes.length) { const more = new Uint8Array(Math.max(until, bytes.length * 2)); more.set(bytes); bytes = more; }
+    bytes.set(some, from);
+    const [apart_, touching] = [here.filter(([a, b]) => b < from || a > until), here.filter(([a, b]) => b >= from && a <= until)];
+    here = [...apart_, [Math.min(from, ...touching.map(([a]) => a)), Math.max(until, ...touching.map(([, b]) => b))]].sort(([a], [b]) => a - b);
+  };
+  /** What is missing, as stretches; the last one is open while nobody knows how long the file is. */
+  const gaps = () => {
+    const list = [];
+    let at = 0;
+    for (const [from, until] of here) { if (from > at) list.push([at, from]); at = until; }
+    if (!size || at < size) list.push([at, size]);
+    return list;
+  };
+  const ends = (error) => {
+    if (over) return;
+    over = true;
+    clearInterval(watch);
+    clearTimeout(later);
+    for (const leg of legs) leg.stops.abort();
+    if (error) { went(called, "gone", error.message); return gives(error); }
+    went(called, "here", size, "tries", tries);
+    done(bytes.subarray(0, size));
+  };
+  const begin = (from, until) => {
+    const mine = first + tries++, leg = { at: from, stops: new AbortController(), last: performance.now() }, asked = performance.now(), where = way(url, mine);
+    legs.add(leg);
+    went(called, "asked", "way", mine % 4, "from", from);
+    (async () => {
+      const answer = await fetch(where, { signal: leg.stops.signal, credentials: mine % hosts ? "omit" : "same-origin", headers: from || until ? { range: `bytes=${from}-${until ? until - 1 : ""}` } : {} });
+      const waited = performance.now() - asked;
+      if (!answer.ok) throw Object.assign(new Error(answer.status === 404 ? "there is no such machine here" : `${url}: the server answers ${answer.status}`), { is: answer.status });
+      if (answer.status === 200) leg.at = 0;
+      const length = answer.headers.get("content-encoding") ? 0 : +answer.headers.get("content-length");
+      if (answer.status === 200 && size && length && length !== size) throw new Error("another file came");
+      if (!size && length && (answer.status === 200 || !until)) size = leg.at + length;
+      answered ||= waited;
+      for (const reader = answer.body.getReader(); !over; ) {
+        const { done: end, value } = await reader.read();
+        if (end) break;
+        keep(leg.at, value);
+        leg.at += value.length;
+        leg.last = last = performance.now();
+        still = 0;
+        works = mine;
+        if (last - told > 200) { told = last; say("byte"); }
+        came?.(here[0][0] === 0 ? bytes.subarray(0, here[0][1]) : bytes.subarray(0, 0), all());
+        // Another has what comes next.
+        if (here.some(([a, b]) => a <= leg.at && b > leg.at)) leg.stops.abort();
+        if (size && all() >= size) {
+          legs.delete(leg);
+          ends();
+          // How it came is known a moment after its end.
+          const took = last - asked, came_ = leg.at - from;
+          await reader.read().catch(() => {});
+          setTimeout(measured, 50, where, came_, waited, took);
+        }
+      }
+      if (!size && !over) { size = leg.at; ends(); }
+    })().catch((error) => {
+      if (over || leg.stops.signal.aborted) return;
+      went(called, "lost", error.message.slice(0, 60), "way", mine % 4);
+      // Only the plain address knows whether there is such a file.
+      if ([403, 404, 410].includes(error.is) && way(url, mine) === url) ends(error);
+      still++;
+    }).finally(() => {
+      legs.delete(leg);
+      if (!over && !legs.size) { clearTimeout(later); later = setTimeout(next, Math.min(150 * 2 ** Math.min(still, 5), 4000)); }
+    });
+  };
+  /** Where the next one goes on: the first gap that nobody works on, else the middle of the largest. */
+  const next = () => {
+    if (over) return;
+    const list = gaps(), idle = list.find(([from]) => ![...legs].some((leg) => leg.at === from && performance.now() - leg.last < 1000));
+    if (idle) return begin(...idle);
+    const [from, until] = list.reduce((most, one) => (one[1] - one[0] > most[1] - most[0] ? one : most));
+    if (until - from > 128 << 10) begin(from + ((until - from) >> 16 << 15), until);
+  };
+  const watch = setInterval(() => {
+    const now = performance.now(), quiet = now - last, most = Math.min((1000 + 4 * line.wait) * 1.5 ** still, 8000);
+    if (quiet > most) {
+      still++;
+      last = now;
+      went(called, "stands still", Math.round(quiet));
+      if (legs.size > 2) { const oldest = [...legs].reduce((a, b) => (a.last < b.last ? a : b)); oldest.stops.abort(); legs.delete(oldest); }
+      next();
+    } else if (hosts > 1 && legs.size === 1 && size && now - began > 2000 && (size - all()) / Math.max(all(), 1) * (now - began) > 1500) next();
+  }, 250);
+  begin(0, 0);
+});
 /** A program of the page's, which lies here pressed with gzip. No server has to know that: it is unpressed here. */
 const program = async (name) => {
-  const pressed = await got(new URL(name, import.meta.url).href);
+  const pressed = await got(new URL(name, import.meta.url.replace(/\?.*/, "")).href);
   return new Response(new Response(pressed).body.pipeThrough(new DecompressionStream("gzip")), { headers: { "content-type": "application/wasm" } });
 };
 
@@ -204,24 +286,24 @@ reading.catch(() => {});
 
 async function open({ base, name, key, sparing }) {
   let reader, front = null, ahead = [];
-  const begins = (parts) => {
-    if (front || !reader || !(front = reader.open(key, joined(parts)))) return;
+  const begins = (bytes) => {
+    if (front || !reader || !bytes.length || !(front = reader.open(key, bytes))) return;
     const { head, parts: held } = front;
     say("bill", { head, parts: held });
     // One after another: the second is for what comes after the first look, and must not slow the first down.
     ahead = (head.first ?? []).map(({ pack }) => ({ size: pack.size, url: `${base}/packs/${pack.digest}` }));
     if (ahead.length) {
-      ahead[0].here = got(ahead[0].url, (_, size) => say("comes", { size, of: ahead[0].size }));
+      ahead[0].here = got(ahead[0].url, (_, size) => say("comes", { size, of: ahead[0].size }), ahead[0].size);
       ahead[0].here.catch(() => {});
     }
   };
-  const kept = [];
-  const billing = got(`${base}/${name}.bill`, (parts) => { kept.splice(0, kept.length, ...parts); begins(kept); });
+  let kept = new Uint8Array(0);
+  const billing = got(`${base}/${name}.bill`, (bytes) => { kept = bytes; begins(kept); });
   billing.catch(() => {});
   reader = await reading;
-  if (kept.length) begins(kept);
+  begins(kept);
   const bill = await billing;
-  begins([bill]);
+  begins(bill);
   if (!front) throw new Error("the bill is cut short");
   reader.rest(bill.subarray(front.size));
   const { head, parts } = front;
@@ -240,7 +322,7 @@ async function open({ base, name, key, sparing }) {
   const state = new Uint8Array(saved.size), pieces = ahead.length ? [] : reader.pieces(saved.index);
   for (let i = 0; i < pieces.length; i += 4) {
     const [at, pack, from, size] = pieces.subarray(i, i + 4);
-    await packs.soon(pack, from, from + size);
+    await packs.soon(pack, from, from + size).catch(() => {});
     state.set(reader.piece(saved.index, at, packs.now(pack, from, from + size)), at * PIECE);
   }
 
@@ -310,7 +392,7 @@ async function open({ base, name, key, sparing }) {
   }
   const later = (async () => {
     for (let which = 1; which < ahead.length && !off; which++) {
-      ahead[which].here = got(ahead[which].url);
+      ahead[which].here = got(ahead[which].url, null, ahead[which].size);
       await give(which);
     }
   })().catch((error) => went("the second look", error.message));
@@ -320,7 +402,7 @@ async function open({ base, name, key, sparing }) {
   await later;
   // Then the rest, so that nothing holds the machine up any more, when the line is fast and the machine not too large.
   // Not from a place that shows one machine to everyone: that would pay for all of it with every visitor.
-  if (sparing || pace < FAST || packs.whole > MOST || navigator.connection?.saveData) return;
+  if (sparing || line.pace < FAST || packs.whole > MOST || navigator.connection?.saveData) return;
   for (let pack = 0; pack < packs.packs.length && !off; pack++)
     for (let from = 0; from < packs.packs[pack].size && !off; from += 1 << 20)
       await packs.soon(pack, from, Math.min(from + (1 << 20), packs.packs[pack].size)).catch(() => { pack = Infinity; });

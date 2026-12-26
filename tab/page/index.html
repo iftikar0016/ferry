@@ -26,7 +26,7 @@
 <section id="about" hidden><p id="says"></p><div id="tries"></div></section>
 <main>
   <nav id="tabs" role="tablist" aria-label="What to look at"></nav>
-  <section id="views"></section>
+  <section id="views"><div id="waits" class="alone" role="status"><p id="waiting">Fetching the machine…</p><button id="again" class="again" type="button" hidden onclick="location.reload()">Try again</button></div></section>
 </main>
 <footer>
   <canvas id="map" width="256" height="1" aria-hidden="true"></canvas>
@@ -36,10 +36,24 @@
 </footer>
 <noscript><p>This page runs a whole machine, and needs JavaScript for it.</p></noscript>
 <script>
-  // Should the page's program get lost on the way, the page is loaded again, nine times at the most. What a browser
-  // kept of the broken file would come back otherwise.
-  const again = () => { const times = +(sessionStorage.again ?? 0); if (!window.ferry && times < 9) { sessionStorage.again = times + 1; Promise.allSettled(["page.js", "terminal.js"].map((file) => fetch(file, { cache: "reload", signal: AbortSignal.timeout(8000) }).then((answer) => answer.text()))).then(() => location.reload()); } };
-  setInterval(again, 12000);
+  // Should the page's program be late, this says so. Its files are asked for in both ways the browser has to this host, and
+  // once they are here the page is loaded again, nine times at the most: a request that stands still does not go on by itself.
+  const files = ["page.js", "terminal.js", "worker.js", "machine.js", "inside.js"];
+  let asking = false;
+  const again = async () => {
+    const times = +(sessionStorage.again ?? 0);
+    if (window.ferry || asking) return;
+    if (times >= 9) { document.getElementById("again").hidden = false; return; }
+    asking = true;
+    const all = await Promise.allSettled(files.map((file) => Promise.any(["same-origin", "omit"].map((credentials) => fetch(file, { cache: "reload", credentials, signal: AbortSignal.timeout(20000) }).then((answer) => answer.ok ? answer.text() : Promise.reject())))));
+    asking = false;
+    if (window.ferry || all.some(({ status }) => status === "rejected")) return;
+    sessionStorage.again = times + 1;
+    location.reload();
+  };
+  setTimeout(() => { if (!window.ferry) document.getElementById("waiting").textContent = "Your connection is slow, still fetching…"; }, 3000);
+  setTimeout(() => { if (!window.ferry) document.getElementById("again").hidden = false; }, 30000);
+  setInterval(again, 5000);
 </script>
 <script type="module" src="page.js" onerror="setTimeout(again, 500)"></script>
 <script nomodule>document.getElementById("name").textContent = "This browser is too old to run a machine"; document.getElementById("line").textContent = "It works in Chrome or Edge 112, Firefox 121, Safari 18.2, and anything newer.";</script>

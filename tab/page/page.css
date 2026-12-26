@@ -25,7 +25,7 @@ button { font: inherit; color: var(--soft); background: none; border: 1px solid 
 button:hover { color: var(--ink); }
 button[aria-selected="true"] { color: var(--ink); background: #000; border-color: var(--edge); }
 button:focus-visible { outline: 2px solid var(--warm); outline-offset: -2px; }
-#views { min-height: 0; border: 1px solid var(--edge); border-radius: 0 8px 8px 8px; background: #000; overflow: hidden; }
+#views { position: relative; min-height: 0; border: 1px solid var(--edge); border-radius: 0 8px 8px 8px; background: #000; overflow: hidden; }
 .view { height: 100%; }
 .terminal { position: relative; height: 100%; overflow-y: auto; cursor: text; }
 .lines { padding: 12px; font: 13px/1.42 ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; line-height: 18px; white-space: pre; }
@@ -38,6 +38,15 @@ button:focus-visible { outline: 2px solid var(--warm); outline-offset: -2px; }
 .site input { flex: 1; min-width: 0; font: 13px ui-monospace, Menlo, monospace; color: var(--ink); background: #000; border: 1px solid var(--edge); border-radius: 6px; padding: 5px 9px; }
 .site iframe { width: 100%; height: 100%; border: 0; background: #fff; }
 .site form button { border: 1px solid var(--edge); border-radius: 6px; }
+#waits { position: absolute; inset: auto 0 0 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 14px; background: var(--card); border-top: 1px solid var(--edge); }
+#waits.alone { inset: 50% auto auto 50%; transform: translate(-50%, -50%); width: max-content; max-width: 90%; border: 1px solid var(--edge); border-radius: 10px; padding: 14px 18px; }
+#waits p { color: var(--ink); }
+#waits p::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-right: 10px; border-radius: 50%; background: var(--warm); animation: waits 1.2s ease-in-out infinite alternate; }
+@keyframes waits { to { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { #waits p::before { animation: none; } }
+.again { color: #14100a; background: var(--warm); border: 0; border-radius: 8px; padding: 6px 13px; font-weight: 600; }
+.again:hover { color: #14100a; }
+.message .again { margin-top: 14px; }
 .message { padding: 26px; max-width: 70ch; }
 .message h2 { margin: 0 0 6px; font-size: 17px; }
 .message.bad h2 { color: var(--bad); }
