@@ -14,7 +14,7 @@ vx machine wait "$shop" running
 as_root ferry ready shop --grace 3
 for _ in $(seq 60); do said=$(sells "$shop" 2> /dev/null || true); [ "$(jq -r '.sold // 0' <<<"$said")" -ge 40 ] && break; sleep 3; done
 jq -c '{badge, till, sold}' <<<"$said"
-said=$(as_root ferry push shop "$folder" --yes --json); jq -c 'del(.link)' <<<"$said"
+said=$(as_root ferry push shop "$folder" --yes --json --visit 8080/state --visit '8080/buy?who=You&what=rope'); jq -c 'del(.link)' <<<"$said"
 sudo chown -R "$USER" "$folder"
 cp "$here"/../tab/page/* "$folder"/
 jq --arg open "$(jq -r .link <<<"$said" | sed 's/.*#//')" '{open: $open} + .' "$here/about.json" > "$folder/about.json"

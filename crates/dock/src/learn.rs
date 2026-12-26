@@ -14,7 +14,7 @@ use std::os::unix::process::CommandExt as _;
 use std::path::Path;
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use anyhow::{Context as _, Result, anyhow, bail};
 use ferry_bill::{PAGE, PIECE};
@@ -36,6 +36,8 @@ pub const SHELL: &str = "cd ~ 2>/dev/null; if command -v bash >/dev/null; then e
 const INIT: u32 = 7410;
 /// The host's end of the one connection to it.
 const HERE: u32 = 1 << 20;
+/// How long a web server may take. The copy is slow, and shares this computer with others and with the push itself.
+const ANSWERS: Duration = Duration::from_secs(12);
 /// Ports whose servers do not speak first or at all when asked for a web page.
 const OTHERS: [u16; 6] = [22, 53, 3306, 5432, 6379, 27017];
 
@@ -76,6 +78,8 @@ pub struct Learned {
     pub opened: usize,
     /// What it could not be asked, when something was amiss.
     pub trouble: Option<String>,
+    /// What its web servers were asked, and how that went.
+    pub asked: Vec<String>,
     pieces: HashMap<(u32, u32), Vec<u8>>,
 }
 
@@ -115,7 +119,8 @@ impl Line {
 
 /// Runs the machine with this `state` in `program` until a shell has opened and its web servers have answered, for `most`
 /// at the longest. `sources` are its memory, its assets and then its disks. Its clock goes at `pace` times the usual,
-/// so that several copies do the same things in different orders: no two tabs are equally fast either.
+/// so that several copies do the same things in different orders: no two tabs are equally fast either. `visits` are ports
+/// and paths to ask for after the first pages.
 ///
 /// # Errors
 ///
@@ -125,6 +130,7 @@ pub async fn learn(
     state: &[u8],
     sources: Vec<Source>,
     pace: f64,
+    visits: Vec<(u16, String)>,
     most: Duration,
 ) -> Result<Learned> {
     let (ours, theirs) = UnixStream::pair()?;
@@ -146,7 +152,8 @@ pub async fn learn(
         std::thread::spawn(move || hear(hears, &line, sources, &told))
     };
     // What the machine cannot do, such as open a shell it has not, is no reason to forget what it did.
-    let looked = timeout(most, look_around(line.clone(), stream)).await;
+    let mut asked = Vec::new();
+    let looked = timeout(most, look_around(line.clone(), stream, &visits, &mut asked)).await;
     let said = line.say(END, 0, 0, &[]);
     let learned = timeout(Duration::from_secs(10), tokio::task::spawn_blocking(move || reader.join())).await;
     let _ = ours.shutdown(Shutdown::Both);
@@ -160,7 +167,7 @@ pub async fn learn(
         Ok(Err(error)) => Some(format!("{error:#}")),
         Err(_) => Some(format!("it was not done after {} s", most.as_secs())),
     };
-    Ok(Learned { trouble, ..learned })
+    Ok(Learned { trouble, asked, ..learned })
 }
 
 /// Hands the machine over and starts it.
@@ -209,7 +216,7 @@ fn hear(
                 let numbers: Vec<u32> =
                     bytes.as_chunks::<4>().0.iter().map(|number| u32::from_le_bytes(*number)).collect();
                 let pages = numbers.as_chunks::<2>().0.iter().map(|[source, page]| (*source, *page)).collect();
-                return Ok(Learned { pages, opened, trouble: None, pieces });
+                return Ok(Learned { pages, opened, trouble: None, asked: Vec::new(), pieces });
             }
             MARKED => opened = a as usize,
             FAILED => bail!("it cannot go on: {}", String::from_utf8_lossy(&bytes)),
@@ -219,7 +226,12 @@ fn hear(
 }
 
 /// Does in the machine what a page and its reader do first.
-async fn look_around(line: Line, stream: mpsc::UnboundedReceiver<(u32, Vec<u8>)>) -> Result<()> {
+async fn look_around(
+    line: Line,
+    stream: mpsc::UnboundedReceiver<(u32, Vec<u8>)>,
+    visits: &[(u16, String)],
+    asked: &mut Vec<String>,
+) -> Result<()> {
     let mut init = InitClient::new(connect(line.clone(), stream).await?);
     let (types, typed) = mpsc::channel(4);
     let shell = ExecRequest {
@@ -234,8 +246,16 @@ async fn look_around(line: Line, stream: mpsc::UnboundedReceiver<(u32, Vec<u8>)>
     let mut shell = init.exec(ReceiverStream::new(typed)).await?.into_inner();
     until_quiet(&mut shell).await;
     line.say(MARK, 0, 0, &[])?;
-    for port in listening(&mut init).await?.into_iter().take(4) {
-        let _ = timeout(Duration::from_secs(3), first_page(&mut init, port)).await;
+    let first = listening(&mut init).await?.into_iter().take(4).map(|port| (port, "/".to_owned()));
+    // Twice: a program does its rarer chores, such as clearing up its memory, only every so often.
+    for (port, path) in first.chain(visits.iter().chain(visits).cloned()) {
+        let since = Instant::now();
+        let how = match timeout(ANSWERS, web_page(&mut init, port, &path)).await {
+            Ok(Ok(size)) => format!("answered with {size} bytes"),
+            Ok(Err(error)) => format!("did not answer: {error:#}"),
+            Err(_) => "was still answering".to_owned(),
+        };
+        asked.push(format!("port {port} {how} after {:.1} s, asked for {path}", since.elapsed().as_secs_f64()));
     }
     for line in ["ls /\r", "ps\r"] {
         types.send(typed_in(Says::Chunk(Chunk { bytes: line.into() }))).await?;
@@ -320,16 +340,19 @@ fn ports(said: &str) -> Vec<u16> {
     ports
 }
 
-/// Asks a web server in the machine for its first page.
-async fn first_page(init: &mut InitClient<Channel>, port: u16) -> Result<()> {
-    let asks = format!("GET / HTTP/1.1\r\nhost: localhost:{port}\r\nconnection: close\r\naccept: text/html\r\n\r\n");
+/// Asks a web server in the machine for a page, and answers how much came.
+async fn web_page(init: &mut InitClient<Channel>, port: u16, path: &str) -> Result<usize> {
+    let asks = format!("GET {path} HTTP/1.1\r\nhost: localhost:{port}\r\nconnection: close\r\naccept: text/html\r\n\r\n");
     let (sends, sent) = mpsc::channel(2);
     let to = Place { port: Some(Port { port: port.into() }) };
     sends.send(TunnelRequest { to: Some(to), sent: None }).await?;
     sends.send(TunnelRequest { to: None, sent: Some(Chunk { bytes: asks.into_bytes() }) }).await?;
     let mut answers = init.tunnel(ReceiverStream::new(sent)).await?.into_inner();
-    while answers.message().await?.is_some() {}
-    Ok(())
+    let mut size = 0;
+    while let Some(some) = answers.message().await? {
+        size += some.bytes.len();
+    }
+    Ok(size)
 }
 
 #[cfg(test)]
@@ -348,7 +371,7 @@ mod tests {
     fn a_touched_page_is_found_in_its_piece() {
         let mut piece = vec![0; PIECE];
         piece[3 * PAGE] = 9;
-        let learned = Learned { pages: vec![(0, 19), (0, 40)], opened: 2, trouble: None, pieces: HashMap::from([((0, 1), piece)]) };
+        let learned = Learned { pages: vec![(0, 19), (0, 40)], opened: 2, trouble: None, asked: Vec::new(), pieces: HashMap::from([((0, 1), piece)]) };
         assert_eq!(learned.holds((0, 19)).unwrap()[0], 9);
         assert_eq!(learned.holds((0, 16)).unwrap(), &[0; PAGE]);
         assert!(learned.holds((0, 40)).is_none());

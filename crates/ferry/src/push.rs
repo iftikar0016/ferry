@@ -31,12 +31,23 @@ pub struct Push {
     /// The machine's name in the link; its own name when left out
     #[arg(long = "as", value_name = "NAME")]
     name: Option<String>,
+    /// What visitors will ask its web servers for after the first page, such as 8080/state: a page then has it sooner
+    #[arg(long = "visit", value_name = "PORT/PATH", value_parser = visit)]
+    visits: Vec<(u16, String)>,
     /// Does not ask before making the link
     #[arg(long)]
     yes: bool,
     /// Says what was done as one line of JSON
     #[arg(long)]
     json: bool,
+}
+
+fn visit(said: &str) -> Result<(u16, String), String> {
+    let (port, path) = said.split_once('/').ok_or("a port and a path, as 8080/state")?;
+    if path.contains(|one: char| one.is_whitespace() || one.is_control()) {
+        return Err("a path has no spaces".to_owned());
+    }
+    Ok((port.parse().map_err(|_| format!("{port} is no port"))?, format!("/{path}")))
 }
 
 #[derive(Serialize)]
@@ -74,7 +85,7 @@ pub async fn push(args: Push) -> Result<()> {
     let since = Instant::now();
     let mut traces = Traces::new(&client);
     let pushed = tokio::select! {
-        pushed = carry(&client, &machine, &here, &store, &link, before, &mut traces) => pushed,
+        pushed = carry(&client, &machine, &here, &store, &link, before, &args.visits, &mut traces) => pushed,
         _ = tokio::signal::ctrl_c() => Err(anyhow::anyhow!("stopped; the link leads to nothing new")),
     };
     let removed = traces.remove().await.context("not everything ferry made in the cluster is removed");
@@ -107,6 +118,7 @@ async fn carry(
     store: &Arc<Store>,
     link: &Link,
     before: Option<Bill>,
+    visits: &[(u16, String)],
     traces: &mut Traces,
 ) -> Result<(u32, Loaded)> {
     let mut dock = Dock::open().await?;
@@ -149,7 +161,7 @@ async fn carry(
 
     let mut bill = Bill { head: head(machine, here, &point, before.as_ref())?, parts: Vec::new() };
     let mut loader = Loader::new(Arc::clone(store), link.key.clone(), before.as_ref());
-    let loaded = read(&held, &mut bill, &mut loader).await;
+    let loaded = read(&held, visits, &mut bill, &mut loader).await;
     say::step("read whole");
     // The copy goes first: while it is there, its disks and its memory are the dock's.
     traces.remove_machines().await?;
@@ -173,13 +185,13 @@ async fn carry(
 }
 
 /// How long a copy of the machine may run to show what it needs first, and how many pages of that are kept.
-const LEARNS: Duration = Duration::from_secs(20);
+const LEARNS: Duration = Duration::from_secs(40);
 /// How fast the clocks of the copies go.
 const PACES: [f64; 3] = [1.0, 2.0, 4.0];
 const MOST_FIRST: usize = 12_000;
 
 /// Reads every part of the held machine into the bill.
-async fn read(held: &Held, bill: &mut Bill, loader: &mut Loader) -> Result<()> {
+async fn read(held: &Held, visits: &[(u16, String)], bill: &mut Bill, loader: &mut Loader) -> Result<()> {
     let bytes = held.state.as_deref().context("virtax handed the machine over without its state")?;
     let state = state::read(bytes)?;
     bill.head.processor = processor::of(&state)?;
@@ -212,8 +224,9 @@ async fn read(held: &Held, bill: &mut Bill, loader: &mut Loader) -> Result<()> {
                 size: *size,
                 reads: from_disk(disk),
             }));
-            let (program, state) = (program.clone(), bytes.to_vec());
-            learning.push(tokio::spawn(async move { learn(&program, &state, sources, pace, LEARNS).await }));
+            let (program, state, visits) = (program.clone(), bytes.to_vec(), visits.to_vec());
+            learning
+                .push(tokio::spawn(async move { learn(&program, &state, sources, pace, visits, LEARNS).await }));
         }
     }
 
@@ -249,6 +262,10 @@ async fn read(held: &Held, bill: &mut Bill, loader: &mut Loader) -> Result<()> {
                 if let Some(trouble) = &one.trouble {
                     say::step(&format!("a copy was not tried to the end: {trouble}"));
                 }
+                for how in &one.asked {
+                    say::step(&format!("in a copy, {how}"));
+                }
+                say::step(&format!("a copy touched {} pages, {} until its shell was open", one.pages.len(), one.opened));
                 learned.push(one);
             }
             Err(error) => failed = Some(error),
