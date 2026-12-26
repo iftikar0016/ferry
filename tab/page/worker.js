@@ -261,7 +261,7 @@ const got = (url, came, size = 0) => new Promise((done, gives) => {
           // How it came is known a moment after its end.
           const took = last - asked, brought = leg.at - from;
           await reader.read().catch(() => {});
-          setTimeout(measured, 50, where, brought, waited, took);
+          setTimeout(() => measured(where, brought, waited, took), 50);
         }
       }
       if (!size && !ended) { size = leg.at; ends(); }

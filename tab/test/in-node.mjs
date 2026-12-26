@@ -38,7 +38,7 @@ if (!isMainThread) {
   if (pace !== 1) {
     const now = performance.now.bind(performance), later = globalThis.setTimeout;
     performance.now = () => now() * pace;
-    globalThis.setTimeout = (does, milliseconds) => later(does, milliseconds / pace);
+    globalThis.setTimeout = (does, milliseconds, ...more) => later(does, milliseconds / pace, ...more);
   }
   parentPort.on("message", (data) => globalThis.onmessage({ data }));
   await import(pathToFileURL(path.join(workerData.page, "worker.js")));
