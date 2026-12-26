@@ -98,7 +98,7 @@ ferry move shop '203.0.113.9:7600#5c0a91be.…'
 What happens then:
 
 1. **The machine is copied while it runs,** memory and disks, and then again and again what it changed meanwhile.
-2. **It is held still only for the last changes,** @@HELD@@. Then it goes on at the new server, with its address, its memory and its disks as they were.
+2. **It is held still only for the last changes,** 0.15 to 0.63 seconds in our tests ([measured](#moving-measured)). Then it goes on at the new server, with its address, its memory and its disks as they were.
 3. **The old server sends its packets after it.** The world still looks for the machine at its old place. What comes for it there goes over an encrypted line to its new place, and its answers go back the same way. New connections the machine opens itself leave by the new server.
 
 **The old server has to stay on until its old connections end.** The same goes for the new ones that still come to the old address or its public ports. `ferry moves` says how many go on through it. Once you have pointed your names at the new cluster and none is left, `ferry moves --end shop` ends the forwarding and stops what is left there.
@@ -234,6 +234,18 @@ Without learning at the push, the same three fetched 27, 36 and 44 MB in 94, 131
 
 **The slow push, found and fixed** in 0.3.7. A copy that is tried out is told that its old connections are gone, and then gets a new one from Ferry. When it read the first only after the second, it dropped the new connection as well, without a word, and the push waited for it until its limit of 40 s. It takes a machine that is copied at a bad moment: 1 of 224 more pushes was slow, one of the 160 while the shop was being asked ([run](https://github.com/iftikar0016/ferry/actions/runs/51966768560)). A browser tab could hang the same way at its shell. Now the new connection waits until the machine has read that the old ones are gone. With that, none of another 224 pushes was slow ([run](https://github.com/iftikar0016/ferry/actions/runs/51970023401)). The machine of the slow push, tried 720 times each way on four of GitHub's computers, hung once before and never after ([run](https://github.com/iftikar0016/ferry/actions/runs/51971331907)); in a tab with its clock 22 to 40 times too fast, as on a very slow computer, 19 of 30 times before and never in 30 after ([`tab/test/in-node.mjs`](tab/test/in-node.mjs) with `PACE`, no public run). The machine of the public demo opened 30 of 30 times that way with the old page, too.
 
+<a id="moving-measured"></a>**Moving a machine** ([`proof/move`](proof/move)). Two of GitHub's computers, each with a virtax cluster of its own and nothing shared, joined over the open internet by a path they found through GitHub's own network. Clients outside the old cluster held 24 connections: 20 conversations, three large downloads and one that the machine had opened itself. Every answer carries a hash of all before it, so a lost or doubled byte would show. The computers were what GitHub gave us, 0.8 to 66 ms apart ([run](https://github.com/iftikar0016/ferry/actions/runs/52014404537)):
+
+| The machine | Moves | Held still, the middle one | The worst | Longest wait of any client | Connections broken |
+|---|---|---|---|---|---|
+| Only talks to its clients (AMD to Intel) | 8 | 0.15 s | 0.20 s | 0.25 s | 0 of 192 |
+| Postgres at full work as well, 8 more clients write | 15 | 0.56 s | 0.63 s | 0.70 s | 0 of 480 |
+
+- **No confirmed write was lost:** those 8 clients noted each row only once Postgres had confirmed it. After 15 moves all 366,272 were there, each once. Inside, Postgres's own checker found every table and index whole each time.
+- **Without the forwarding every connection breaks:** when it was ended right after the move, 48 of 48 did ([run](https://github.com/iftikar0016/ferry/actions/runs/52010637999)).
+- **Byte for byte:** in three more moves of that Postgres, from AMD to Intel, both servers compared the whole memory and the whole disk while the machine was held still, the old disk read by virtax's own capture. They were the same. Those moves were held still for 17 to 19 s by the comparison, and no connection broke either (same run as the table).
+- **From Intel to AMD** the same load moved four times, with an earlier version ([run](https://github.com/iftikar0016/ferry/actions/runs/52010637999)): held still for 0.33 to 0.35 s, nothing broken or lost.
+@@TRIALS@@
 **Pushing again.** A test machine whose first push sent 88 MB in 5.6 s sent 5 to 5.5 MB in about 4 s each time after: 1 to 1.5 MB that had changed, and a new start for the page. Postgres under full load sent 595 MB in 27 s the first time, and 43 MB in 7.5 s the third ([`proof/postgres.sh`](proof/postgres.sh) on our server, no public run). The machine runs on all the while.
 
 ## Its safety rules, broken on purpose

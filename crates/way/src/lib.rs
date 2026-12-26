@@ -165,13 +165,14 @@ impl Line {
         self.address(self.side)
     }
 
-    /// Lays the line. One that is there already, because ferry was killed, is laid anew.
+    /// Lays the line. One that is there already, because ferry was killed, is laid anew. A way that was led over it goes with
+    /// it, and has to be led again: the programs know the line's devices by their numbers, and new ones have others.
     ///
     /// # Errors
     ///
     /// When the kernel has no WireGuard, or the port is taken.
     pub fn lay(&self, ends: &Ends) -> Result<()> {
-        self.take_away_devices();
+        self.take_away();
         let name = self.device();
         let made = (|| -> Result<()> {
             let line = WGApi::<Kernel>::new(name.clone())?;
