@@ -268,8 +268,9 @@ async fn moves(record: &mut Record, client: &Client) -> Result<()> {
         took = now;
     }
 
-    // From here on it is held still, and every step counts.
+    // From here on it is held still, and every step counts. A line that says nothing is given up sooner.
     drop(heart);
+    carriers.patience(LOST)?;
     let copied = since.elapsed();
     record.now(Step::Holds, format!("{} is held still for its last changes", machine.name))?;
     trial::at("old-holds", &record.line());
@@ -578,6 +579,10 @@ impl Carriers {
             })
             .collect::<Result<_>>()
             .map(Self)
+    }
+
+    fn patience(&self, patience: Duration) -> Result<()> {
+        self.0.iter().try_for_each(|talk| locked(talk).1.patience(patience))
     }
 
     /// Sends one round and waits until all of it is laid. Answers how many bytes went over the line. The disks' logs all go
