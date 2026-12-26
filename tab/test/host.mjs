@@ -4,6 +4,7 @@
 //   node host.mjs FOLDER PORT [PAGE]       PAGE: a folder whose files are taken before those in FOLDER
 import fs from "node:fs";
 import http from "node:http";
+import http2 from "node:http2";
 import path from "node:path";
 
 const [folder, port, page] = process.argv.slice(2);
@@ -16,7 +17,17 @@ const kinds = { ".html": "text/html; charset=utf-8", ".js": "application/javascr
 const stuck = +(process.env.STUCK ?? 0), sticks = new Map(), slow = +(process.env.SLOW ?? 0);
 // RACE=1200: the first pieces of each visit come so many milliseconds late, while the page sets everything else up.
 let opened = 0;
-http.createServer(async (question, answer) => {
+// TLS=folder with key.pem and cert.pem: speaks HTTP/2 as GitHub Pages does, where all requests share one connection, and says
+// over which connection each request came.
+const secure = process.env.TLS, began = Date.now();
+let sessions = 0;
+const serves = async (question, answer) => {
+  if (secure) {
+    const over = question.stream?.session ?? question.socket;
+    over.number ??= ++sessions;
+    console.log(`${Date.now() - began} connection ${over.number} ${question.authority ?? question.headers.host} ${question.url.slice(0, 40)} ${question.headers.range ?? ""}`);
+    answer.stream?.on("error", () => {});
+  }
   // DROPS=0.2: one answer in five breaks off in the middle, whatever was asked; the page itself excepted.
   if (question.url !== "/" && Math.random() < +(process.env.DROPS ?? 0)) { answer.writeHead(200, { "content-type": kinds[path.extname(question.url.split("?")[0])] ?? "application/octet-stream", "content-length": 5000 }); answer.write("/"); setTimeout(() => question.socket.destroy(), 20); return; }
   if (slow) await new Promise((done) => setTimeout(done, slow));
@@ -38,4 +49,7 @@ http.createServer(async (question, answer) => {
   answer.writeHead(part ? 206 : 200, { ...head, "content-length": until - from + 1, ...(part ? { "content-range": `bytes ${from}-${until}/${size}` } : {}) });
   if (!kinds[path.extname(file)] && Math.random() < loses) { answer.write(fs.readFileSync(file).subarray(from, from + Math.min(1000, until - from))); return; }
   fs.createReadStream(file, { start: from, end: until }).pipe(answer);
-}).listen(+port, () => console.log(`http://localhost:${port}/`));
+};
+const server = secure ? http2.createSecureServer({ allowHTTP1: true, key: fs.readFileSync(`${secure}/key.pem`), cert: fs.readFileSync(`${secure}/cert.pem`) }, serves) : http.createServer(serves);
+server.on("sessionError", () => {});
+server.listen(+port, () => console.log(`listens on ${port}`));

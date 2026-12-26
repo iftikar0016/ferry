@@ -3,7 +3,7 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 
 export const wait = (ms) => new Promise((done) => setTimeout(done, ms));
-const chrome = { browserName: "chrome", "goog:chromeOptions": { args: ["--headless=new", "--window-size=1280,860", "--no-sandbox"] } };
+const chrome = { browserName: "chrome", "goog:chromeOptions": { args: ["--headless=new", "--window-size=1280,860", "--no-sandbox", ...(process.env.CHROME_ARGS ?? "").split(" ").filter(Boolean)] } };
 const kinds = {
   chrome: ["chromedriver", (port) => [`--port=${port}`], chrome],
   phone: ["chromedriver", (port) => [`--port=${port}`], { ...chrome, "goog:chromeOptions": { ...chrome["goog:chromeOptions"], mobileEmulation: { deviceMetrics: { width: 390, height: 844, pixelRatio: 3 }, userAgent: "Mozilla/5.0 (Linux; Android 16; Pixel 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36" } } }],

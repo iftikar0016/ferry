@@ -1,0 +1,27 @@
+# The demo over a line that really loses packets, in real browsers. All of it stays on GitHub's own computers.
+name: lossy
+on:
+  workflow_dispatch:
+    inputs:
+      demo: { description: Run of `demo`, required: true, type: string }
+      page: { description: 'Commit whose page is tried; empty for this one', default: '', type: string }
+      lines: { description: 'Share of pings lost and milliseconds there and back', default: '["0.1 80","0.3 80","0.5 80","0.3 600"]', type: string }
+      browsers: { description: Browsers, default: '["chrome"]', type: string }
+      times: { description: How often each, default: '5', type: string }
+      seconds: { description: Patience, default: '120', type: string }
+permissions: { contents: read, actions: read }
+jobs:
+  visit:
+    strategy: { fail-fast: false, matrix: { line: "${{ fromJSON(inputs.lines) }}", browser: "${{ fromJSON(inputs.browsers) }}" } }
+    runs-on: ubuntu-26.04
+    timeout-minutes: 40
+    env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+    steps:
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 0 }
+      - run: |
+          gh run download ${{ inputs.demo }} -n demo -D /tmp/demo
+          mkdir /tmp/page; git archive ${{ inputs.page || 'HEAD' }} tab/page | tar -x --strip-components=2 -C /tmp/page
+          tab/test/line.sh /tmp/demo /tmp/page
+          tab/test/line.sh lose ${{ matrix.line }}
+          NOTES=1 node tab/test/lossy.mjs ${{ matrix.browser }} https://ferry.test/ ${{ inputs.times }} ${{ inputs.seconds }}
