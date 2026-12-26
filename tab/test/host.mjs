@@ -14,8 +14,12 @@ const kinds = { ".html": "text/html; charset=utf-8", ".js": "application/javascr
 // another way. HELPER=broken: what answers for the web servers inside fails, until the page puts another in its place.
 // SLOW=400: every answer comes so many milliseconds later, as from far away.
 const stuck = +(process.env.STUCK ?? 0), sticks = new Map(), slow = +(process.env.SLOW ?? 0);
+// RACE=1200: the first pieces of each visit come so many milliseconds late, while the page sets everything else up.
+let opened = 0;
 http.createServer(async (question, answer) => {
   if (slow) await new Promise((done) => setTimeout(done, slow));
+  if (question.url === "/") opened = Date.now();
+  if (question.headers.range && Date.now() - opened < 2500) await new Promise((done) => setTimeout(done, +(process.env.RACE ?? 0)));
   if (process.env.HELPER && question.url.endsWith("/inside-worker.js")) {
     answer.writeHead(200, { "content-type": kinds[".js"] });
     answer.end('self.addEventListener("install", () => self.skipWaiting()); self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim())); self.addEventListener("fetch", (e) => { if (e.request.url.includes("/~/")) e.respondWith(Response.error()); });');
