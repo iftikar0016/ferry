@@ -1,4 +1,4 @@
-// way old LINE PORT ADDRESS GATEWAY | way new LINE PREFIX ADDRESS GATEWAY: puts the programs of way.bpf.c first at their places and
+// way old LINE PORT ADDRESS OBJECT | way new LINE PREFIX ADDRESS OBJECT: puts the programs of way.bpf.c first at their places and
 // stays. `new` waits for the machine's port: a device whose name begins with PREFIX and that was not there before.
 #include <bpf/bpf.h>
 #include <bpf/libbpf.h>
@@ -10,7 +10,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
-struct where { __u32 line, port, address, grace; __u8 machine[6], gateway[6]; };
+struct where { __u32 line, port, address, grace; };
 static struct bpf_object *all; static volatile int over;
 static void stop(int s) { over = 1; }
 static void hang(const char *name, int device) {
@@ -18,9 +18,9 @@ static void hang(const char *name, int device) {
   struct bpf_link *l = bpf_program__attach_tcx(p, device, &first); printf("%s at %d: %s\n", name, device, l ? "there" : "NOT THERE"); if (!l) exit(1); fflush(stdout);
 }
 int main(int n, char **v) {
-  int old = !strcmp(v[1], "old"); struct where w = { .line = if_nametoindex(v[2]), .grace = 1 }; __u32 zero = 0, gateway; char seen[8192] = " ";
-  inet_pton(AF_INET, v[4], &w.address); inet_pton(AF_INET, v[5], &gateway); w.machine[0] = w.gateway[0] = 2; memcpy(w.machine + 2, &w.address, 4); memcpy(w.gateway + 2, &gateway, 4);
-  all = bpf_object__open_file(v[6], NULL); if (!all || bpf_object__load(all)) return 1;
+  int old = !strcmp(v[1], "old"); struct where w = { .line = if_nametoindex(v[2]), .grace = 1 }; __u32 zero = 0; char seen[8192] = " ";
+  inet_pton(AF_INET, v[4], &w.address);
+  all = bpf_object__open_file(v[5], NULL); if (!all || bpf_object__load(all)) return 1;
   int place = bpf_object__find_map_fd_by_name(all, "place"), counts = bpf_object__find_map_fd_by_name(all, "counts"); signal(SIGTERM, stop); signal(SIGINT, stop);
   if (old) { w.port = if_nametoindex(v[3]); bpf_map_update_elem(place, &zero, &w, 0); hang("old_line", w.line); hang("old_port", w.port); while (!over) pause(); }
   else {

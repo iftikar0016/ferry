@@ -16,14 +16,14 @@ if [ "$role" = old ]; then
   heard 10.99.0.2 waits > /dev/null
   PATIENCE=100 sudo -E ip netns exec world python3 talk.py ask 198.51.100.1 ${SECS:-90} "${P[@]}" > /tmp/talked 2>&1 & asks=$!; sleep 8
   t=$(date +%s.%N); vx machine pause "$machine" --wait; echo "paused at $(bc <<< "$(date +%s.%N)-$t") s"
-  tap=$(for f in /proc/[0-9]*/fdinfo/*; do sudo grep -hs '^iff:' "$f"; done | awk '{print $2}' | sort -u | grep vx | head -1); echo "its port is $tap: $(ip -br link show "$tap")"
-  [ "$how" = nothing ] || { sudo /tmp/way old wg0 "$tap" 10.64.7.2 10.64.0.1 /tmp/way.bpf.o > /tmp/way.log 2>&1 & way=$!; }
+  tap=$(sudo sh -c 'grep -hs ^iff: /proc/[0-9]*/fdinfo/*' | awk '{print $2}' | sort -u | grep vx | head -1); echo "its port is $tap: $(ip -br link show "$tap")"
+  [ "$how" = nothing ] || { sudo /tmp/way old far0 "$tap" 10.64.7.2 /tmp/way.bpf.o > /tmp/way.log 2>&1 & way=$!; }
   link=$(ferry push moves $share --yes --json 2> /dev/null | jq -r .link); sudo chmod -R a+rX $share; echo "pushed at $(bc <<< "$(date +%s.%N)-$t") s"; tell link "${link#*#}"
   heard 10.99.0.2 landed; echo "landed at $(bc <<< "$(date +%s.%N)-$t") s"
   wait $asks; grep -vE '^  File|^    |Traceback|Exception|ConnectionError' /tmp/talked; [ "$how" = nothing ] || { sudo pkill -TERM -x way; sleep 1; cat /tmp/way.log; }; tell over
 else
   net=$(vx --json network create --name moves --range 10.64.7.0/24 | id)
-  [ "$how" = nothing ] || { sudo /tmp/way new wg0 vx 10.64.7.2 10.64.0.1 /tmp/way.bpf.o > /tmp/way.log 2>&1 & sleep 1; }
+  [ "$how" = nothing ] || { sudo /tmp/way new far0 vx 10.64.7.2 /tmp/way.bpf.o > /tmp/way.log 2>&1 & sleep 1; }
   tell waits; key=$(heard 10.99.0.1 link); FERRY_STEPS=1 ferry land "http://10.99.0.1:8000#$key" --as moves --network "$net" --address 10.64.7.2 2>&1 | tail -3 | tee /tmp/landed; tell landed "$(grep 'goes on' /tmp/landed)"
   heard 10.99.0.1 over > /dev/null; machine=$(vx --json machine list | jq -r '.. | objects | select(.name? == "moves") | .id'); vx machine exec "$machine" -- sh -c 'ip -br addr; ip route; ip neigh; cat /proc/net/tcp | wc -l; cat /tmp/out'; [ "$how" = nothing ] || { sudo pkill -TERM -x way; sleep 1; cat /tmp/way.log; }
 fi

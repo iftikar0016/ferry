@@ -1,5 +1,7 @@
 // The way of a machine's packets while it has two places: the old port, where the world still looks for it, and the new one,
-// where it runs. Between the two goes a WireGuard line, which carries bare IP packets.
+// where it runs. Between the two goes a Geneve tunnel, which keeps every packet as it was, inside an encrypted WireGuard line.
+// A machine's largest packet does not fit into one packet of that line. It is cut and joined again below the tunnel, within the
+// line: cut outside of it, the pieces are lost on much of the internet.
 #include <linux/bpf.h>
 #include <linux/if_ether.h>
 #include <linux/ip.h>
@@ -8,7 +10,7 @@
 #include <bpf/bpf_helpers.h>
 #include <bpf/bpf_endian.h>
 char LICENSE[] SEC("license") = "GPL";
-struct where { __u32 line, port, address, grace; __u8 machine[6], gateway[6]; };
+struct where { __u32 line, port, address, grace; };
 struct { __uint(type, BPF_MAP_TYPE_ARRAY); __uint(max_entries, 1); __type(key, __u32); __type(value, struct where); } place SEC(".maps");
 struct flow { __u32 far; __u16 near_port, far_port; __u8 protocol, pad[3]; };
 enum { BY_THE_OLD = 1, BY_THE_NEW = 2 };
@@ -28,11 +30,6 @@ static __always_inline int see(struct __sk_buff *skb, __u32 from, int out, struc
   if (ip.protocol == IPPROTO_TCP) { __u8 flags; if (!bpf_skb_load_bytes(skb, l4 + 13, &flags, 1)) s->opens = (flags & 0x12) == 0x02; }
   return 1;
 }
-/** Gives a bare packet from the line its Ethernet header again. */
-static __always_inline int dressed(struct __sk_buff *skb, const __u8 *to, const __u8 *from) {
-  struct ethhdr e; __builtin_memcpy(e.h_dest, to, 6); __builtin_memcpy(e.h_source, from, 6); e.h_proto = bpf_htons(ETH_P_IP);
-  return bpf_skb_change_head(skb, sizeof e, 0) || bpf_skb_store_bytes(skb, 0, &e, sizeof e, 0);
-}
 /** At the old port, what comes for the machine: it goes after it. */
 SEC("tcx/egress") int old_port(struct __sk_buff *skb) {
   struct where *w = at(); if (!w || skb->protocol != bpf_htons(ETH_P_IP)) return TCX_NEXT;
@@ -40,16 +37,14 @@ SEC("tcx/egress") int old_port(struct __sk_buff *skb) {
 }
 /** At the old end of the line, what the machine answers: it enters the old port as if the machine still sat there. */
 SEC("tcx/ingress") int old_line(struct __sk_buff *skb) {
-  struct where *w = at(); struct seen s; if (!w || skb->protocol != bpf_htons(ETH_P_IP) || !see(skb, 0, 1, &s) || s.source != w->address) return TCX_NEXT;
-  if (dressed(skb, w->gateway, w->machine)) return TCX_DROP;
+  struct where *w = at(); struct seen s; if (!w || skb->protocol != bpf_htons(ETH_P_IP) || !see(skb, ETH_HLEN, 1, &s) || s.source != w->address) return TCX_NEXT;
   count(1); return bpf_redirect(w->port, BPF_F_INGRESS);
 }
 /** At the new end of the line. */
 SEC("tcx/ingress") int new_line(struct __sk_buff *skb) {
-  struct where *w = at(); struct seen s; if (!w || skb->protocol != bpf_htons(ETH_P_IP) || !see(skb, 0, 0, &s) || s.target != w->address) return TCX_NEXT;
+  struct where *w = at(); struct seen s; if (!w || skb->protocol != bpf_htons(ETH_P_IP) || !see(skb, ETH_HLEN, 0, &s) || s.target != w->address) return TCX_NEXT;
   if (!w->port) { count(2); return TCX_DROP; }
   __u32 way = BY_THE_OLD; bpf_map_update_elem(&ways, &s.flow, &way, BPF_ANY);
-  if (dressed(skb, w->machine, w->gateway)) return TCX_DROP;
   skb->mark = FROM_THE_OLD; count(3); return bpf_redirect(w->port, 0);
 }
 /** What reaches the machine at its new port by the new cluster itself. */

@@ -35,7 +35,7 @@ jobs:
           for i in $(seq 1000); do grep -q 'ended with' /tmp/meet.log && break; sleep 1; done; cat /tmp/meet.log; grep -q 'both ways' /tmp/meet.log
           [ ${{ matrix.me }} = old ] && me=1 it=2 || { me=2; it=1; }
           sudo ip link add wg0 type wireguard; sudo wg set wg0 listen-port 41641 private-key /etc/wireguard/key peer "$(jq -r .more.key /tmp/path.json)" allowed-ips 0.0.0.0/0 endpoint "$(jq -r '.to|join(":")' /tmp/path.json)" persistent-keepalive 5
-          sudo ip addr add 10.99.0.$me/24 dev wg0; sudo ip link set dev wg0 mtu 1450 up; for i in $(seq 40); do ping -c1 -W1 10.99.0.$it > /dev/null && break; done; ping -c 20 -i .1 10.99.0.$it | tail -2; ping -M do -c 5 -s 1422 10.99.0.$it | tail -2
+          sudo ip addr add 10.99.0.$me/24 dev wg0; sudo ip link set dev wg0 mtu 1420 up; sudo ip link add far0 type geneve id 7 remote 10.99.0.$it; sudo ip link set dev far0 mtu 1450 up; for i in $(seq 40); do ping -c1 -W1 10.99.0.$it > /dev/null && break; done; ping -c 20 -i .1 10.99.0.$it | tail -2; ping -M do -c 5 -s 1392 10.99.0.$it | tail -2; ping -M dont -c 5 -s 1472 10.99.0.$it | tail -2
           if [ $me = 1 ]; then timeout 60 iperf3 -s -1 > /dev/null; else sleep 3; iperf3 -c 10.99.0.1 -t 6 | tail -4; fi
       - run: timeout 900 proof/move/risk.sh ${{ matrix.me }} ${{ matrix.how }}
       - if: always()
