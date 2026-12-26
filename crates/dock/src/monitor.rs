@@ -27,7 +27,7 @@ use crate::proto::vmm::vmm_client::VmmClient;
 use crate::proto::vmm::vmm_server::{Vmm, VmmServer};
 use crate::proto::vmm::{
     Begun, Busy, CallRequest, Characters, HoldingAnswer, Machine, MoreFittings, MoreOrder, Saved, Seen,
-    StartRequest, TakeRequest, Unread, holding_answer,
+    StartRequest, TakeRequest, ThrottleRequest, Unread, holding_answer,
 };
 
 /// Held by the one ferry that has a dock on this server.
@@ -74,6 +74,8 @@ pub struct Held {
     pub disks: Vec<(String, String)>,
     /// The state it carries on from; none for a machine that starts empty.
     pub state: Option<Vec<u8>>,
+    /// Its ports: the name of the card in the machine, and the device on the worker.
+    pub ports: Vec<(String, String)>,
     /// The worker's whole order, as it came.
     order: Vec<u8>,
 }
@@ -109,6 +111,8 @@ struct Shared {
     early: watch::Sender<Early>,
     /// The machine runs before all of it is here: until it is filled, nobody may take anything of it.
     arriving: AtomicBool,
+    /// Ferry answers for no machine any more: what the worker still has open to it is closed.
+    left: watch::Sender<bool>,
 }
 
 /// What virtax is told when it wants to hold a machine still that has not all arrived. It then does nothing to it: it
@@ -155,7 +159,7 @@ impl Dock {
         mend(folder)?;
         let (ours, _) = watch::channel(Ours::Asked);
         let (hand, held) = mpsc::unbounded_channel();
-        let shared = Arc::new(Shared { ours, held: hand, filled: Mutex::default(), ready: Mutex::default(), early: watch::channel(Early::No).0, arriving: AtomicBool::new(false) });
+        let shared = Arc::new(Shared { ours, held: hand, filled: Mutex::default(), ready: Mutex::default(), early: watch::channel(Early::No).0, arriving: AtomicBool::new(false), left: watch::channel(false).0 });
         let berths = Arc::new(Mutex::new(Vec::new()));
         let mut seen = HashSet::new();
         for _ in 0..500 {
@@ -239,35 +243,54 @@ impl Dock {
         state: Vec<u8>,
         assets: Option<&(String, PathBuf)>,
     ) -> Result<Runs> {
-        let (at, pid) = lock(&self.berths)
-            .iter()
-            .find(|(_, stand)| stand.used.load(Ordering::Acquire))
-            .and_then(|(berth, _)| Some((berth.aside.clone(), berth.monitor()?)))
-            .context("the spare monitor is gone")?;
+        let (at, pid) = self.waiting()?;
         let guard = Guard::over(pid)?;
-        // What comes twice in such an order counts as it comes last: the worker's stays, but for these.
-        let more = MoreOrder {
-            fittings: Some(MoreFittings {
-                memory: Some(memory.to_owned()),
-                state: Some(Saved { bytes: state }),
-                seen: assets.map(|(name, file)| Seen { assets: name.clone(), file: file.display().to_string() }),
-            }),
-        };
-        let mut order = held.order.clone();
-        more.encode(&mut order)?;
-        let mut message = vec![0];
-        message.extend_from_slice(&u32::try_from(order.len())?.to_be_bytes());
-        message.extend_from_slice(&order);
-        let request = hyper::Request::post("http://virtax/virtax.vmm.Vmm/Take")
-            .header("content-type", "application/grpc")
-            .header("te", "trailers")
-            .body(Body::new(Full::new(message.into())))?;
-        let answer = pass_on(&at, request).await;
-        said_yes(answer).await.context("virtax's monitor does not take the machine early")?;
+        give(&at, held, Some(memory), state, assets).await.context("virtax's monitor does not take the machine early")?;
         let mut client = client(&at)?;
         client.start(StartRequest { paused: None }).await.context("the machine does not start early")?;
         self.shared.early.send_replace(Early::Runs(at.clone()));
         Ok(Runs { at, shared: Arc::clone(&self.shared), _guard: guard })
+    }
+
+    /// The monitor that waited where the machine is held: its socket and its process.
+    fn waiting(&self) -> Result<(PathBuf, i32)> {
+        lock(&self.berths)
+            .iter()
+            .find(|(_, stand)| stand.used.load(Ordering::Acquire))
+            .and_then(|(berth, _)| Some((berth.aside.clone(), berth.monitor()?)))
+            .context("the spare monitor is gone")
+    }
+
+    /// Gives the held machine, which is filled, to the monitor that waited here: with `state`, and held still. From then
+    /// on it is an ordinary machine of virtax's that is paused, and nothing of it needs ferry any more. The worker has to
+    /// have been asked to pause it before, or it would let it go on at once.
+    ///
+    /// # Errors
+    ///
+    /// When the monitor does not take it. It is still ferry's then.
+    pub async fn settle(&self, held: &Held, state: Vec<u8>, assets: Option<&(String, PathBuf)>) -> Result<()> {
+        let paused = lock(&self.berths)
+            .iter()
+            .any(|(_, stand)| stand.used.load(Ordering::Acquire) && stand.busy().is_ok_and(|busy| busy.phase == PAUSED));
+        if !paused {
+            bail!("virtax does not hold the new machine still, so it is not given to it");
+        }
+        let (at, pid) = self.waiting()?;
+        // Until it is all done the monitor ends with ferry, so that none is left that nobody knows of.
+        let guard = Guard::over(pid)?;
+        give(&at, held, None, state, assets).await.context("virtax's monitor does not take the machine")?;
+        let mut client = client(&at)?;
+        client.start(StartRequest { paused: Some(true) }).await.context("the machine does not fit into virtax's monitor")?;
+        for (berth, stand) in lock(&self.berths).iter_mut() {
+            if stand.used.load(Ordering::Acquire) {
+                stand.passes.store(true, Ordering::Release);
+                berth.give_back();
+                stand.used.store(false, Ordering::Release);
+            }
+        }
+        guard.leave();
+        self.shared.left.send_replace(true);
+        Ok(())
     }
 
     /// Leaves the machine to the monitor that has it, once it runs: the worker finds that one where it looks for it.
@@ -308,6 +331,90 @@ impl Dock {
             }
             tokio::time::sleep(Duration::from_millis(20)).await;
         }
+    }
+}
+
+/// Hands the monitor at `at` the worker's own order for the held machine, with the state it is to go on from and, when that
+/// is another, the memory.
+async fn give(
+    at: &Path,
+    held: &Held,
+    memory: Option<&str>,
+    state: Vec<u8>,
+    assets: Option<&(String, PathBuf)>,
+) -> Result<()> {
+    // What comes twice in such an order counts as it comes last: the worker's stays, but for these.
+    let more = MoreOrder {
+        fittings: Some(MoreFittings {
+            memory: memory.map(str::to_owned),
+            state: Some(Saved { bytes: state }),
+            seen: assets.map(|(name, file)| Seen { assets: name.clone(), file: file.display().to_string() }),
+        }),
+    };
+    let mut order = held.order.clone();
+    more.encode(&mut order)?;
+    let mut message = vec![0];
+    message.extend_from_slice(&u32::try_from(order.len())?.to_be_bytes());
+    message.extend_from_slice(&order);
+    let request = hyper::Request::post("http://virtax/virtax.vmm.Vmm/Take")
+        .header("content-type", "application/grpc")
+        .header("te", "trailers")
+        .body(Body::new(Full::new(message.into())))?;
+    said_yes(pass_on(at, request).await).await
+}
+
+/// The monitor of a machine that runs on this worker, asked beside the worker that has it.
+pub struct Original {
+    at: PathBuf,
+    /// Its disks: the name in the machine, and the volume.
+    pub disks: Vec<(String, String)>,
+}
+
+impl Original {
+    /// Finds the monitor of the machine `id`.
+    ///
+    /// # Errors
+    ///
+    /// When no monitor on this worker has it.
+    pub async fn of(id: &str) -> Result<Self> {
+        for entry in std::fs::read_dir(MONITORS)?.flatten() {
+            let at = entry.path();
+            if at.extension().is_none_or(|extension| extension != "sock") {
+                continue;
+            }
+            let Ok(mut client) = client(&at) else { continue };
+            let asked = tokio::time::timeout(Duration::from_secs(2), client.holding(Unread {})).await;
+            let Ok(Ok(answer)) = asked else { continue };
+            let Some(holding_answer::Holding::Busy(busy)) = answer.into_inner().holding else { continue };
+            let Ok(machine) = Machine::decode(&busy.holding[..]) else { continue };
+            if machine.id == id {
+                return Ok(Self {
+                    at,
+                    disks: machine.blocks.into_iter().map(|block| (block.name, block.volume)).collect(),
+                });
+            }
+        }
+        bail!("no monitor on this worker has the machine {id}")
+    }
+
+    /// The state of its processors and devices. The machine has to be paused.
+    ///
+    /// # Errors
+    ///
+    /// When it runs, or has ended.
+    pub async fn save(&self) -> Result<Vec<u8>> {
+        let saved = client(&self.at)?.save(Unread {}).await.context("the machine's state is not taken")?;
+        Ok(saved.into_inner().bytes)
+    }
+
+    /// Lets its processors run for a part of the time only: from just above 0 to 1.
+    ///
+    /// # Errors
+    ///
+    /// When it has ended.
+    pub async fn throttle(&self, share: f64) -> Result<()> {
+        client(&self.at)?.throttle(ThrottleRequest { share }).await.context("the machine is not slowed down")?;
+        Ok(())
     }
 }
 
@@ -380,6 +487,13 @@ impl Guard {
             .spawn()
             .context("cannot start the process that watches")?;
         Ok(Self { process })
+    }
+}
+
+impl Guard {
+    /// Watches no more, and leaves the process alone.
+    fn leave(mut self) {
+        let _ = self.process.kill();
     }
 }
 
@@ -472,6 +586,7 @@ async fn serve(listener: std::os::unix::net::UnixListener, stand: Arc<Stand>) {
     };
     while let Ok((stream, _)) = listener.accept().await {
         let stand = Arc::clone(&stand);
+        let mut left = stand.shared.left.subscribe();
         tokio::spawn(async move {
             let monitor = VmmServer::from_arc(Arc::clone(&stand))
                 .max_decoding_message_size(MOST)
@@ -479,9 +594,12 @@ async fn serve(listener: std::os::unix::net::UnixListener, stand: Arc<Stand>) {
             let answers = hyper::service::service_fn(move |request| {
                 answer(Arc::clone(&stand), monitor.clone(), request)
             });
-            let _ = hyper::server::conn::http2::Builder::new(TokioExecutor::new())
-                .serve_connection(TokioIo::new(stream), answers)
-                .await;
+            let serves = hyper::server::conn::http2::Builder::new(TokioExecutor::new())
+                .serve_connection(TokioIo::new(stream), answers);
+            tokio::select! {
+                _ = serves => {}
+                _ = left.wait_for(|left| *left) => {}
+            }
         });
     }
 }
@@ -529,7 +647,7 @@ async fn answer(
         };
         stand.used.store(true, Ordering::Release);
         *lock(&stand.aside) = ready;
-        let _ = stand.shared.held.send(Held { memory: String::new(), disks: Vec::new(), state: None, order: Vec::new() });
+        let _ = stand.shared.held.send(Held { memory: String::new(), disks: Vec::new(), state: None, ports: Vec::new(), order: Vec::new() });
     }
     stand.passes.store(true, Ordering::Release);
     Ok(pass_on(&stand.passes_to(), request).await)
@@ -627,6 +745,7 @@ impl Vmm for Stand {
             memory: fittings.memory.unwrap_or_default(),
             disks: machine.blocks.into_iter().map(|block| (block.name, block.volume)).collect(),
             state,
+            ports: fittings.taps.into_iter().map(|tap| (tap.net, tap.tap)).collect(),
             order: lock(&self.order).clone(),
         });
         Ok(Response::new(self.busy()?))
@@ -651,7 +770,7 @@ impl Vmm for Stand {
         self.now(RUNNING)
     }
 
-    async fn throttle(&self, _: Request<Unread>) -> Result<Response<Busy>, Status> {
+    async fn throttle(&self, _: Request<ThrottleRequest>) -> Result<Response<Busy>, Status> {
         Ok(Response::new(self.busy()?))
     }
 
@@ -728,6 +847,7 @@ mod tests {
             ready: Mutex::default(),
             early: watch::channel(Early::No).0,
             arriving: AtomicBool::new(false),
+            left: watch::channel(false).0,
         };
         let busy = Busy { holding: Vec::new(), phase: RUNNING, boots: 1 };
         let holding = HoldingAnswer { holding: Some(holding_answer::Holding::Busy(busy)) };

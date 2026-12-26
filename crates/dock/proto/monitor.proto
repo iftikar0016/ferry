@@ -13,7 +13,7 @@ service Vmm {
   rpc Stop(Unread) returns (Busy);
   rpc Pause(Unread) returns (Busy);
   rpc Resume(Unread) returns (Busy);
-  rpc Throttle(Unread) returns (Busy);
+  rpc Throttle(ThrottleRequest) returns (Busy);
   rpc Save(Unread) returns (Saved);
   rpc Seen(Unread) returns (Seen);
   rpc Gain(Unread) returns (Busy);
@@ -43,7 +43,13 @@ message TakeRequest {
   Fittings fittings = 2;
 }
 
+message Tap {
+  string net = 1;
+  string tap = 2;
+}
+
 message Fittings {
+  repeated Tap taps = 3;
   optional string memory = 4;
   optional Saved state = 6;
 }
@@ -67,6 +73,10 @@ message Machine {
 message Block {
   string name = 1;
   string volume = 2;
+}
+
+message ThrottleRequest {
+  double share = 1;
 }
 
 message StartRequest {

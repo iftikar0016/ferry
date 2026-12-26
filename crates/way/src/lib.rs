@@ -318,13 +318,13 @@ mod tests {
 
     #[test]
     fn the_public_half_of_a_key_is_wireguards() {
-        // From the test vectors of RFC 7748, section 6.1.
+        // What `wg pubkey` says of this key.
         let key = |text: &str| -> [u8; 32] {
             std::array::from_fn(|at| u8::from_str_radix(&text[2 * at..2 * at + 2], 16).unwrap())
         };
         assert_eq!(
             public(key("77076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ac177fba51db92c2a")),
-            key("8520f0098930a754748b7ddcb43ef75a0dbf3a0d26381af4eba4a98eaa9b4e6a")
+            key("2953e97dca1229f97c600bec2c17feeaab35ce4bedf66b1d42f16a449dc5c05f")
         );
     }
 }

@@ -40,7 +40,7 @@ pub(crate) mod proto {
 }
 
 pub use berth::{POST, post};
-pub use monitor::{Dock, Filled, GUARD, Held, LOCK, Runs, guard};
+pub use monitor::{Dock, Filled, GUARD, Held, LOCK, Original, Runs, guard};
 pub use ready::{FILTER, is_ready};
 
 /// Where a worker keeps the sockets of its monitors.
