@@ -24,7 +24,9 @@ programs)
     if [ -n "$failed" ]; then echo "noticed      $name: $failed"; else echo "NOT NOTICED  $name: $(says Rule "$rule")"; unnoticed=$((unnoticed + 1)); fi
   done;;
 cluster)
-  if proof/early.sh 60 > /tmp/early 2>&1; then echo "NOT NOTICED  $2"; unnoticed=1; else echo "noticed      $2:"; fi
-  grep -E 'WRONG|wrong$' /tmp/early | cut -c1-300;;
+  if proof/early.sh 60 > /tmp/said-early 2>&1; then echo "NOT NOTICED  $2"; unnoticed=1; else echo "noticed      $2:"; fi
+  grep -E 'WRONG|wrong$' /tmp/said-early | cut -c1-300
+  # What fails for another reason says nothing about the rule: the ordinary landing in the same test must have gone well.
+  grep -q 'well: the one that waited for everything is whole' /tmp/said-early || { echo "the test itself did not work"; exit 2; };;
 esac
 echo "$unnoticed not noticed"; [ $unnoticed = 0 ]

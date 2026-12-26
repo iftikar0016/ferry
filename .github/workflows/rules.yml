@@ -32,4 +32,4 @@ jobs:
           sudo install -m 755 target/x86_64-unknown-linux-musl/release/ferry "$(readlink -f "$(command -v ferry)")"
       - run: . ~/virtax/env; proof/rules.sh cluster ${{ matrix.rule }}
       - if: always()
-        run: grep -vE '^    [|#]' /tmp/early | cut -c1-260 | tail -70
+        run: grep -vE '^    [|#]' /tmp/said-early | cut -c1-260 | tail -70
