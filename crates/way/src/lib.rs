@@ -250,6 +250,8 @@ impl Line {
         }
         if self.side == Side::Old {
             queue(&tunnel, "add", &["limit", WAITING]);
+            // It begins closed, and only a machine that is held still has something wait.
+            self.let_go();
         }
         let (into, out) = (TcAttachType::Egress, TcAttachType::Ingress);
         let places = match self.side {
