@@ -15,7 +15,7 @@ jobs:
         with: { name: ferry, path: ferry, retention-days: 3 }
   two:
     needs: build
-    strategy: { fail-fast: false, matrix: { me: [old, new], n: ["talk 8", "load 4", "load 4 again", "alone 2", "trials 1 4", "trials 2 4", "trials 3 4", "trials 4 4"] } }
+    strategy: { fail-fast: false, matrix: { me: [old, new], n: ["talk 8", "load 5", "load 5 again", "load 5 more", "proved 3", "trials 1 4", "trials 2 4", "trials 3 4", "trials 4 4"] } }
     runs-on: ubuntu-26.04
     timeout-minutes: 70
     env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}", WHAT: "${{ matrix.n }}" }
