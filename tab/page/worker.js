@@ -104,7 +104,8 @@ class Packs {
         // What a piece should take, with much to spare, and twice that each time it is asked for again.
         ask.timeout = Math.min(3000 + (pace ? (gap[1] - gap[0]) / pace * 5000 : 5000), 20000) * 2 ** tries;
         ask.setRequestHeader("range", `bytes=${gap[0]}-${gap[1] - 1}`);
-        ask.send();
+        say("waits", { url: this.url(pack), from: gap[0], tries });
+        try { ask.send(); } finally { say("waits"); }
         this.asked++;
         if (ask.status !== 206 && ask.status !== 200) throw new Error(`the server answers ${ask.status}`);
         const bytes = new Uint8Array(ask.response);
@@ -189,7 +190,7 @@ const code = program("machine.z"), reading = program("page.z").then((answer) => 
 code.catch(() => {});
 reading.catch(() => {});
 
-async function open({ base, name, key }) {
+async function open({ base, name, key, sparing }) {
   let reader, front = null, ahead = [];
   const begins = (parts) => {
     if (front || !reader || !(front = reader.open(key, joined(parts)))) return;
@@ -304,7 +305,8 @@ async function open({ base, name, key }) {
   say("settled");
   await later;
   // Then the rest, so that nothing holds the machine up any more, when the line is fast and the machine not too large.
-  if (pace < FAST || packs.whole > MOST || navigator.connection?.saveData) return;
+  // Not from a place that shows one machine to everyone: that would pay for all of it with every visitor.
+  if (sparing || pace < FAST || packs.whole > MOST || navigator.connection?.saveData) return;
   for (let pack = 0; pack < packs.packs.length && !off; pack++)
     for (let from = 0; from < packs.packs[pack].size && !off; from += 1 << 20)
       await packs.soon(pack, from, Math.min(from + (1 << 20), packs.packs[pack].size)).catch(() => { pack = Infinity; });

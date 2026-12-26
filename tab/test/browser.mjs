@@ -57,7 +57,7 @@ async function visit(number) {
     }
     return `${is}: shell after ${took.shell} s with ${fetched}${took.shop ? `, its shop after ${took.shop} s` : ""}${took.again ? `, ${took.again}` : ""}`;
   } catch (error) {
-    console.log("   asked of the shop:", await run(`return JSON.stringify([ferry.asks, [...document.querySelectorAll("iframe")].map((f) => f.contentDocument?.body?.innerText?.slice(0, 200)), !!navigator.serviceWorker?.controller])`).catch((e) => e.message));
+    console.log("   asked of the shop:", await run(`return JSON.stringify([ferry.asks.slice(-20), ferry.notes.map((n) => n.join(" ")).slice(-40), [...document.querySelectorAll("iframe")].map((f) => [f.src, f.contentDocument?.URL, f.contentDocument?.body?.innerText?.slice(0, 200)]), !!navigator.serviceWorker?.controller])`).catch((e) => e.message));
     await picture("failed").catch(() => {}); throw error; }
   finally { await close(); }
 }

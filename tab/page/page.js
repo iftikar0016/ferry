@@ -231,6 +231,7 @@ function drawn(pieces, sizes) {
   for (const at of pieces[0]) map(at, "#2c3640");
 }
 
+let waiting = 0;
 const heard = {
   bill: ({ head, parts }) => {
     const { machine, processor, taken } = head;
@@ -276,6 +277,17 @@ const heard = {
   },
   note: ({ words }) => console.debug(words),
   went: ({ words: [at, ...words] }) => notes.push([...words, Math.round(at - performance.timeOrigin)]),
+  waits: ({ url, from, tries }) => {
+    clearTimeout(waiting);
+    if (url) waiting = setTimeout(() => {
+      notes.push(["stuck", tries, Math.round(performance.now())]);
+      for (const credentials of ["same-origin", "omit"]) {
+        const since = performance.now(), stops = AbortSignal.timeout(20000);
+        fetch(url, { credentials, cache: "no-store", signal: stops, headers: { range: `bytes=${from}-${from}` } }).then((answer) => answer.arrayBuffer())
+          .then(() => "comes", (error) => error.message).then((how) => notes.push([credentials, how, Math.round(since), Math.round(performance.now())]));
+      }
+    }, 1500);
+  },
   off: () => { $("line").textContent = "The machine switched itself off. Load the page again to have it as it was taken."; $("speed").textContent = "off"; },
   failed: ({ why, where }) => {
     if (where) console.error(where);
@@ -312,7 +324,7 @@ if (lacking.length) {
     $("about").hidden = false;
     tries(about.tries ?? []);
   }
-  if (name) order("open", { base, name, key: key ?? "" });
+  if (name) order("open", { base, name, key: key ?? "", sparing: !!about });
   else {
     $("name").textContent = "No machine in this address";
     $("line").textContent = "A link that ferry made ends in # and the machine's name and key. This one has lost that part.";
