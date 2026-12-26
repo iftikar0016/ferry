@@ -1,0 +1,13 @@
+A ferry that hands virtax a state as it was saved, with the registers that say nothing still in it.
+
+--- a/crates/ferry/src/land.rs
++++ b/crates/ferry/src/land.rs
+@@ -114,7 +114,7 @@
+     if !empty.is_empty() {
+         say::step(&format!("{} registers are left out: they say nothing, and are not known here", empty.len()));
+     }
+-    state::without(state, &empty)
++    Ok(state.to_vec())
+ }
+ 
+ pub async fn land(args: Land) -> Result<()> {

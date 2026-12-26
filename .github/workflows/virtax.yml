@@ -1,0 +1,47 @@
+# Shows what we found in virtax, on computers that have nothing of ours: README, "What we found in virtax".
+name: virtax
+on:
+  workflow_dispatch:
+  push: { branches: [found] }
+permissions: { contents: read }
+env: { CARGO_TERM_COLOR: never }
+jobs:
+  make:
+    strategy: { fail-fast: false, matrix: { virtax: ["0.1.20", "0.1.21"] } }
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /usr/share/swift /opt/hostedtoolcache/CodeQL /usr/local/.ghcup /opt/microsoft /opt/google
+          proof/cluster.sh ${{ matrix.virtax }} 2>&1 | tail -3; curl -fsSL https://github.com/${{ github.repository }}/releases/latest/download/install.sh | sudo sh
+      - run: . ~/virtax/env; proof/virtax/make.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: "found-${{ matrix.virtax }}", path: /srv/found, retention-days: 1, compression-level: 0 }
+  init:
+    needs: make
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with: { name: found-0.1.20, path: /tmp/found }
+      - run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /usr/share/swift /opt/hostedtoolcache/CodeQL /usr/local/.ghcup /opt/microsoft /opt/google
+          sudo mv /tmp/found /srv/found; proof/cluster.sh 0.1.21 2>&1 | tail -3; curl -fsSL https://github.com/${{ github.repository }}/releases/latest/download/install.sh | sudo sh
+      - run: . ~/virtax/env; proof/virtax/init.sh "$(cat /srv/found/link)"
+  registers:
+    needs: make
+    strategy: { fail-fast: false, matrix: { on: [ubuntu-24.04, ubuntu-26.04], n: [1, 2, 3] } }
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with: { name: found-0.1.21, path: /tmp/found }
+      - run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /usr/share/swift /opt/hostedtoolcache/CodeQL /usr/local/.ghcup /opt/microsoft /opt/google
+          sudo mv /tmp/found /srv/found; sudo apt-get install -y -qq musl-tools >/dev/null; rustup toolchain install stable --profile minimal > /dev/null; rustup target add x86_64-unknown-linux-musl
+          git apply proof/virtax/registers.patch && cargo build --release --target x86_64-unknown-linux-musl --bin ferry && sudo install -m 755 target/x86_64-unknown-linux-musl/release/ferry /usr/local/bin/ferry-leaves-them
+          proof/cluster.sh 0.1.21 2>&1 | tail -3; curl -fsSL https://github.com/${{ github.repository }}/releases/latest/download/install.sh | sudo sh
+      - run: . ~/virtax/env; proof/virtax/registers.sh "$(cat /srv/found/link)" ferry-leaves-them
