@@ -47,6 +47,9 @@ const way = (url, by, turn) => {
 };
 /// Which connection worked last: whatever is asked for next begins there.
 let works = 0;
+/// When something last stood still: for a while after that nothing is asked for that is not needed at once.
+let trouble = -Infinity;
+const troubled = () => performance.now() - trouble < 60000;
 
 // --- the bill and the pieces -----------------------------------------------------------------------------------------
 
@@ -135,7 +138,7 @@ class Packs {
     if (own?.length === until - from) return own;
     if (!this.missing(pack, from, until)) return this.part(pack, from, until);
     say("waits", { for: "piece" });
-    for (let gap, tries = 0; (gap = this.missing(pack, from, until, tries ? 0 : along)); ) {
+    for (let gap, tries = 0; (gap = this.missing(pack, from, until, tries || troubled() ? 0 : along)); ) {
       // Only the two names of a host lead a request that is waited for to different connections.
       const plain = this.url(pack), names = Math.min(over(plain), 2), by = (works % names + tries) % names, turn = this.packs[pack].turn + Math.floor(tries / names);
       const url = way(plain, by, turn), since = performance.now(), size = gap[1] - gap[0];
@@ -144,7 +147,7 @@ class Packs {
         ask.open("GET", url, false);
         ask.responseType = "arraybuffer";
         // What it should take, with some to spare. The next try goes another way, so it need not be late to be sure.
-        ask.timeout = Math.min(1000 + 4 * line.wait + size / (line.pace || 100e3) * 3000, 8000) * 1.8 ** Math.min(tries >> 1, 4);
+        ask.timeout = Math.min(1000 + 4 * line.wait + size / (line.pace || 100e3) * 3000, 5000) * 1.8 ** Math.min(tries >> 1, 4);
         ask.setRequestHeader("range", `bytes=${gap[0]}-${gap[1] - 1}`);
         ask.send();
         this.asked++;
@@ -159,6 +162,7 @@ class Packs {
       } catch (error) {
         went(this.packs[pack].digest.slice(0, 12), "piece lost", error.message.slice(0, 60), "over", by, "bytes", size, "after", Math.round(performance.now() - since));
         // Quick refusals must not become a flood of requests.
+        trouble = performance.now();
         if (performance.now() - since < 300 && tries > 3) hold(Math.min(200 * tries, 3000));
         tries++;
       }
@@ -214,10 +218,16 @@ const got = (url, came, size = 0) => new Promise((done, gives) => {
     clearInterval(watch);
     clearTimeout(later);
     for (const leg of legs) leg.stops.abort();
-    if (put > began) aside((place) => Promise.all([place.delete(`${url}?bytes`), place.delete(`${url}?here`)]));
     if (error) { went(called, "gone", error.message); return gives(error); }
     went(called, "here", size, "tries", tries);
     done(bytes.subarray(0, size));
+    // It took long: whoever begins anew must not have to fetch it again.
+    if (put > began || performance.now() - began > 8000) lays();
+  };
+  const lays = () => {
+    put = performance.now();
+    const [some, which] = [bytes.slice(0, size), JSON.stringify(here)];
+    aside(async (place) => { await place.put(`${url}?here`, new Response("[]")); await place.put(`${url}?bytes`, new Response(some)); await place.put(`${url}?here`, new Response(which)); });
   };
   const begin = (by, from, until) => {
     tries++;
@@ -285,14 +295,10 @@ const got = (url, came, size = 0) => new Promise((done, gives) => {
     // something after ten seconds of silence, and opens another if not.
     const oldest = [...legs].reduce((a, b) => (a && a.last <= b.last ? a : b), null);
     if (oldest && legs.size === all_ && now - oldest.last > (all_ === 1 ? base * 1.5 ** still : 10500)) { legs.delete(oldest); oldest.stops.abort(); turn++; still++; next(); }
-    else if (legs.size && legs.size < all_ && quiet > base) { went(called, "stands still", Math.round(quiet)); last = now; still++; next(); }
+    else if (legs.size && legs.size < all_ && quiet > base) { trouble = now; went(called, "stands still", Math.round(quiet)); last = now; still++; next(); }
     else if (legs.size && legs.size < all_ && size && now - began > 1500 + 1000 * legs.size && (size - all()) / Math.max(all(), 1) * (now - began) > 1500) next();
     // Now and then what has come is put aside, once it is clear that this takes long.
-    if (size && now - put > 5000 && now - began > 8000 && all() > 1 << 14) {
-      put = now;
-      const [some, which] = [bytes.slice(0, size), JSON.stringify(here)];
-      aside(async (place) => { await place.put(`${url}?here`, new Response("[]")); await place.put(`${url}?bytes`, new Response(some)); await place.put(`${url}?here`, new Response(which)); });
-    }
+    if (size && now - put > 5000 && now - began > 8000 && all() > 1 << 14) lays();
   }, 250);
   const starts = () => begin(works % all_, 0, 0);
   if (globalThis.name !== "again") return starts();
@@ -454,6 +460,7 @@ async function open({ base, name, key, sparing, soon = [] }) {
   await later;
   goesOn();
   say("settled");
+  if (globalThis.name !== "again" && !troubled()) globalThis.caches?.delete("ferry-aside").catch(() => {});
   // On a slow line this would only stand in the way of what the visitor does.
   if (line.pace > 400e3) for (const more of small.slice(2)) await more();
   // Then the rest, so that nothing holds the machine up any more, when the line is fast and the machine not too large.

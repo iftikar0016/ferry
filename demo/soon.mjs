@@ -10,7 +10,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { PROMPT, drive, wait } from "../tab/test/driver.mjs";
 
-const site = process.argv[2], file = path.join(site, "about.json"), about = JSON.parse(fs.readFileSync(file)), VISITS = 4, port = 8300;
+const site = process.argv[2], file = path.join(site, "about.json"), about = JSON.parse(fs.readFileSync(file)), VISITS = 5, port = 8300;
 delete about.soon;
 fs.writeFileSync(file, JSON.stringify(about));
 const host = spawn("node", [fileURLToPath(new URL("../tab/test/host.mjs", import.meta.url)), site, port], { stdio: "ignore" });
@@ -31,7 +31,8 @@ for (let visit = 0; visit < VISITS; visit++) {
     if (shows) {
       const inside = `document.querySelector(".view:not([hidden]) iframe")?.contentDocument`;
       await until("its site", `return !!${inside}?.querySelector("button, a, h1")`);
-      await wait(1500);
+      // What the machine does by itself in its next seconds belongs to it: on a slow line that is when the site is waited for.
+      await wait(5000);
       ends[1] ??= await run("return ferry.wanted.length");
       await run(`${inside}.querySelector("button")?.click()`);
     }
@@ -45,8 +46,8 @@ for (let visit = 0; visit < VISITS; visit++) {
 }
 
 about.soon = counts.map((of, which) => {
-  // What only one visit needed may as well be fetched when it is.
-  const list = [...of].filter(([key, times]) => times > 1 && !counts.slice(0, which).some((before) => before.get(key) > 1)).map(([key]) => key.split(",").map(Number)).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  // Until its first site is open every piece counts. After that, what only one visit needed may as well be fetched then.
+  const list = [...of].filter(([key, times]) => times > (which < 2 ? 0 : 1) && !counts.slice(0, which).some((before) => before.has(key))).map(([key]) => key.split(",").map(Number)).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
   const bytes = Buffer.concat(list.map(([pack, from, size]) => { const fd = fs.openSync(path.join(site, "packs", packs[pack])), some = Buffer.alloc(size); fs.readSync(fd, some, 0, size, from); fs.closeSync(fd); return some; }));
   // Named by what is in it, so that no cache can answer with that of another day.
   const name = `soon.${which}.${createHash("sha256").update(bytes).digest("hex").slice(0, 16)}`;
