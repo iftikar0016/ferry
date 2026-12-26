@@ -2,6 +2,8 @@
 
 Ferry turns a running [virtax](https://virtax.dev) machine into a link.
 
+**[Try it now: a running server, inside your browser](https://iftikar0016.github.io/ferry/).** It is a small made-up web shop. It ran on a server until Ferry took a copy, and in your tab it goes on. Buy something, look around in its shell, or break it: it is yours alone.
+
 - **Open the link in a browser,** and the machine goes on right there in the tab. Nothing to install, and no server behind it.
 - **Give the link to another virtax cluster,** and the machine goes on there at full speed.
 
@@ -42,6 +44,8 @@ ferry push shop ~/machines
 ```
 
 The last line it prints is the link, such as `/home/you/machines#shop.eXA2yFlNucQM…`.
+
+A web site inside opens faster in a browser if you name what its visitors ask for after the first page: add `--visit 8080/state`, a port and a path, as often as you like.
 
 **5. Open it in a browser.** This shows the folder on port 7600. Then open `http://localhost:7600/#shop.eXA2yFlNucQM…`, with the part after the `#` from your link.
 
@@ -130,7 +134,21 @@ Over 60 Mbit/s ([`proof/early.sh`](proof/early.sh)), a machine with 167 MB to fe
 
 **The whole way**, in one cluster each of 0.1.20 and 0.1.21, by [`proof/round.sh`](proof/round.sh): installed by its installer, a machine made ready, pushed five times while it ran, landed five times, pushed on from where it had landed and landed again; then paused, hibernated and woken, captured, stopped and started like any other; and Ferry removed again, with nothing of it left.
 
-**In a tab.** From one push, 119 everyday commands ran on the server and in the same machine open in real Chrome 159 ([`commands.yml`](.github/workflows/commands.yml)): text tools, archives, gcc and g++, git, Python, Perl, Node, OpenSSL. So did 19 for Postgres, with a client selling in it all the while. All 138 gave the same output, letter for letter, and ended the same way. That was run four times, twice with machines from Intel servers and twice from AMD. And they last: a Node and a Postgres machine each stayed open in real Chrome for 12 minutes, went on counting and selling, and their kernels had nothing to complain of. Longer times are tested faster than the clock: four machines lived an hour each in a time-lapse ([`tab/test/long.mjs`](tab/test/long.mjs), the tab's code run in Node) without a word from their kernels. The tab runs about 185 million instructions a second on an Apple M6 (in Node 26, whose engine is Chrome's).
+**In a tab.** From one push, 119 everyday commands ran on the server and in the same machine open in real Chrome 159 ([`commands.yml`](.github/workflows/commands.yml)): text tools, archives, gcc and g++, git, Python, Perl, Node, OpenSSL. So did 19 for Postgres, with a client selling in it all the while. All 138 gave the same output, letter for letter, and ended the same way. That was run five times, twice with machines from Intel servers and three times from AMD. And they last: a Node and a Postgres machine each stayed open in real Chrome for 12 minutes, went on counting and selling, and their kernels had nothing to complain of. Longer times are tested faster than the clock: six machines lived an hour each in a time-lapse ([`tab/test/long.mjs`](tab/test/long.mjs), the tab's code run in Node) without a word from their kernels. The tab runs about 185 million instructions a second on an Apple M6 (in Node 26, whose engine is Chrome's).
+
+**The public demo** ([`browsers.yml`](.github/workflows/browsers.yml)), at its real address on GitHub Pages, each time in a browser that had nothing of it:
+
+| | Visits that went well | Shell open after | Its shop open after |
+|---|---|---|---|
+| Chrome | 10 of 10 | 0.8 to 1.2 s, the first 2.7 s | 1.5 to 1.8 s, the first 4.5 s |
+| Chrome as on a phone | 10 of 10 | 0.6 to 1 s, the first 1.9 s | 1.1 to 1.6 s, the first 2.6 s |
+| Firefox | 90 of 90 | 0.8 to 2.7 s, one 3.7 s | 1.9 to 2.4 s, the first 5.7 s |
+| Safari | 10 of 10 | 1 to 1.5 s, the first 4 s | 1.7 to 2.8 s, the first 4.9 s |
+| Safari on an iPhone, in Apple's simulator | 10 of 10 | 2.2 to 7.8 s, the first 14.5 s | 3 to 9.1 s, the first 40.6 s |
+
+Those browsers ran on GitHub's computers, close to the host. From a home line far away, with a wait of about 90 ms, the shell was open after 1.8 to 2.9 s and the shop after 3.1 to 4.5 s; on the very first visit, when the host's cache was still empty, after 7.7 and 17.7 s. A visit fetches about 10 MB of 152.
+
+Known and not explained: in one of more than a hundred visits in the iPhone simulator, on a computer that was overloaded, the shop's own program died inside the machine. We could not make it happen again. Loading the page anew starts the machine as it was taken.
 
 **How long until a shell is open in the tab.** The tab's own code, run in Node on the server, with the waits of three kinds of line put in:
 
@@ -154,7 +172,7 @@ Without learning at the push, the same three fetched 27, 36 and 44 MB in 94, 131
 
 **The browser.** The page runs the processor of [Bochs](https://bochs.sourceforge.io), compiled to WebAssembly, with a board of our own around it: the devices virtax's monitor gives a machine (disk, network card, vsock, memory, clock, interrupt controllers), taken up in the middle of what they were doing. It gets into the machine the way virtax does, by gRPC to the init that virtax puts into every machine, so a shell needs nothing prepared inside. A web server in the machine is shown beside the shell.
 
-**Starting before it is all there.** A machine that goes on touches little of what it holds, scattered all over it. While a push reads the machine, a throwaway copy of it runs for a few seconds in the same software processor, opens a shell and asks its web servers for a page. Every page of memory and disk it touched goes into one small file, which the browser fetches first. The rest comes when it is touched.
+**Starting before it is all there.** A machine that goes on touches little of what it holds, scattered all over it. While a push reads the machine, a throwaway copy of it runs for a few seconds in the same software processor, opens a shell and asks its web servers for a page. Every page of memory and disk it touched goes into two small files, one for the shell and one for what came after, and the browser fetches those first. The rest comes when it is touched.
 
 **Only what changed.** Memory and disks are cut into pieces of 64 KiB, named by a keyed hash. The next push under the same link finds the pieces that are there and sends the others.
 
