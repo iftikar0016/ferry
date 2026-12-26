@@ -9,6 +9,7 @@ repository.workspace = true
 
 [dependencies]
 anyhow.workspace = true
+crc32c.workspace = true
 ferry-bill.workspace = true
 http.workspace = true
 http-body-util.workspace = true
