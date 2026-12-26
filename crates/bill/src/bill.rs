@@ -94,6 +94,34 @@ pub struct Net {
     pub name: String,
     /// The names it was found by on its network.
     pub names: Vec<String>,
+    /// What the machine may send to the outside through it. A link made before Ferry 0.3.7 does not say.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub egress: Option<Egress>,
+}
+
+/// What a machine may send to the outside through a network card.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Egress {
+    /// Everything.
+    Everything,
+    /// Nothing.
+    Nothing,
+    /// What these rules say, tried in order: the first that matches decides, and what none matches may leave.
+    Rules(Vec<Rule>),
+}
+
+/// One rule for what a machine sends.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Rule {
+    /// Whether what matches may leave.
+    pub allow: bool,
+    /// Where it goes, as a block of addresses.
+    pub to: String,
+    /// `tcp`, `udp` or `icmp`; every protocol when not said.
+    pub protocol: Option<String>,
+    /// The ports, from and to; every port when empty.
+    pub ports: Vec<(u16, u16)>,
 }
 
 /// What a machine runs when it boots.

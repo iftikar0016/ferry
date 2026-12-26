@@ -1,6 +1,7 @@
 //! ferry: a running virtax machine becomes a link.
 
 mod cluster;
+mod egress;
 mod land;
 mod links;
 mod load;

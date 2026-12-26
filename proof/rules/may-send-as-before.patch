@@ -1,0 +1,16 @@
+Rule: What a machine may send to the outside is the same after a landing.
+Broken: it may send everything
+Noticed by: programs
+
+--- a/crates/ferry/src/egress.rs
++++ b/crates/ferry/src/egress.rs
+@@ -69,7 +69,8 @@
+ ///
+ /// When the link holds a rule this ferry does not know.
+ pub fn net(carried: &CarriedNet, network: &NetworkId) -> Result<Net> {
+-    let egress = carried.egress.as_ref().map_or(Ok(Egress::Everything), asked)?;
++    let _ = asked;
++    let egress = Egress::Everything;
+     Ok(Net::new(&carried.name, network).egress(egress))
+ }
+ 
