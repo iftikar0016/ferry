@@ -272,6 +272,9 @@ mod tests {
         assert!(unpress(&press(&vec![0; 100_000]), crate::PIECE).is_err());
         assert!(unpress(&press(&vec![0; crate::PIECE]), crate::PIECE).is_ok());
         assert!(without_c(&press(&vec![0; 100_000])[1..], crate::PIECE).is_err());
+        // One that was not pressed, since that would gain nothing, is held to the same.
+        assert!(unpress(&[&[AS_IT_IS][..], &[1; 11]].concat(), 10).is_err());
+        assert!(unpress(&[&[AS_IT_IS][..], &[1; 10]].concat(), 10).is_ok());
         assert!(unpress(&[9, 1, 2], 10).is_err());
         assert!(unpress(&[], 10).is_err());
     }
