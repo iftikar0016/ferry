@@ -87,7 +87,8 @@ pub async fn go_on(mut record: Record) -> Result<()> {
     if record.step == Step::Runs {
         sends_on(&mut record, &client).await?;
     }
-    Ok(super::clean_up(&record))
+    super::clean_up(&record);
+    Ok(())
 }
 
 /// A connection for words to the new server.

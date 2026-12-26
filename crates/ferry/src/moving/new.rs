@@ -51,11 +51,13 @@ pub async fn go_on(mut record: Record) -> Result<()> {
         let stream = loop {
             if record.step == Step::Waits && record.wish().exists() {
                 record.now(Step::Stays, "Nothing was received")?;
-                return Ok(super::clean_up(&record));
+                super::clean_up(&record);
+                return Ok(());
             }
             // The old server may still want to hear that nothing ran here. It has the machine either way.
             if record.step == Step::Stays && since.elapsed() > HEARING {
-                return Ok(super::clean_up(&record));
+                super::clean_up(&record);
+                return Ok(());
             }
             match listener.accept() {
                 Ok((stream, _)) => break stream,
@@ -79,11 +81,13 @@ pub async fn go_on(mut record: Record) -> Result<()> {
             Err(_) => {}
         }
         if record.step == Step::Over {
-            return Ok(super::clean_up(&record));
+            super::clean_up(&record);
+            return Ok(());
         }
         // A move that did not happen is remembered until the old server has heard it.
         if record.step == Step::Stays && record.said.starts_with("heard") {
-            return Ok(super::clean_up(&record));
+            super::clean_up(&record);
+            return Ok(());
         }
     }
 }

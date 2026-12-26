@@ -260,7 +260,8 @@ fn begin(record: &Record) -> Result<()> {
 pub fn service(number: u32) -> Result<()> {
     let record = Record::read(number)?;
     if record.step.is_last() {
-        return Ok(clean_up(&record));
+        clean_up(&record);
+        return Ok(());
     }
     // SAFETY: nothing else runs in this process yet.
     unsafe {
