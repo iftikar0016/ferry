@@ -318,6 +318,11 @@ async fn follow(number: u32) -> Result<()> {
     }
 }
 
+/// A machine whose move is not over, if there is one.
+pub fn under_way() -> Result<Option<String>> {
+    Ok(Record::all()?.into_iter().find(|one| !one.step.is_last()).map(|one| one.name))
+}
+
 pub async fn moves(args: Moves) -> Result<()> {
     if let Some(by) = &args.take_back {
         let record = Record::meant(by)?;

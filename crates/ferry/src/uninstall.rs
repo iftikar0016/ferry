@@ -2,9 +2,9 @@
 
 use std::path::{Path, PathBuf};
 
-use anyhow::{Context as _, Result};
+use anyhow::{Context as _, Result, bail};
 
-use crate::{links, page};
+use crate::{links, moving, page};
 
 /// What to remove.
 #[derive(clap::Args)]
@@ -15,6 +15,9 @@ pub struct Uninstall {
 }
 
 pub fn uninstall(args: Uninstall) -> Result<()> {
+    if let Some(name) = moving::under_way()? {
+        bail!("{name} moves, or has moved from here or to here and its connections still go over this server: see `ferry moves`");
+    }
     let ferry = std::env::current_exe().context("ferry does not find itself")?;
     let mut files: Vec<PathBuf> = page::parts().into_iter().collect();
     files.push(ferry_dock::FILTER.into());
