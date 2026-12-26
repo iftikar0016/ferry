@@ -71,25 +71,48 @@ impl Progress {
 /// Asks before a machine becomes a link. Without a terminal there is nobody to ask, so `--yes` has to say it.
 pub fn may_push(name: &str, yes: bool) -> Result<()> {
     eprintln!("Whoever has this link has {name}: everything in its memory and on its disks, passwords and keys included.");
+    agreed("Make the link?", "nothing was pushed", yes)
+}
+
+/// Asks before a machine lands of which nobody knows what it was allowed to send.
+pub fn may_reach_everything(name: &str, cards: &[&str], yes: bool) -> Result<()> {
+    eprintln!(
+        "This link was made before Ferry 0.3.7 and does not say what {name} may send to the outside through {}. If there were rules, they are lost: here it may reach everything.",
+        cards.join(" and ")
+    );
+    agreed("Land it all the same?", "nothing was landed", yes)
+}
+
+fn agreed(question: &str, refused: &'static str, yes: bool) -> Result<()> {
     if yes {
         return Ok(());
     }
     if !std::io::stdin().is_terminal() {
         bail!("nobody is here to say yes: add --yes if that is what you want");
     }
-    eprint!("Make the link? [y/N] ");
+    eprint!("{question} [y/N] ");
     std::io::stderr().flush()?;
     let mut answer = String::new();
     std::io::stdin().lock().read_line(&mut answer)?;
     match answer.trim().to_lowercase().as_str() {
         "y" | "yes" => Ok(()),
-        _ => bail!("nothing was pushed"),
+        _ => bail!(refused),
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::size;
+    use super::{may_push, may_reach_everything, size};
+    use std::io::IsTerminal as _;
+
+    #[test]
+    fn without_somebody_to_ask_a_link_needs_a_yes() {
+        assert!(may_push("shop", true).is_ok() && may_reach_everything("shop", &["eth0"], true).is_ok());
+        if !std::io::stdin().is_terminal() {
+            assert!(may_push("shop", false).is_err());
+            assert!(may_reach_everything("shop", &["eth0"], false).is_err());
+        }
+    }
 
     #[test]
     fn sizes_are_said_in_the_largest_unit_that_fits() {

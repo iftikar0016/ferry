@@ -1,0 +1,15 @@
+Rule: The keys of the links are readable by root alone.
+Broken: everybody can read them
+Noticed by: programs
+
+--- a/crates/ferry/src/links.rs
++++ b/crates/ferry/src/links.rs
+@@ -50,7 +50,7 @@
+         std::fs::create_dir_all(folder)?;
+     }
+     let _ = std::fs::remove_file(&making);
+-    let mut file = std::fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(&making)?;
++    let mut file = std::fs::OpenOptions::new().write(true).create_new(true).mode(0o644).open(&making)?;
+     file.write_all(&serde_json::to_vec_pretty(&links)?)?;
+     std::fs::rename(making, &path).with_context(|| format!("cannot write {}", path.display()))
+ }

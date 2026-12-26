@@ -9,10 +9,14 @@ Ferry turns a running [virtax](https://virtax.dev) machine into a link.
 
 No program starts again. A counter counts on, a database keeps its clients, an open file stays open. The machine you pushed keeps running and hardly notices: its longest stop was about a tenth of a second.
 
+**Why someone needs it.** A fault that shows in one running machine can be handed on as that very machine, in the middle of what it was doing: whoever opens the link looks around in a copy, and the real one is not touched. A machine can move to another virtax cluster, or to another provider, without its programs starting again. And anyone can try a server that is ready and running, with nothing to install.
+
+**Made for the [virtax holiday hackathon](https://virtax.dev/hackathon/)** (21 December 2026 to 2 January 2027). Everything in this repository was made during it: the [first commit](https://github.com/iftikar0016/ferry/commit/1126cfe) is of 25 December 2026. Not ours are the processor of Bochs, which the build fetches, and the libraries that `Cargo.toml` names.
+
 ## What is new
 
 - **A running machine leaves its virtax cluster.** virtax moves machines between the workers of one cluster. As far as we know, no running machine had left one before.
-- **A real server goes on in a browser tab.** Other emulators in browsers start small systems made for them. This is an ordinary virtual machine that was running a moment ago, in the middle of its work.
+- **A real server goes on in a browser tab.** Others start a system in a browser, or take up again what had run in one ([earlier work](#earlier-work)). This is an ordinary virtual machine that was running on a server a moment ago, in the middle of its work.
 - **It starts before it has all arrived.** While a machine is pushed, a copy of it is tried out, to learn what a visitor needs first. A browser then fetches 3 to 12 MB to open a shell, out of up to 520. In another cluster, `ferry land --early` lets a machine run after its disks are there, while its memory still comes.
 
 ## Try it on your own cluster
@@ -61,7 +65,7 @@ From another computer, add `--listen 0.0.0.0:7600`. A browser shows web sites in
 ferry land '/home/you/machines#shop.eXA2yFlNucQM…' --as shop-2
 ```
 
-To try it without a push of your own, land the machine of the public demo:
+To try it without a push of your own, land the machine of the public demo. Its link was made before Ferry 0.3.7 and does not say what the machine may send to the outside, so Ferry asks first:
 
 ```
 ferry land 'https://iftikar0016.github.io/ferry#shop.fOV19tF2CmD83f9STiLzPQ6Nicl6WaWDK9XK7KuJbcA' --as shop
@@ -88,6 +92,7 @@ The files themselves are encrypted. The key is only in the link, after the `#`, 
 - **The machine has to be made ready first**, which restarts it once. Without that it goes on only where the processor is much like its own.
 - **In a tab, only machines with one processor run.** They have no network to the outside, and they are 30 to 60 times slower than on the server: four small jobs that took 0.09 to 0.26 s there took 3.4 to 10 s in the tab. A shell, a small web server and a database answer well. Building a large program does not.
 - **The tab needs a browser from the last few years:** Chrome or Edge 112, Firefox 121, Safari 18.2, or newer.
+- **Its rules for what it may send to the outside come along** since 0.3.7. A link made before does not have them: `land` says so and asks, or needs `--yes`.
 - **It gets a new address in the new cluster.** Connections to the outside have to be made again. Those inside the machine go on.
 - Ferry runs as root, on the worker the machine is on.
 - Machines whose memory was made larger while they ran are refused.
@@ -106,49 +111,49 @@ The files themselves are encrypted. The key is only in the link, after the `#`, 
 
 ## What was measured
 
-Everything here was run, not estimated. The [proof](proof) and [tab/test](tab/test) folders have the programs.
+Everything here was run, not estimated. The [proof](proof) and [tab/test](tab/test) folders have the programs. A number is linked to the public run on GitHub's computers that it comes from, or, where it was measured elsewhere, to the program that measured it. Among [all runs](https://github.com/iftikar0016/ferry/actions) are failed ones: the earlier ones are from development, and where a red one counts here, it says so. GitHub keeps the logs for 90 days.
 
 **Into another cluster.** A server of ours at Google (Intel Cascade Lake) pushed running machines at different moments: test machines, and Postgres 17 with eight clients of pgbench at full work. They were landed in 14 clusters that `proof/cluster.sh` had just made on computers of GitHub's.
 
-| virtax there | Landed on | Test machines | Postgres under load |
-|---|---|---|---|
-| 0.1.19 | AMD EPYC 9V45 | 20 of 20 whole | 1 of 1 whole |
-| 0.1.19 | Intel Xeon 6973P-C | 20 of 20 whole | 1 of 1 whole |
-| 0.1.21 | Intel Xeon 6975P-C | 20 of 20 whole | 1 of 1 whole |
-| 0.1.21 | AMD EPYC 9V74 | 20 of 20 whole | 0 of 1: it did not answer the test, see below |
-| 0.1.21 | AMD EPYC 9V45, twice | 8 of 8 whole | 12 of 12 whole |
-| 0.1.21 | AMD EPYC 7763, three times | 12 of 12 whole | 18 of 18 whole |
-| 0.1.21 | AMD EPYC 7763, 9V74 and 9V45, with Ferry 0.3.0 | 60 of 60 whole | 15 of 15 whole |
-| 0.1.21 | Intel Xeon 8573C, twice, with Ferry 0.3.0 | 8 of 8 whole | 12 of 12 whole |
+| virtax there | Landed on | Test machines | Postgres under load | Run |
+|---|---|---|---|---|
+| 0.1.19 | AMD EPYC 9V45 | 20 of 20 whole | 1 of 1 whole | [run](https://github.com/iftikar0016/ferry/actions/runs/51792395499) |
+| 0.1.19 | Intel Xeon 6973P-C | 20 of 20 whole | 1 of 1 whole | [run](https://github.com/iftikar0016/ferry/actions/runs/51792395499) |
+| 0.1.21 | Intel Xeon 6975P-C | 20 of 20 whole | 1 of 1 whole | [run](https://github.com/iftikar0016/ferry/actions/runs/51796636045) |
+| 0.1.21 | AMD EPYC 9V74 | 20 of 20 whole | 0 of 1: it did not answer the test, see below | [the same, red](https://github.com/iftikar0016/ferry/actions/runs/51796636045) |
+| 0.1.21 | AMD EPYC 9V45, twice | 8 of 8 whole | 12 of 12 whole | [one](https://github.com/iftikar0016/ferry/actions/runs/51798460357), [two](https://github.com/iftikar0016/ferry/actions/runs/51802727974) |
+| 0.1.21 | AMD EPYC 7763, three times | 12 of 12 whole | 18 of 18 whole | [one](https://github.com/iftikar0016/ferry/actions/runs/51798460357), [two](https://github.com/iftikar0016/ferry/actions/runs/51802727974) |
+| 0.1.21 | AMD EPYC 7763, 9V74 and 9V45, with Ferry 0.3.0 | 60 of 60 whole | 15 of 15 whole | [run](https://github.com/iftikar0016/ferry/actions/runs/51837530701) |
+| 0.1.21 | Intel Xeon 8573C, twice, with Ferry 0.3.0 | 8 of 8 whole | 12 of 12 whole | [run](https://github.com/iftikar0016/ferry/actions/runs/51835181095) |
 
 A test machine of 80 MB went on after 2 to 6 s. *Whole* means: the same secret in memory; a counter that goes on from where it was; the SHA-256 of a file in memory and of one on disk, read again from below the cache; and a log on disk without a gap. For Postgres: the four sums that every transaction of pgbench keeps equal are equal, all eight clients still work, and Postgres's own checker (`pg_amcheck --heapallindexed`) finds every table and index whole.
 
-The one that is missing: a worker of 0.1.21 puts its own, newer init into a machine that comes from an older virtax, within the first seconds, and our question fell into that moment. The test then took the machine away without a second look, so we do not count it as whole. Since then the test asks again. It had to ten times in the five clusters after that, and each of those machines was whole.
+The one that is missing: a worker of 0.1.21 puts its own, newer init into a machine that comes from an older virtax, within the first seconds, and our question fell into that moment. The test then took the machine away without a second look, so we do not count it as whole. Since then the test asks again. It had to ten times in the five clusters after that ([one](https://github.com/iftikar0016/ferry/actions/runs/51798460357), [two](https://github.com/iftikar0016/ferry/actions/runs/51802727974)), and each of those machines was whole.
 
-In seven of the clusters one more machine stayed for seven minutes, since there are things Linux asks of its processor only every five. All seven were whole, and their kernels had nothing to complain of.
+In seven of the clusters one more machine stayed for seven minutes, since there are things Linux asks of its processor only every five. All seven were whole, and their kernels had nothing to complain of ([one](https://github.com/iftikar0016/ferry/actions/runs/51802727974), [two](https://github.com/iftikar0016/ferry/actions/runs/51835181095), [three](https://github.com/iftikar0016/ferry/actions/runs/51837530701)).
 
-Before `ferry ready`, 80 landings on the same kinds of computers were all refused, clearly and before the machine was fetched: each of them hides something our server shows.
+Before `ferry ready`, 120 landings in six clusters on the same kinds of computers were all refused ([one](https://github.com/iftikar0016/ferry/actions/runs/51783732253), [two](https://github.com/iftikar0016/ferry/actions/runs/51784009722)), clearly and before the machine was fetched: each of them hides something our server shows.
 
-**Between AMD and Intel**, with Ferry 0.3.6. The machine of the public demo was taken on an AMD EPYC 7763. Landed by its web address, it went on, now on an Intel Xeon 6975P-C. Pushed on from there, it was landed in ten more clusters: on AMD EPYC 7763, 9V45 and 9V74, and on Intel Xeon 8370C, 8573C and 6973P-C. In each it was landed twice the ordinary way and three times early, all from a folder beside it, where everything has arrived the moment it starts: 50 of 50 went on. Up to 0.3.5 such a machine was refused when its last server had a newer kernel than the next: it brought registers for features it was never shown, with nothing in them. Those are left out now.
+**Between AMD and Intel**, with Ferry 0.3.6. The machine of the public demo was taken on an AMD EPYC 7763. Landed by its web address, it went on, now on an Intel Xeon 6975P-C. Pushed on from there, it was landed in ten more clusters: on AMD EPYC 7763, 9V45 and 9V74, and on Intel Xeon 8370C, 8573C and 6973P-C. In each it was landed twice the ordinary way and three times early, all from a folder beside it, where everything has arrived the moment it starts: 50 of 50 went on ([run](https://github.com/iftikar0016/ferry/actions/runs/51943011653)). Up to 0.3.5 such a machine was refused when its last server had a newer kernel than the next: it brought registers for features it was never shown, with nothing in them. Those are left out now.
 
-For the film of this project it was done once more, and recorded. The demo's machine was landed by its web address on an Intel Xeon Platinum 8573C (140 MiB, 6.7 s) and pushed on from there while it ran. That push went on in a browser, with a shell open after 3.8 of 151 MiB, and in five of five other clusters: on AMD EPYC 7763 and 9V74, and on Intel Xeon 6975P-C.
+For the film of this project it was done once more, and recorded. The demo's machine was landed by its web address on an Intel Xeon Platinum 8573C (140 MiB, 6.7 s) and pushed on from there while it ran ([run](https://github.com/iftikar0016/ferry/actions/runs/51949422111)). That push went on in a browser, with a shell open after 3.8 of 151 MiB, and in five of five other clusters: on AMD EPYC 7763 and 9V74, and on Intel Xeon 6975P-C ([run](https://github.com/iftikar0016/ferry/actions/runs/51950913844)).
 
-**The same memory, seen from inside.** The shop of the demo picks its customers at random, but Node draws random numbers in advance. In two visits to the public demo's machine, in a time-lapse, all 566 orders that were compared were the same. So were those of the film's machine and of its copies in a tab and in five other clusters, after they had parted: 133 of 133. Whoever opens the demo's shop finds #42 Lars at the top, and then come #43 Ada, #44 Ada, #45 Jun, #46 Kaya, #47 Ivo, #48 Dana and #49 Mina, unless they buy something themselves.
+**The same memory, seen from inside.** The shop of the demo picks its customers at random, but Node draws random numbers in advance. In two visits to the public demo's machine, in a time-lapse, all 566 orders that were compared were the same ([`tab/test/in-node.mjs`](tab/test/in-node.mjs) opens a machine so, on any computer). So were those of the film's machine and of its copies in a tab and in five other clusters ([run](https://github.com/iftikar0016/ferry/actions/runs/51950913844)), after they had parted: 133 of 133. Whoever opens the demo's shop finds #42 Lars at the top, and then come #43 Ada, #44 Ada, #45 Jun, #46 Kaya, #47 Ivo, #48 Dana and #49 Mina, unless they buy something themselves.
 
 **Starting early in a cluster** ([`proof/early-many.sh`](proof/early-many.sh)), over a line of 150 Mbit/s. All landed whole, on AMD EPYC and Intel Xeon:
 
 | | Whole | Ran after | All here and an ordinary machine after | Held still for |
 |---|---|---|---|---|
-| Test machines | 40 of 40 | 2.6 to 3 s | 8.3 to 9.5 s | 0.2 to 1.5 s |
-| Postgres with eight clients at full work | 10 of 10 | 14 s | 23 to 28 s | 1.8 to 2.9 s |
+| Test machines ([one](https://github.com/iftikar0016/ferry/actions/runs/51832372132), [two](https://github.com/iftikar0016/ferry/actions/runs/51834280249)) | 40 of 40 | 2.6 to 3 s | 8.3 to 9.5 s | 0.2 to 1.5 s |
+| Postgres with eight clients at full work ([one](https://github.com/iftikar0016/ferry/actions/runs/51832372132), [two](https://github.com/iftikar0016/ferry/actions/runs/51834280249)) | 10 of 10 | 14 s | 23 to 28 s | 1.8 to 2.9 s |
 
-Over 60 Mbit/s ([`proof/early.sh`](proof/early.sh)), a machine with 167 MB to fetch ran after 4.7 s and answered its first command 6 s later. Landed the ordinary way it ran after 25 s. The same script tries what must never go wrong. A capture asked for too early waited, and a machine started from it was whole. A hibernation and a pause asked for too early were refused. A line that was dead for 12 s only made it take longer. When the line was lost for good, and when ferry was killed halfway, nothing wrong was saved, and the other machines on that worker ran on. Moving to another worker at that moment is refused in the same way, by the same check, but was not tried: that needs a cluster of two workers.
+Over 60 Mbit/s ([`proof/early.sh`](proof/early.sh)), a machine with 167 MB to fetch ran after 4.7 s and answered its first command 6 s later. Landed the ordinary way it ran after 25 s ([run](https://github.com/iftikar0016/ferry/actions/runs/51832445102)). The same script tries what must never go wrong (last [run](https://github.com/iftikar0016/ferry/actions/runs/51970374488)). A capture asked for too early waited, and a machine started from it was whole. A hibernation and a pause asked for too early were refused. A line that was dead for 12 s only made it take longer. When the line was lost for good, and when ferry was killed halfway, nothing wrong was saved, and the other machines on that worker ran on. Moving to another worker at that moment is refused in the same way, by the same check, but was not tried: that needs a cluster of two workers.
 
-**The whole way**, in one cluster each of 0.1.20 and 0.1.21, by [`proof/round.sh`](proof/round.sh): installed by its installer, a machine made ready, pushed five times while it ran, landed five times, pushed on from where it had landed and landed again; then paused, hibernated and woken, captured, stopped and started like any other; and Ferry removed again, with nothing of it left.
+**The whole way**, in one cluster each of 0.1.20 and 0.1.21, by [`proof/round.sh`](proof/round.sh) ([run](https://github.com/iftikar0016/ferry/actions/runs/51908458289)): installed by its installer, a machine made ready, pushed five times while it ran, landed five times, pushed on from where it had landed and landed again; then paused, hibernated and woken, captured, stopped and started like any other; and Ferry removed again, with nothing of it left.
 
-**In a tab.** From one push, 119 everyday commands ran on the server and in the same machine open in real Chrome 159 ([`commands.yml`](.github/workflows/commands.yml)): text tools, archives, gcc and g++, git, Python, Perl, Node, OpenSSL. So did 19 for Postgres, with a client selling in it all the while. All 138 gave the same output, letter for letter, and ended the same way. That was run nine times, on machines from Intel and from AMD servers. And they last: seven times a Node and a Postgres machine each stayed open in real Chrome for 12 minutes, went on counting and selling, and their kernels had nothing to complain of. Longer times are tested faster than the clock: twelve machines lived an hour each in a time-lapse ([`tab/test/long.mjs`](tab/test/long.mjs), the tab's code run in Node) without a word from their kernels. The tab runs about 185 million instructions a second on an Apple M6 (in Node 26, whose engine is Chrome's).
+**In a tab.** From one push, 119 everyday commands ran on the server and in the same machine open in real Chrome 159 ([`commands.yml`](.github/workflows/commands.yml)): text tools, archives, gcc and g++, git, Python, Perl, Node, OpenSSL. So did 19 for Postgres, with a client selling in it all the while. All 138 gave the same output, letter for letter, and ended the same way. That was run nine times, on machines from Intel and from AMD servers ([1](https://github.com/iftikar0016/ferry/actions/runs/51817652771), [2](https://github.com/iftikar0016/ferry/actions/runs/51820410455), [3](https://github.com/iftikar0016/ferry/actions/runs/51823285909), [4](https://github.com/iftikar0016/ferry/actions/runs/51834280239), [5](https://github.com/iftikar0016/ferry/actions/runs/51900892813), [6](https://github.com/iftikar0016/ferry/actions/runs/51907492232), [7](https://github.com/iftikar0016/ferry/actions/runs/51908458163), [8](https://github.com/iftikar0016/ferry/actions/runs/51917917084), [9](https://github.com/iftikar0016/ferry/actions/runs/51920657001); the first, second and eighth are red for what else they tried: the long stay in its first form, and a time-lapse that did not know a new part of the page). And they last: seven times a Node and a Postgres machine each stayed open in real Chrome for 12 minutes, went on counting and selling, and their kernels had nothing to complain of (in runs 3 to 9). Longer times are tested faster than the clock: twelve machines lived an hour each in a time-lapse ([`tab/test/long.mjs`](tab/test/long.mjs), the tab's code run in Node) without a word from their kernels, two in each of six runs ([1](https://github.com/iftikar0016/ferry/actions/runs/51834280239), [2](https://github.com/iftikar0016/ferry/actions/runs/51900892813), [3](https://github.com/iftikar0016/ferry/actions/runs/51907492232), [4](https://github.com/iftikar0016/ferry/actions/runs/51908458163), [5](https://github.com/iftikar0016/ferry/actions/runs/51920657001), [6](https://github.com/iftikar0016/ferry/actions/runs/51970353898)). The tab runs about 185 million instructions a second on an Apple M6 (in Node 26, whose engine is Chrome's, by [`tab/test/in-node.mjs`](tab/test/in-node.mjs)).
 
-**The public demo** ([`browsers.yml`](.github/workflows/browsers.yml)), at its real address on GitHub Pages, each time in a browser that had nothing of it:
+**The public demo** ([`browsers.yml`](.github/workflows/browsers.yml)), at its real address on GitHub Pages, each time in a browser that had nothing of it ([all five](https://github.com/iftikar0016/ferry/actions/runs/51908458270), and [20 more in Firefox](https://github.com/iftikar0016/ferry/actions/runs/51908458141)):
 
 | | Visits that went well | Shell open after | Its shop open after |
 |---|---|---|---|
@@ -158,9 +163,9 @@ Over 60 Mbit/s ([`proof/early.sh`](proof/early.sh)), a machine with 167 MB to fe
 | Safari | 10 of 10 | 1.1 to 1.8 s, the first 3.2 s | 1.9 to 2.7 s, the first 4.1 s |
 | Safari on an iPhone, in Apple's simulator | 10 of 10 | 1.9 to 4.1 s, the first 39 s | 2.7 to 9.1 s, the first 45 s |
 
-Those browsers ran on GitHub's computers, close to the host. The first iPhone visit was slow because the simulator had only just started: the page had come after 0.2 s and stood still for 28. From a home line far away that gave 4 to 10 Mbit/s that hour, 10 of 10 visits in Chromium went well: the shell was open after 1.7 to 6.6 s and the shop after 3.4 to 7.9 s. When the host's cache is empty, the first visit takes longer: up to 25 s until the shop. A visit fetches about 10 MB of 152.
+Those browsers ran on GitHub's computers, close to the host. The first iPhone visit was slow because the simulator had only just started: the page had come after 0.2 s and stood still for 28. From a home line far away that gave 4 to 10 Mbit/s that hour, 10 of 10 visits in Chromium went well ([`tab/test/browser.mjs`](tab/test/browser.mjs), no public run): the shell was open after 1.7 to 6.6 s and the shop after 3.4 to 7.9 s. When the host's cache is empty, the first visit takes longer: up to 25 s until the shop. A visit fetches about 10 MB of 152.
 
-**On a bad line.** The page keeps what has come of every file, fetches over up to three connections at once, and says what it waits for. If nothing comes for half a minute it offers to try again. This was tried over a line that the Linux kernel makes bad ([`tab/test/line.sh`](tab/test/line.sh), [`lossy.yml`](.github/workflows/lossy.yml)), to a host that speaks HTTP/2 and paces itself by BBR, each visit with up to 300 s to open the shop, or 120 s where connections die:
+**On a bad line.** The page keeps what has come of every file, fetches over up to three connections at once, and says what it waits for. If nothing comes for half a minute it offers to try again. This was tried over a line that the Linux kernel makes bad ([`tab/test/line.sh`](tab/test/line.sh), [`lossy.yml`](.github/workflows/lossy.yml)), to a host that speaks HTTP/2 and paces itself by BBR, each visit with up to 300 s to open the shop, or 120 s where connections die. Before: [loss](https://github.com/iftikar0016/ferry/actions/runs/51915623686), [every 8 s](https://github.com/iftikar0016/ferry/actions/runs/51917166172), [every 3 s](https://github.com/iftikar0016/ferry/actions/runs/51915877426). Now: [loss](https://github.com/iftikar0016/ferry/actions/runs/51920851932), [every 8 s](https://github.com/iftikar0016/ferry/actions/runs/51922090936), [every 3 s](https://github.com/iftikar0016/ferry/actions/runs/51922090719).
 
 | The line | Before, 0.3.3 | Now | Shell open after | Shop open after |
 |---|---|---|---|---|
@@ -171,15 +176,17 @@ Those browsers ran on GitHub's computers, close to the host. The first iPhone vi
 | no loss, but one open connection after another goes dead, every 8 s | 2 of 4 | 6 of 6 | 5 s | 9 to 32 s |
 | the same, every 3 s | 0 of 6 | 3 of 6 | 5 to 54 s | 72 to 108 s |
 
-To a host that takes every lost packet for a full line (CUBIC), all of it takes much longer: at 10 % loss 35 s for the shell. With half of all pings lost, a machine often does not come; the page then says so.
+To a host that takes every lost packet for a full line (CUBIC), all of it takes much longer: at 10 % loss 34 to 39 s for the shell ([run](https://github.com/iftikar0016/ferry/actions/runs/51915279988)). With half of all pings lost, a machine often does not come; the page then says so.
 
-**When the network goes away altogether.** The demo's page fetches only what its machine touches, so without a network it stands still at the first piece it lacks: in five tries that was after 1 to 99 s. Opened by its whole link, `https://iftikar0016.github.io/ferry/#shop.fOV…`, the page also fetches the rest, all 152 MiB, while the machine runs. Once all of it is here nothing more is fetched. So it was for the film: the tab had been in use for almost 4 minutes when that computer's network was switched off, and the shop sold on for the 172 s that were recorded, 81 orders, with 4.3 s at the most between two of them.
+**When the network goes away altogether.** The demo's page fetches only what its machine touches, so without a network it stands still at the first piece it lacks: in five tries that was after 1 to 99 s (on a computer of ours, no public run). Opened by its whole link, `https://iftikar0016.github.io/ferry/#shop.fOV…`, the page also fetches the rest, all 152 MiB, while the machine runs. Once all of it is here nothing more is fetched. So it was for the film: the tab had been in use for almost 4 minutes when that computer's network was switched off, and the shop sold on for the 172 s that were recorded, 81 orders, with 4.3 s at the most between two of them. That was recorded on a computer of ours; the film is the evidence.
 
-On hosts that lose, break off or delay answers ([`tab/test/host.mjs`](tab/test/host.mjs)) it was opened in all five browsers as well.
+On hosts that lose, break off or delay answers ([`tab/test/host.mjs`](tab/test/host.mjs)) it was opened in all five browsers as well ([run](https://github.com/iftikar0016/ferry/actions/runs/51915663877)).
+
+**The demo got practice that your own link does not.** Before it was published, real Chrome visited it five times ([`demo/soon.mjs`](demo/soon.mjs)), and every piece that those visits had to wait for lies ready in files of its own, for the page to fetch first. A link that `ferry push` makes has only what its own trial copy touched. So expect your own to open somewhat more slowly than the times above, above all on a bad line; the table further down shows links without that practice.
 
 Known and not explained: in one of more than a hundred visits in the iPhone simulator, on a computer that was overloaded, the shop's own program died inside the machine. We could not make it happen again. Loading the page anew starts the machine as it was taken.
 
-**How long until a shell is open in the tab.** The tab's own code, run in Node on the server, with the waits of three kinds of line put in:
+**How long until a shell is open in the tab.** The tab's own code, run in Node on the server, with the waits of three kinds of line put in ([`tab/test/in-node.mjs`](tab/test/in-node.mjs) with `DELAY` and `RATE`, no public run):
 
 | Machine, and all of it pressed | 40 Mbit/s, 50 ms away | 8 Mbit/s, 150 ms | 2.4 Mbit/s, 300 ms | Fetched until then |
 |---|---|---|---|---|
@@ -189,11 +196,41 @@ Known and not explained: in one of more than a hundred visits in the iPhone simu
 
 Without learning at the push, the same three fetched 27, 36 and 44 MB in 94, 131 and 149 requests, one after another. In a Chromium beside the server the shell stood after 1 to 2 s. What is learned differs a little from push to push, and so do these numbers.
 
-**What the pushed machine notices** ([`proof/pause.sh`](proof/pause.sh)). The demo's shop was asked for its state all the while, one question right after the other, some 3,000 a second. In 18 pushes on three computers its longest wait was 104 ms, and 35 to 71 ms in the other 17. Left alone, the same shop once took 19 to 61 ms. One of the 18 pushes took 42 s and not 6 to 9.
+**What the pushed machine notices** ([`proof/pause.sh`](proof/pause.sh)). The demo's shop was asked for its state all the while, one question right after the other, some 3,000 a second. In 18 pushes on three computers its longest wait was 104 ms, and 35 to 71 ms in the other 17. Left alone, the same shop once took 19 to 61 ms. One of the 18 pushes took 42 s and not 6 to 9 ([run](https://github.com/iftikar0016/ferry/actions/runs/51957714014)).
 
-**The slow push, found and fixed** (after 0.3.6, not in a release yet). A copy that is tried out is told that its old connections are gone, and then gets a new one from Ferry. When it read the first only after the second, it dropped the new connection as well, without a word, and the push waited for it until its limit of 40 s. It takes a machine that is copied at a bad moment: 1 of 224 more pushes was slow, one of the 160 while the shop was being asked. A browser tab could hang the same way at its shell. Now the new connection waits until the machine has read that the old ones are gone. With that, none of another 224 pushes was slow. The machine of the slow push, tried 720 times each way on four of GitHub's computers, hung once before and never after; in a tab with its clock 22 to 40 times too fast, as on a very slow computer, 19 of 30 times before and never in 30 after. The machine of the public demo opened 30 of 30 times that way with the old page, too.
+**The slow push, found and fixed** in 0.3.7. A copy that is tried out is told that its old connections are gone, and then gets a new one from Ferry. When it read the first only after the second, it dropped the new connection as well, without a word, and the push waited for it until its limit of 40 s. It takes a machine that is copied at a bad moment: 1 of 224 more pushes was slow, one of the 160 while the shop was being asked ([run](https://github.com/iftikar0016/ferry/actions/runs/51966768560)). A browser tab could hang the same way at its shell. Now the new connection waits until the machine has read that the old ones are gone. With that, none of another 224 pushes was slow ([run](https://github.com/iftikar0016/ferry/actions/runs/51970023401)). The machine of the slow push, tried 720 times each way on four of GitHub's computers, hung once before and never after ([run](https://github.com/iftikar0016/ferry/actions/runs/51971331907)); in a tab with its clock 22 to 40 times too fast, as on a very slow computer, 19 of 30 times before and never in 30 after ([`tab/test/in-node.mjs`](tab/test/in-node.mjs) with `PACE`, no public run). The machine of the public demo opened 30 of 30 times that way with the old page, too.
 
-**Pushing again.** A test machine whose first push sent 88 MB in 5.6 s sent 5 to 5.5 MB in about 4 s each time after: 1 to 1.5 MB that had changed, and a new start for the page. Postgres under full load sent 595 MB in 27 s the first time, and 43 MB in 7.5 s the third. The machine runs on all the while.
+**Pushing again.** A test machine whose first push sent 88 MB in 5.6 s sent 5 to 5.5 MB in about 4 s each time after: 1 to 1.5 MB that had changed, and a new start for the page. Postgres under full load sent 595 MB in 27 s the first time, and 43 MB in 7.5 s the third ([`proof/postgres.sh`](proof/postgres.sh) on our server, no public run). The machine runs on all the while.
+
+## Its safety rules, broken on purpose
+
+A test that never fails proves little. So we broke 23 rules that keep a machine or its secrets safe, one at a time, and looked whether a test notices ([`proof/rules.sh`](proof/rules.sh), [`rules.yml`](.github/workflows/rules.yml)). Of the first 19 that the programs' own tests can see, only 6 were noticed, and 13 were not ([red run](https://github.com/iftikar0016/ferry/actions/runs/51981559327)). Those 13 have a test now. The cluster test, [`proof/early.sh`](proof/early.sh), overlooked three of the five that it was meant to see: each time a second safeguard had caught the machine, so nothing was harmed and nothing was said. It looks closer now. Every one of the 23 breaks is noticed ([run](https://github.com/iftikar0016/ferry/actions/runs/51991054130)). The rule about what a machine may send was not only untested but missing: until 0.3.6 a machine that was allowed to reach nothing outside could reach everything once it had landed. That is mended in 0.3.7.
+
+| The rule | How it was broken | Noticed by |
+|---|---|---|
+| [Nothing is captured, hibernated, paused or moved before all of it has arrived.](proof/rules/held-until-whole.patch) | the refusal is gone | both, new |
+| [A machine that is not filled yet has no state to give.](proof/rules/no-state-before-filled.patch) | it gives an empty one | program tests, new |
+| [A page of memory that has not arrived is waited for, never given out.](proof/rules/missing-is-not-zeros.patch) | it is answered at once with what lies there | both, new |
+| [When the rest never comes, whoever waits gets an error and not zeros.](proof/rules/lost-is-an-error.patch) | they are told all is well | program tests, new |
+| [Memory counts as whole only when no page is missing.](proof/rules/whole-means-whole.patch) | it always does | program tests, new |
+| [What a machine changes while the rest of it arrives is kept.](proof/rules/changes-are-kept.patch) | it is forgotten | cluster test |
+| [When virtax was asked to stop or hibernate a machine that still arrives, the landing is given up.](proof/rules/asked-meanwhile.patch) | it goes on | cluster test |
+| [When Ferry is killed, the machine whose memory it was bringing ends with it.](proof/rules/killed-ends-it.patch) | it is left running | cluster test |
+| [A machine that is not Ferry's goes to virtax's own monitor.](proof/rules/others-pass.patch) | Ferry takes any machine | program tests, new |
+| [A machine is refused where the processor lacks something it was shown.](proof/rules/feature-missing.patch) | what is missing is not said | program tests |
+| [Between Intel and AMD only a machine made ready may go.](proof/rules/other-maker.patch) | any may | program tests |
+| [A register the server does not know is left out only when it says nothing.](proof/rules/register-that-says-something.patch) | it is left out whatever it holds | program tests, new |
+| [From a saved state nothing is left out but those registers.](proof/rules/only-empty-registers.patch) | registers are left out by number alone | program tests |
+| [A piece is laid only when it is the very one the bill names.](proof/rules/piece-is-the-one-named.patch) | any piece of the same key is | program tests |
+| [A piece never unpresses to more than it may hold.](proof/rules/nothing-longer.patch) | it may be any size | program tests, new |
+| [A file that is shorter than the bill says is refused.](proof/rules/short-pack.patch) | it is taken as it is | program tests |
+| [A link leads to the push before until the new one is there whole.](proof/rules/bill-in-one-step.patch) | the bill is written over in place | program tests, new |
+| [A push of which one file was not kept makes no link.](proof/rules/no-bill-for-half.patch) | it goes on as if all were kept | program tests, new |
+| [Nothing is read or written beyond the end of a disk.](proof/rules/within-the-disk.patch) | the end is not looked at | program tests, new |
+| [`ferry serve` gives out nothing that lies outside its folder.](proof/rules/within-the-folder.patch) | links lead out of it | program tests |
+| [What a machine may send to the outside is the same after a landing.](proof/rules/may-send-as-before.patch) | it may send everything | program tests, new |
+| [Without somebody to say yes, or `--yes`, no link is made.](proof/rules/asks-first.patch) | it is made all the same | program tests, new |
+| [The keys of the links are readable by root alone.](proof/rules/keys-for-root-alone.patch) | everybody can read them | program tests, new |
 
 ## How it works
 
@@ -208,6 +245,20 @@ Without learning at the push, the same three fetched 27, 36 and 44 MB in 94, 131
 **Starting before it is all there.** A machine that goes on touches little of what it holds, scattered all over it. While a push reads the machine, a throwaway copy of it runs for a few seconds in the same software processor, opens a shell and asks its web servers for a page. Every page of memory and disk it touched goes into two small files, one for the shell and one for what came after, and the browser fetches those first. The rest comes when it is touched.
 
 **Only what changed.** Memory and disks are cut into pieces of 64 KiB, named by a keyed hash. The next push under the same link finds the pieces that are there and sends the others.
+
+## What we found in virtax
+
+**A machine is refused for registers that hold nothing.** When virtax saves a machine, it writes down every register that the server's kernel lists, also those of features the machine was never shown, with nothing in them (`read_msrs` and `save_processor` in [`worker/vmm/src/vm/arch/x86_64/state.rs`](https://github.com/boxd-sh/virtax/blob/v0.1.21/worker/vmm/src/vm/arch/x86_64/state.rs)). To start it again, another server must know each of them by number; what they hold is not looked at (`restore_processor` in the same file). A move is refused by the same comparison before it begins (`lacks_msrs` in [`worker/bin/src/peers.rs`](https://github.com/boxd-sh/virtax/blob/v0.1.21/worker/bin/src/peers.rs)). So a machine that could go on is turned away where the processor or its kernel is another, although the file says that a restore asks the host for no more than what the machine was shown.
+
+We let virtax 0.1.21 try it on GitHub's computers, with a Ferry that leaves those registers in ([`virtax.yml`](.github/workflows/virtax.yml), [`proof/virtax`](proof/virtax)). On six of six, virtax's own monitor would not start the machine: "this host does not take the machine's MSR 0x3a" on AMD, 0x48 on Intel. Without the 19 or 10 registers that hold nothing, the same machine went on there in about 2 s ([run](https://github.com/iftikar0016/ferry/actions/runs/51989737322)). Ferry leaves them out at a landing.
+
+We suspected two more things and could not prove them, so they are no findings: commands that get lost while a worker gives a machine its own init (some 7,200 asked in those seconds and after, [none lost](https://github.com/iftikar0016/ferry/actions/runs/51983579340)), and the race behind our own slow push, which virtax's monitor avoids by waiting as Ferry does now.
+
+## Earlier work
+
+- **Systems in a browser:** [JSLinux](https://bellard.org/jslinux/) and [v86](https://github.com/copy/v86) run whole computers in a page, v86 also from a state it saved itself. [container2wasm](https://github.com/container2wasm/container2wasm) turns ordinary containers into WebAssembly, with Bochs as the processor as well, and starts them there. Ferry does not start a system: it takes up one that was running under a hypervisor, with its memory, and with that hypervisor's devices in the middle of their work.
+- **One face for many processors:** `ferry ready` does what VMware's Enhanced vMotion Compatibility (EVC) does for a cluster, and Firecracker's CPU templates for its machines: it shows a machine only what all servers have. Ferry does it from outside, for virtax's own monitor.
+- **Running before the memory has arrived** is known as post-copy, and moving a machine's whole state over a network goes back at least to Internet Suspend/Resume of 2002. `ferry land --early` does it between two virtax clusters.
 
 ## Build it
 

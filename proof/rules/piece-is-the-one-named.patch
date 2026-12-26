@@ -1,0 +1,15 @@
+Rule: A piece is laid only when it is the very one the bill names.
+Broken: any piece of the same key is
+Noticed by: programs
+
+--- a/crates/bill/src/seal.rs
++++ b/crates/bill/src/seal.rs
+@@ -130,7 +130,7 @@
+     /// When it is any other.
+     pub fn piece(&self, name: Name, sealed: &[u8]) -> Result<Vec<u8>, Damaged> {
+         let plain = unpress(&self.open(sealed)?, crate::PIECE)?;
+-        if self.name(&plain) != name {
++        if false && self.name(&plain) != name {
+             return Err(Damaged("it is a whole piece, but not the one the bill names"));
+         }
+         Ok(plain)

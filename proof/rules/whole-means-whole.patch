@@ -1,0 +1,15 @@
+Rule: Memory counts as whole only when no page is missing.
+Broken: it always does
+Noticed by: programs
+
+--- a/crates/dock/src/arriving.rs
++++ b/crates/dock/src/arriving.rs
+@@ -130,7 +130,7 @@
+     /// Whether all of it is here.
+     #[must_use]
+     pub fn is_whole(&self) -> bool {
+-        lock(&self.state).missing == 0
++        lock(&self.state).missing < u64::MAX
+     }
+ 
+     /// The next piece something waits for; none once all is here or given up.

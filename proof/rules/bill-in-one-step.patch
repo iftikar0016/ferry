@@ -1,0 +1,15 @@
+Rule: A link leads to the push before until the new one is there whole.
+Broken: the bill is written over in place
+Noticed by: programs
+
+--- a/crates/store/src/lib.rs
++++ b/crates/store/src/lib.rs
+@@ -137,7 +137,7 @@
+     /// When the place does not take it.
+     pub fn keep_bill(&self, name: &str, sealed: &[u8], packs: &[PackRef]) -> Result<()> {
+         match self {
+-            Self::Folder(folder) => write_whole(&folder.join(bill_file(name)), sealed),
++            Self::Folder(folder) => Ok(fs::write(folder.join(bill_file(name)), sealed)?),
+             Self::Web(web) => web.read_only(),
+             Self::Registry(registry) => registry.keep_bill(name, sealed, packs),
+         }

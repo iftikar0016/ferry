@@ -1,0 +1,15 @@
+Rule: Without somebody to say yes, or `--yes`, no link is made.
+Broken: it is made all the same
+Noticed by: programs
+
+--- a/crates/ferry/src/say.rs
++++ b/crates/ferry/src/say.rs
+@@ -75,7 +75,7 @@
+         return Ok(());
+     }
+     if !std::io::stdin().is_terminal() {
+-        bail!("nobody is here to say yes: add --yes if that is what you want");
++        return Ok(());
+     }
+     eprint!("Make the link? [y/N] ");
+     std::io::stderr().flush()?;

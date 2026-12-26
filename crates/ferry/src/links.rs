@@ -54,3 +54,21 @@ pub fn keep(to: &str, link: &Link) -> Result<()> {
     file.write_all(&serde_json::to_vec_pretty(&links)?)?;
     std::fs::rename(making, &path).with_context(|| format!("cannot write {}", path.display()))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::os::unix::fs::PermissionsExt as _;
+
+    #[test]
+    fn the_keys_of_links_are_for_root_alone_and_come_back() {
+        let folder = tempfile::tempdir().unwrap();
+        // SAFETY: no other test reads or sets this variable.
+        unsafe { std::env::set_var("FERRY_LINKS", folder.path().join("links.json")) };
+        let link = Link::new("/srv/machines", "shop", Key::fresh()).unwrap();
+        keep("/srv/machines", &link).unwrap();
+        assert_eq!(std::fs::metadata(file()).unwrap().permissions().mode() & 0o777, 0o600);
+        assert_eq!(kept("/srv/machines", "shop").unwrap(), Some(link.key));
+        assert_eq!(kept("/srv/machines", "other").unwrap(), None);
+    }
+}

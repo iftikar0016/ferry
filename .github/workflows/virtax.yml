@@ -1,0 +1,41 @@
+# Shows what we found in virtax, on computers that have nothing of ours: README, "What we found in virtax".
+name: virtax
+on:
+  workflow_dispatch:
+permissions: { contents: read }
+env: { CARGO_TERM_COLOR: never }
+jobs:
+  make:
+    strategy: { fail-fast: false, matrix: { n: [1, 2, 3, 4] } }
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /usr/share/swift /opt/hostedtoolcache/CodeQL /usr/local/.ghcup /opt/microsoft /opt/google
+          proof/cluster.sh 0.1.21 2>&1 | tail -3; curl -fsSL https://github.com/${{ github.repository }}/releases/latest/download/install.sh | sudo sh
+      - run: . ~/virtax/env; proof/virtax/make.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: "found-${{ matrix.n }}", path: /srv/found, retention-days: 1, compression-level: 0 }
+  registers:
+    needs: make
+    # Which processor a computer of GitHub's has is chance. Only a machine from the other maker says something here.
+    strategy: { fail-fast: false, matrix: { n: [1, 2, 3, 4, 5, 6] } }
+    runs-on: ubuntu-26.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with: { pattern: found-*, path: /tmp/all }
+      - run: |
+          for one in /tmp/all/*; do echo "$(cat "$one/maker") made $one"; done; grep -m1 vendor_id /proc/cpuinfo
+          here=$(awk '/vendor_id/{print $3; exit}' /proc/cpuinfo); one=$(grep -L "$here" /tmp/all/*/maker | head -1)
+          [ -z "$one" ] || { mv "$(dirname "$one")" /tmp/found; echo OTHER=1 >> "$GITHUB_ENV"; }
+      - if: env.OTHER
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /usr/share/swift /opt/hostedtoolcache/CodeQL /usr/local/.ghcup /opt/microsoft /opt/google
+          sudo mv /tmp/found /srv/found; sudo apt-get install -y -qq musl-tools >/dev/null; rustup target add x86_64-unknown-linux-musl
+          git apply proof/virtax/registers.patch && cargo build --release --target x86_64-unknown-linux-musl --bin ferry && sudo install -m 755 target/x86_64-unknown-linux-musl/release/ferry /usr/local/bin/ferry-leaves-them
+          proof/cluster.sh 0.1.21 2>&1 | tail -3; curl -fsSL https://github.com/${{ github.repository }}/releases/latest/download/install.sh | sudo sh
+      - if: env.OTHER
+        run: . ~/virtax/env; proof/virtax/registers.sh "$(cat /srv/found/link)" ferry-leaves-them

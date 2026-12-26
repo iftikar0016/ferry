@@ -1,0 +1,15 @@
+Rule: A machine is refused where the processor lacks something it was shown.
+Broken: what is missing is not said
+Noticed by: programs
+
+--- a/crates/dock/src/processor.rs
++++ b/crates/dock/src/processor.rs
+@@ -177,7 +177,7 @@
+         for (_, _, register, mask) in FEATURES.iter().filter(|known| (known.0, known.1) == (*leaf, *index)) {
+             let there = has.get(&(*leaf, *index)).map_or(0, |registers| registers[*register]);
+             let missing = shown[*register] & mask & !there;
+-            lacks.extend((0..32).filter(|bit| missing >> bit & 1 == 1).map(|bit| called(*leaf, *index, *register, bit)));
++            lacks.extend((0..0).filter(|bit| missing >> bit & 1 == 1).map(|bit| called(*leaf, *index, *register, bit)));
+         }
+     }
+     lacks

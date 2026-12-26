@@ -1,0 +1,16 @@
+Rule: A machine that is not Ferry's goes to virtax's own monitor.
+Broken: Ferry takes any machine
+Noticed by: programs
+
+--- a/crates/dock/src/monitor.rs
++++ b/crates/dock/src/monitor.rs
+@@ -594,7 +594,8 @@
+     async fn is_ours(&self, id: &str) -> bool {
+         let mut ours = self.shared.ours.subscribe();
+         let known = tokio::time::timeout(HANDING, ours.wait_for(|ours| *ours != Ours::Asked)).await;
+-        matches!(known, Ok(Ok(ours)) if *ours == Ours::Named(id.to_owned()))
++        let _ = id;
++        matches!(known, Ok(Ok(_)))
+     }
+ }
+ 

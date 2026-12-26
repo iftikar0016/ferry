@@ -18,10 +18,11 @@ use ferry_dock::{Dock, Filled, Held, Runs, assets_file, processor, state};
 use ferry_store::Store;
 use serde::Serialize;
 use virtax::{
-    Block, Bytes, Client, Machine, MachineId, Most, Net, NetworkId, Point, Size, WhenItEnds, Worker,
+    Block, Bytes, Client, Machine, MachineId, Most, NetworkId, Point, Size, WhenItEnds, Worker,
 };
 
 use crate::cluster::{self, Traces};
+use crate::egress;
 use crate::say::{self, Progress};
 use crate::unload::{Pace, Target, bring, bring_at};
 
@@ -45,6 +46,9 @@ pub struct Land {
     /// Lets the machine run while its memory still arrives
     #[arg(long)]
     early: bool,
+    /// Does not ask when the link does not say what the machine may send to the outside
+    #[arg(long)]
+    yes: bool,
     /// Says what was done as one line of JSON
     #[arg(long)]
     json: bool,
@@ -129,6 +133,10 @@ pub async fn land(args: Land) -> Result<()> {
     })
     .await??;
     say::step("it can go on here");
+    let unsaid = egress::unsaid(&bill.head.machine);
+    if !unsaid.is_empty() {
+        say::may_reach_everything(&bill.head.machine.name, &unsaid, args.yes)?;
+    }
     let client = cluster::connect().await?;
     let here = cluster::worker_here(&client).await?;
     let network = cluster::network(&client, args.network.as_deref()).await?;
@@ -405,7 +413,7 @@ impl Landing<'_> {
                     creating = creating.block(block);
                 }
                 for net in &carried.nets {
-                    creating = creating.net(Net::new(&net.name, &self.network));
+                    creating = creating.net(egress::net(net, &self.network)?);
                 }
                 creating.await
             }};
@@ -570,7 +578,7 @@ impl Landing<'_> {
             creating = creating.block(block);
         }
         for net in &carried.nets {
-            let mut given = Net::new(&net.name, &self.network);
+            let mut given = egress::net(net, &self.network)?;
             for name in &net.names {
                 given = given.found_as(name);
             }

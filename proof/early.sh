@@ -74,11 +74,13 @@ for what in hibernate pause; do
   echo "1. asked to $what while it arrives"
   if start "$what"; then
     for _ in $(seq 60); do said=$(inside "$early" 'cat /dev/shm/count' 20); grep -q "$secret" <<<"$said" && break; sleep 0.25; done
-    said=$(timeout 6 vx machine $what "$early" --wait 2>&1); echo "  virtax says ($?): $(tr '\n' ' ' <<<"$said" | cut -c1-260)"; still_arriving
+    said=$(timeout 6 vx machine $what "$early" --wait 2>&1); did=$?; echo "  virtax says ($did): $(tr '\n' ' ' <<<"$said" | cut -c1-260)"; still_arriving
+    [ $did != 0 ] && grep -q 'still arriving' <<<"$said" && fine "virtax is told that it still arrives" || wrong "virtax is not told that it still arrives"
     finish; echo "  $(cat /tmp/done.json) $(grep '^ferry' /tmp/said)"
     if [ $code = 0 ]; then whole "$(of "$what")" "the one asked to $what too early"; else
       vx --json point list | jq -c '[.. | objects | select(.id?) | {id, name, state}]' | cut -c1-300
-      [ -z "$(of "$what")" ] && fine "ferry says it is not here, and it is not" || wrong "ferry says it is not here, but it is"; fi
+      [ -z "$(of "$what")" ] && fine "ferry says it is not here, and it is not" || wrong "ferry says it is not here, but it is"
+      grep -q 'somebody asked virtax' /tmp/said && fine "and why" || wrong "ferry does not say that somebody asked for it"; fi
   fi
   nothing_left
 done
@@ -101,7 +103,9 @@ nothing_left; whole "$(of one)" "its neighbour on the same worker"
 
 echo "4. ferry is killed halfway"
 if start four; then
+  runs=$(pgrep -af __guard | awk '{print $NF; exit}'); [ -d "/proc/${runs:-none}" ] || wrong "no guard waits, or what it guards does not run"
   sudo pkill -KILL -x ferry; finish; sleep 5
+  [ -d "/proc/${runs:-none}" ] && wrong "the machine it was bringing runs on without its memory" || fine "the machine it was bringing has ended with it"
   pgrep -f __guard > /dev/null && wrong "the guard has not ended"
   vx machine list | sed 's/^/  /'
   for left in $(vx --json machine list | jq -r '.. | objects | select(.name? == "four-empty") | .id'); do timeout 60 vx machine stop "$left" --force --wait > /dev/null 2>&1; vx machine remove "$left" > /dev/null 2>&1; done

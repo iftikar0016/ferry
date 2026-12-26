@@ -1,0 +1,15 @@
+Rule: A register the server does not know is left out only when it says nothing.
+Broken: it is left out whatever it holds
+Noticed by: programs
+
+--- a/crates/dock/src/processor.rs
++++ b/crates/dock/src/processor.rs
+@@ -205,7 +205,7 @@
+ /// Whether a register holds what it holds in a processor nobody has set up: zero, but for how fast an AMD processor lets the
+ /// clock of a machine inside this machine go, which is one to one.
+ fn says_nothing(index: u32, data: u64) -> bool {
+-    data == 0 || (index, data) == (0xc000_0104, 1 << 32)
++    data == 0 || index > 0
+ }
+ 
+ /// Gives a processor of its own on this worker the state of each of the machine's, and says what KVM does not take of

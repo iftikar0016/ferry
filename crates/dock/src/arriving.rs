@@ -407,3 +407,53 @@ impl Drop for Shown {
         let _ = std::fs::remove_dir(&self.folder);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::os::unix::net::UnixStream;
+
+    /// Two pieces of memory, of which the second holds something that has not arrived, and the kernel's end of the line.
+    fn arriving() -> (Arc<Arriving>, UnixStream) {
+        let (ours, kernel) = UnixStream::pair().unwrap();
+        kernel.set_nonblocking(true).unwrap();
+        let arriving = Arriving::new(Memory::of_nothing(2 * PIECE as u64), vec![1]);
+        *lock(&arriving.kernel) = Some(File::from(std::os::fd::OwnedFd::from(ours)));
+        (arriving, kernel)
+    }
+
+    /// The error in the one answer the kernel got, and how many bytes came with it.
+    fn told(mut kernel: &UnixStream) -> Option<(i32, usize)> {
+        let mut answer = vec![0; 1 << 20];
+        let size = kernel.read(&mut answer).ok()?;
+        Some((i32::from_le_bytes(answer[4..8].try_into().unwrap()), size - 16))
+    }
+
+    #[test]
+    fn a_page_that_is_missing_is_waited_for_and_asked_for_first() {
+        let (arriving, kernel) = arriving();
+        arriving.read(Waiting { unique: 7, from: PIECE as u64, size: PAGE }).unwrap();
+        assert_eq!(told(&kernel), None, "it was answered before it was there");
+        assert_eq!(arriving.wanted(), Some(1));
+    }
+
+    #[test]
+    fn who_waits_for_what_never_comes_gets_an_error_and_no_bytes() {
+        let (arriving, kernel) = arriving();
+        arriving.read(Waiting { unique: 7, from: PIECE as u64, size: PAGE }).unwrap();
+        arriving.give_up();
+        assert_eq!(told(&kernel), Some((-libc::EIO, 0)));
+        arriving.read(Waiting { unique: 8, from: PIECE as u64, size: PAGE }).unwrap();
+        assert_eq!(told(&kernel), Some((-libc::EIO, 0)), "nor does who asks later");
+    }
+
+    #[test]
+    fn memory_is_whole_when_its_last_page_is_there_and_not_before() {
+        let (arriving, _kernel) = arriving();
+        assert!(!arriving.is_whole());
+        arriving.lay(PIECE as u64, &vec![0; PIECE - PAGE]).unwrap();
+        assert!(!arriving.is_whole());
+        arriving.lay((2 * PIECE - PAGE) as u64, &[0; PAGE]).unwrap();
+        assert!(arriving.is_whole());
+    }
+}

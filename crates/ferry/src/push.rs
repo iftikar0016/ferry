@@ -19,7 +19,7 @@ use virtax::{Client, EnvValue, Machine, Net, Phase, Point, WhenItEnds, Worker};
 
 use crate::cluster::{self, Traces};
 use crate::load::{Loaded, Loader};
-use crate::{links, page, say};
+use crate::{egress, links, page, say};
 
 /// What to push, and where to.
 #[derive(clap::Args)]
@@ -354,8 +354,14 @@ fn head(machine: &Machine, here: &Worker, point: &Point, before: Option<&Bill>) 
                 .collect(),
             nets: shape
                 .nets()
-                .map(|net| CarriedNet { name: net.name.clone(), names: net.names.clone() })
-                .collect(),
+                .map(|net| {
+                    Ok(CarriedNet {
+                        name: net.name.clone(),
+                        names: net.names.clone(),
+                        egress: Some(egress::carried(&net.egress)?),
+                    })
+                })
+                .collect::<Result<_>>()?,
             run: point.inside.as_ref().map(run),
         },
         ..Head::default()

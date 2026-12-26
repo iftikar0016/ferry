@@ -374,6 +374,12 @@ mod tests {
     }
 
     #[test]
+    fn only_a_register_that_holds_nothing_says_nothing() {
+        assert!(says_nothing(0x6a0, 0) && says_nothing(0xc000_0104, 1 << 32));
+        assert!(!says_nothing(0x6a0, 1) && !says_nothing(0xc000_0104, 1) && !says_nothing(0x174, 1 << 32));
+    }
+
+    #[test]
     #[ignore = "needs /dev/kvm"]
     fn a_machine_can_go_on_on_the_worker_it_is_on() {
         let here = here().unwrap();

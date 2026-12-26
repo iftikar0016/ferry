@@ -290,6 +290,22 @@ mod tests {
     }
 
     #[test]
+    fn a_push_whose_packs_are_not_kept_makes_no_bill() {
+        let folder = tempfile::tempdir().unwrap();
+        // Where the packs would lie there is a file: none of them can be kept.
+        std::fs::write(folder.path().join("packs"), "").unwrap();
+        let store = Arc::new(Store::at(folder.path().to_str().unwrap()).unwrap());
+        let mut loader = Loader::new(store, Key::fresh(), None);
+        let data = random(1 << 20, 5);
+        let read = |at: u64, into: &mut [u8]| {
+            into.copy_from_slice(&data[at as usize..at as usize + into.len()]);
+            Ok(())
+        };
+        let part = loader.part(PartKind::Memory, "", data.len() as u64, read).unwrap();
+        assert!(loader.finish(&mut [part]).is_err());
+    }
+
+    #[test]
     fn a_damaged_pack_is_noticed() {
         let folder = tempfile::tempdir().unwrap();
         let store = Arc::new(Store::at(folder.path().to_str().unwrap()).unwrap());

@@ -1,0 +1,16 @@
+Rule: What a machine changes while the rest of it arrives is kept.
+Broken: it is forgotten
+Noticed by: cluster
+
+--- a/crates/ferry/src/land.rs
++++ b/crates/ferry/src/land.rs
+@@ -349,7 +349,8 @@
+         let state = runs.hold().await?;
+         say::step("held still");
+         let changed = tokio::task::block_in_place(|| -> Result<u64> {
+-            let changed = arriving.memory().copy(early.over.memory(), &early.over.changed()?)?;
++            let _ = early.over.changed()?;
++            let changed = 0;
+             say::step("what it changed is laid");
+             // For tests: every page of both is compared, which holds the machine still for longer.
+             if std::env::var_os("FERRY_PROVE").is_some() {

@@ -1,0 +1,15 @@
+Rule: A push of which one file was not kept makes no link.
+Broken: it goes on as if all were kept
+Noticed by: programs
+
+--- a/crates/ferry/src/load.rs
++++ b/crates/ferry/src/load.rs
+@@ -173,7 +173,7 @@
+         for sender in std::mem::take(&mut self.senders) {
+             sender.join().map_err(|_| anyhow!("a thread that sends has died"))?;
+         }
+-        if let Some(why) = self.why() {
++        if let Some(why) = self.why().filter(|_| false) {
+             return Err(why.context("the machine is not sent whole"));
+         }
+         let used: HashSet<u32> =

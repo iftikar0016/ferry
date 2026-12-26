@@ -315,21 +315,13 @@ impl Disk {
         }
     }
 
-    fn within(&self, at: u64, size: usize) -> Result<()> {
-        ensure!(
-            at.is_multiple_of(SECTOR) && (size as u64).is_multiple_of(SECTOR) && at + size as u64 <= self.size,
-            "a disk is read and written in whole sectors within its size"
-        );
-        Ok(())
-    }
-
     /// Reads whole sectors from `at` on.
     ///
     /// # Errors
     ///
     /// When the disk answers with one.
     pub fn read(&mut self, at: u64, into: &mut [u8]) -> Result<()> {
-        self.within(at, into.len())?;
+        within(self.size, at, into.len())?;
         let mut at = at;
         for part in into.chunks_mut(DEPTH * LARGEST) {
             for (slot, piece) in part.chunks(LARGEST).enumerate() {
@@ -350,7 +342,7 @@ impl Disk {
     ///
     /// When the disk answers with one.
     pub fn write(&mut self, at: u64, data: &[u8]) -> Result<()> {
-        self.within(at, data.len())?;
+        within(self.size, at, data.len())?;
         let mut at = at;
         for part in data.chunks(DEPTH * LARGEST) {
             for (slot, piece) in part.chunks(LARGEST).enumerate() {
@@ -383,9 +375,25 @@ impl Disk {
     }
 }
 
+fn within(size: u64, at: u64, len: usize) -> Result<()> {
+    ensure!(
+        at.is_multiple_of(SECTOR) && (len as u64).is_multiple_of(SECTOR) && at + len as u64 <= size,
+        "a disk is read and written in whole sectors within its size"
+    );
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn nothing_beyond_the_end_of_a_disk_is_touched() {
+        let size = 8 * SECTOR;
+        assert!(within(size, 0, 8 * SECTOR as usize).is_ok() && within(size, 7 * SECTOR, SECTOR as usize).is_ok());
+        assert!(within(size, 7 * SECTOR, 2 * SECTOR as usize).is_err() && within(size, size, SECTOR as usize).is_err());
+        assert!(within(size, 1, SECTOR as usize).is_err() && within(size, 0, 1).is_err());
+    }
 
     #[test]
     fn a_disk_is_served_where_virtax_serves_it() {

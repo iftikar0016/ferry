@@ -1,0 +1,15 @@
+Rule: A file that is shorter than the bill says is refused.
+Broken: it is taken as it is
+Noticed by: programs
+
+--- a/crates/store/src/lib.rs
++++ b/crates/store/src/lib.rs
+@@ -104,7 +104,7 @@
+             Self::Web(web) => web.part(&format!("packs/{digest}"), from, len)?,
+             Self::Registry(registry) => registry.part(digest, from, len)?,
+         };
+-        if bytes.len() as u64 != len {
++        if false {
+             bail!("the pack {digest} is shorter here than its bill says");
+         }
+         Ok(bytes)

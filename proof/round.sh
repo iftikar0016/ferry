@@ -8,13 +8,18 @@ here=$(cd "$(dirname "$0")" && pwd) times=${1:-5} place=/srv/round
 as_root() { sudo --preserve-env=VIRTAX_API,VIRTAX_API_KEY,FERRY_STEPS "$@"; }
 id() { jq -r '.id'; }
 inside() { timeout 60 vx machine exec "$1" -- sh -c "$2" < /dev/null; }
+# Its network rules go with it: one address it may not reach, and one it may.
+outside() {
+  local shut open; shut=$(inside "$1" 'nc -z -w 4 1.1.1.1 443 && echo yes || echo no'); open=$(inside "$1" 'nc -z -w 8 8.8.8.8 443 && echo yes || echo no')
+  echo "$2 reaches 1.1.1.1, which its rules forbid: $shut; 8.8.8.8: $open"; [ "$shut$open" = noyes ]
+}
 whole() {
   local said; said=$(inside "$1" "$(cat "$here/check.sh")"); echo "$2: $(tr '\n' ' ' <<<"$said")"
-  [ "$(awk 'NR==1{print $1}' <<<"$said")" = "$secret" ] && [ "$(grep -o ': OK' <<<"$said" | wc -l)" = 2 ] && grep -q 'log whole' <<<"$said"
+  outside "$1" "$2"; [ "$(awk 'NR==1{print $1}' <<<"$said")" = "$secret" ] && [ "$(grep -o ': OK' <<<"$said" | wc -l)" = 2 ] && grep -q 'log whole' <<<"$said"
 }
 net=$(vx --json network create --name round | id)
 disk=$(vx --json disk from-image docker.io/library/alpine:3.22 --name round | id); vx disk wait "$disk"
-machine=$(vx --json machine create "$disk" --name round --memory 512M --net eth0="$net" -- sh -c "$(cat "$here/witness.sh")" | id)
+machine=$(vx --json machine create "$disk" --name round --memory 512M --net eth0="$net" --egress "eth0=deny 1.1.1.1/32" -- sh -c "$(cat "$here/witness.sh")" | id)
 vx machine wait "$machine" running
 as_root ferry ready round --grace 3
 sleep 3; secret=$(inside "$machine" 'cut -d" " -f1 /dev/shm/count')
