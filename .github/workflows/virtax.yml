@@ -20,8 +20,8 @@ jobs:
         with: { name: "found-${{ matrix.n }}", path: /srv/found, retention-days: 1, compression-level: 0 }
   registers:
     needs: make
-    # Which processor a computer of GitHub's has is chance. Only a machine from AMD on Intel says something here.
-    strategy: { fail-fast: false, matrix: { n: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] } }
+    # Which processor a computer of GitHub's has is chance. Only a machine from the other maker says something here.
+    strategy: { fail-fast: false, matrix: { n: [1, 2, 3, 4, 5, 6] } }
     runs-on: ubuntu-26.04
     timeout-minutes: 40
     steps:
@@ -30,7 +30,8 @@ jobs:
         with: { pattern: found-*, path: /tmp/all }
       - run: |
           for one in /tmp/all/*; do echo "$(cat "$one/maker") made $one"; done; grep -m1 vendor_id /proc/cpuinfo
-          one=$(grep -l AuthenticAMD /tmp/all/*/maker | head -1); grep -q GenuineIntel /proc/cpuinfo && [ -n "$one" ] && mv "$(dirname "$one")" /tmp/found && echo OTHER=1 >> "$GITHUB_ENV" || true
+          here=$(awk '/vendor_id/{print $3; exit}' /proc/cpuinfo); one=$(grep -L "$here" /tmp/all/*/maker | head -1)
+          [ -z "$one" ] || { mv "$(dirname "$one")" /tmp/found; echo OTHER=1 >> "$GITHUB_ENV"; }
       - if: env.OTHER
         run: |
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /usr/share/swift /opt/hostedtoolcache/CodeQL /usr/local/.ghcup /opt/microsoft /opt/google
