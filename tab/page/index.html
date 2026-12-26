@@ -26,7 +26,7 @@
 <section id="about" hidden><p id="says"></p><div id="tries"></div></section>
 <main>
   <nav id="tabs" role="tablist" aria-label="What to look at"></nav>
-  <section id="views"><div id="waits" class="alone" role="status"><p id="waiting">Fetching the machine…</p><button id="again" class="again" type="button" hidden onclick="sessionStorage.anew = 1; location.reload()">Try again</button></div></section>
+  <section id="views"><div id="waits" class="alone" role="status"><p id="waiting">Fetching the machine…</p><button id="again" class="again" type="button" hidden onclick="sessionStorage.anew = 1; delete sessionStorage.again; location.reload()">Try again</button></div></section>
 </main>
 <footer>
   <canvas id="map" width="256" height="1" aria-hidden="true"></canvas>
@@ -43,7 +43,7 @@
   const again = async () => {
     const times = +(sessionStorage.again ?? 0);
     if (window.ferry || asking) return;
-    if (times >= 9) { document.getElementById("again").hidden = false; return; }
+    if (times >= 9) return;
     asking = true;
     const all = await Promise.allSettled(files.map((file) => Promise.any(["same-origin", "omit"].map((credentials) => fetch(file, { cache: "reload", credentials, signal: AbortSignal.timeout(20000) }).then((answer) => answer.ok ? answer.text() : Promise.reject())))));
     asking = false;

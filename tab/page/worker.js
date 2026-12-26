@@ -327,7 +327,8 @@ const code = program("machine.z"), reading = program("page.z").then((answer) => 
 code.catch(() => {});
 reading.catch(() => {});
 
-/** `soon` names files of pieces that visitors turned out to need one by one: before the shell is open, and after. */
+/** `soon` names files of pieces that visitors turned out to need one by one: before the shell is open, before the first site
+ *  is, and after. */
 async function open({ base, name, key, sparing, soon = [] }) {
   let reader, front = null, ahead = [];
   const begins = (bytes) => {
@@ -450,6 +451,7 @@ async function open({ base, name, key, sparing, soon = [] }) {
   // Piece by piece, each waited for by itself, the same would take many times as long on a slow line.
   await later;
   say("settled");
+  for (const more of small.slice(2)) await more();
   // Then the rest, so that nothing holds the machine up any more, when the line is fast and the machine not too large.
   // Not from a place that shows one machine to everyone: that would pay for all of it with every visitor.
   if (sparing || line.pace < FAST || packs.whole > MOST || navigator.connection?.saveData) return;
