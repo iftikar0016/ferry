@@ -28,9 +28,13 @@ export function drive(browser) {
     }
   }
   return async function open(address, { patience = 90 } = {}) {
-    // A phone that has just started may not be ready for its first visitor.
-    const begin = () => call("POST", "/session", { capabilities: { alwaysMatch: wanted } });
-    const { sessionId, capabilities } = await begin().catch(() => wait(5000).then(begin)), at = `/session/${sessionId}`;
+    // A phone that has just started may not be ready for its first visitor: then no browser has opened, and no page was asked for.
+    const begin = (tries) => call("POST", "/session", { capabilities: { alwaysMatch: wanted } }).catch((error) => {
+      if (!tries) throw error;
+      console.log("   the browser did not start:", error.message.slice(0, 120));
+      return wait(5000).then(() => begin(tries - 1));
+    });
+    const { sessionId, capabilities } = await begin(4), at = `/session/${sessionId}`;
     const run = (code) => call("POST", `${at}/execute/sync`, { script: code, args: [] });
     const until = async (what, code, most = patience) => {
       for (const end = Date.now() + most * 1000; ; await wait(50)) {
