@@ -17,8 +17,8 @@ for ((t = part - 1; t < ${#trials[@]}; t += of)); do
   trial=${trials[t]} name=t$t; sudo rm -f /run/ferry-trial
   if [ "$role" = old ]; then
     copy=$(vx --json disk copy "$disk" --name $name | id); vx disk wait "$copy" > /dev/null
-    machine=$(vx --json machine create "$copy" --name $name --memory 1G --net eth0="$net":10.64.7.$((t + 2)) -- bash -c "$(cat ../postgres-small.sh)" | id); vx machine wait "$machine" running > /dev/null; ferry ready $name --grace 3 > /dev/null 2>&1
-    until vx machine exec "$machine" -- test -e /dev/shm/ready 2> /dev/null; do sleep .5; done
+    machine=$(vx --json machine create "$copy" --name $name --memory 1G --net eth0="$net":10.64.7.$((t + 2)) -- bash -c "$(printf '%s\n' '[ -e /booted ] || { touch /booted; sync; exec sleep 999; } # the first start is only there to be made ready' "$(cat ../postgres-small.sh)")" | id); vx machine wait "$machine" running > /dev/null; sleep 3; ferry ready $name --grace 3 > /dev/null 2>&1
+    for _ in $(seq 400); do vx machine exec "$machine" -- test -e /dev/shm/ready 2> /dev/null && break; sleep .5; done
     p=$(public "$machine" 5432)
     code=$(heard 10.99.0.2 code$t); [[ $trial = old* ]] && echo "$trial" | sudo tee /run/ferry-trial > /dev/null
     sudo ip netns exec world env PATIENCE=45 python3 db.py 198.51.100.1 "$p" "${SECS:-40}" 4 > /tmp/db 2>&1 & asks=$!; sleep 4
