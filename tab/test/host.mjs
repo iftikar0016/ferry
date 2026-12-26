@@ -12,8 +12,10 @@ const loses = +(process.env.LOSES ?? 0);
 const kinds = { ".html": "text/html; charset=utf-8", ".js": "application/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json; charset=utf-8" };
 // STUCK=0.2: one file in five never comes under its own name, as when a cache is stuck on it, and does when it is spelt
 // another way. HELPER=broken: what answers for the web servers inside fails, until the page puts another in its place.
-const stuck = +(process.env.STUCK ?? 0), sticks = new Map();
-http.createServer((question, answer) => {
+// SLOW=400: every answer comes so many milliseconds later, as from far away.
+const stuck = +(process.env.STUCK ?? 0), sticks = new Map(), slow = +(process.env.SLOW ?? 0);
+http.createServer(async (question, answer) => {
+  if (slow) await new Promise((done) => setTimeout(done, slow));
   if (process.env.HELPER && question.url.endsWith("/inside-worker.js")) {
     answer.writeHead(200, { "content-type": kinds[".js"] });
     answer.end('self.addEventListener("install", () => self.skipWaiting()); self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim())); self.addEventListener("fetch", (e) => { if (e.request.url.includes("/~/")) e.respondWith(Response.error()); });');
