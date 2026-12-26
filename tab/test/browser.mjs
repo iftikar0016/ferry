@@ -61,6 +61,10 @@ async function visit(number) {
     return `${is}: shell after ${took.shell} s with ${fetched}${took.shop ? `, its shop after ${took.shop} s` : ""}${took.again ? `, ${took.again}` : ""}`;
   } catch (error) {
     console.log("   asked of the shop:", await run(`return JSON.stringify([ferry.asks.slice(-20), ferry.notes.map((n) => n.join(" ")).slice(-40), [...document.querySelectorAll("iframe")].map((f) => [f.src, f.contentDocument?.URL, f.contentDocument?.body?.innerText?.slice(0, 200)]), !!navigator.serviceWorker?.controller])`).catch((e) => e.message));
+    // What the machine itself says: whether a program of its died, and of what.
+    await run(`window.told = ""; ferry.output(["/bin/sh", "-c", "dmesg | tail -c 1500; ps; cat /proc/1/status | head -4; cat /proc/1/stack /proc/1/wchan"]).then(({ text }) => { window.told = text || "nothing"; }); return 1`).catch(() => {});
+    for (let i = 0; i < 40 && !(await run("return window.told").catch(() => "")); i++) await wait(500);
+    console.log("   the machine says:", String(await run("return window.told").catch((e) => e.message)).replace(/command=\[.*?\] ?/gs, "").slice(-1800));
     await picture("failed").catch(() => {}); throw error; }
   finally { await close(); }
 }
