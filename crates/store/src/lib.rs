@@ -201,6 +201,18 @@ mod tests {
     }
 
     #[test]
+    fn whoever_reads_a_bill_while_the_next_is_written_has_the_old_one_whole() {
+        let folder = tempfile::tempdir().unwrap();
+        let store = Store::at(folder.path().to_str().unwrap()).unwrap();
+        store.keep_bill("shop", b"the push before", &[]).unwrap();
+        let mut reading = fs::File::open(folder.path().join("shop.bill")).unwrap();
+        store.keep_bill("shop", b"the next", &[]).unwrap();
+        let mut read = Vec::new();
+        reading.read_to_end(&mut read).unwrap();
+        assert_eq!(read, b"the push before");
+    }
+
+    #[test]
     fn an_unknown_kind_of_place_is_refused() {
         assert!(Store::at("ftp://a.example").is_err());
         assert_eq!(digest(b"abc")[..16], *"ba7816bf8f01cfea");

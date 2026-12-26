@@ -89,7 +89,16 @@ pub fn may_push(name: &str, yes: bool) -> Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use super::size;
+    use super::{may_push, size};
+    use std::io::IsTerminal as _;
+
+    #[test]
+    fn without_somebody_to_ask_a_link_needs_a_yes() {
+        assert!(may_push("shop", true).is_ok());
+        if !std::io::stdin().is_terminal() {
+            assert!(may_push("shop", false).is_err());
+        }
+    }
 
     #[test]
     fn sizes_are_said_in_the_largest_unit_that_fits() {

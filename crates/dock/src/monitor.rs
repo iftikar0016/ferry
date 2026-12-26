@@ -715,3 +715,60 @@ impl Vmm for Stand {
         Ok(Response::new(silent()))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn stand(ours: Ours) -> Stand {
+        let shared = Shared {
+            ours: watch::channel(ours).0,
+            held: mpsc::unbounded_channel().0,
+            filled: Mutex::default(),
+            ready: Mutex::default(),
+            early: watch::channel(Early::No).0,
+            arriving: AtomicBool::new(false),
+        };
+        let busy = Busy { holding: Vec::new(), phase: RUNNING, boots: 1 };
+        let holding = HoldingAnswer { holding: Some(holding_answer::Holding::Busy(busy)) };
+        Stand {
+            shared: Arc::new(shared),
+            aside: Mutex::default(),
+            holding: watch::channel(holding).0,
+            state: Mutex::default(),
+            order: Mutex::default(),
+            passes: AtomicBool::new(false),
+            used: AtomicBool::new(true),
+        }
+    }
+
+    fn filled(stand: &Stand) {
+        *lock(&stand.shared.filled) = Some(Filled { state: vec![1, 2, 3], assets: None });
+    }
+
+    #[tokio::test]
+    async fn a_machine_that_still_arrives_cannot_be_held_still_by_virtax() {
+        let stand = stand(Ours::Nobody);
+        stand.shared.arriving.store(true, Ordering::Release);
+        let refused = stand.pause(Request::new(Unread {})).await.unwrap_err();
+        assert_eq!(refused.code(), tonic::Code::Unavailable);
+        assert_eq!(stand.busy().unwrap().phase, RUNNING, "it was held still all the same");
+        filled(&stand);
+        assert_eq!(stand.pause(Request::new(Unread {})).await.unwrap().into_inner().phase, PAUSED);
+    }
+
+    #[tokio::test]
+    async fn a_machine_that_is_not_filled_has_no_state() {
+        let stand = stand(Ours::Nobody);
+        assert!(stand.save(Request::new(Unread {})).await.is_err());
+        filled(&stand);
+        assert_eq!(stand.save(Request::new(Unread {})).await.unwrap().into_inner().bytes, [1, 2, 3]);
+    }
+
+    #[tokio::test]
+    async fn only_the_machine_ferry_asked_for_is_ferrys() {
+        assert!(stand(Ours::Named("mch_a".into())).is_ours("mch_a").await);
+        assert!(!stand(Ours::Named("mch_a".into())).is_ours("mch_b").await);
+        assert!(!stand(Ours::Nobody).is_ours("mch_a").await);
+    }
+}

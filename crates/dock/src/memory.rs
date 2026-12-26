@@ -472,6 +472,12 @@ impl Memory {
         })
     }
 
+    /// A memory without virtax's module: only zeros can be laid in it, and nothing can be read.
+    #[cfg(test)]
+    pub(crate) fn of_nothing(size: u64) -> Self {
+        Self { module: File::open("/dev/null").unwrap(), region: [0; size_of::<Name>()], size }
+    }
+
     fn write(&self, from: u64, pages: &[u8]) -> Result<()> {
         let mut done = 0;
         while done < pages.len() {

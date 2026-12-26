@@ -388,6 +388,14 @@ mod tests {
     use super::*;
 
     #[test]
+    fn nothing_beyond_the_end_of_a_disk_is_touched() {
+        let size = 8 * SECTOR;
+        assert!(within(size, 0, 8 * SECTOR as usize).is_ok() && within(size, 7 * SECTOR, SECTOR as usize).is_ok());
+        assert!(within(size, 7 * SECTOR, 2 * SECTOR as usize).is_err() && within(size, size, SECTOR as usize).is_err());
+        assert!(within(size, 1, SECTOR as usize).is_err() && within(size, 0, 1).is_err());
+    }
+
+    #[test]
     fn a_disk_is_served_where_virtax_serves_it() {
         assert_eq!(
             socket("abc"),
