@@ -271,9 +271,10 @@ const got = (url, came, size = 0) => new Promise((done, gives) => {
   const watch = setInterval(() => {
     const now = performance.now(), quiet = now - last, base = 1500 + 3 * line.wait;
     // A connection keeps what it was asked for and goes on when it can: asking again over it helps only when nothing else
-    // is left, or against a cache that is stuck.
+    // is left, or against a cache that is stuck. A browser looks whether a connection still lives when it is asked for
+    // something after ten seconds of silence, and opens another if not.
     const oldest = [...legs].reduce((a, b) => (a && a.last <= b.last ? a : b), null);
-    if (oldest && legs.size === all_ && now - oldest.last > (all_ === 1 ? base * 1.5 ** still : 9000)) { legs.delete(oldest); oldest.stops.abort(); turn++; still++; next(); }
+    if (oldest && legs.size === all_ && now - oldest.last > (all_ === 1 ? base * 1.5 ** still : 10500)) { legs.delete(oldest); oldest.stops.abort(); turn++; still++; next(); }
     else if (legs.size && legs.size < all_ && quiet > base) { went(called, "stands still", Math.round(quiet)); last = now; still++; next(); }
     else if (legs.size && legs.size < all_ && size && now - began > 1500 + 1000 * legs.size && (size - all()) / Math.max(all(), 1) * (now - began) > 1500) next();
     // Now and then what has come is put aside, once it is clear that this takes long.

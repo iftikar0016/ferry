@@ -3,6 +3,7 @@
 # test's host stands. Nothing else on this computer is touched. Linux, with sudo.
 #
 #   line.sh SITE PAGE         sets the host up as https://ferry.test/ (and ferry.test.), speaking HTTP/2; its words go to /tmp/host.log
+#   line.sh dies SECONDS      every so often one of the open connections is dead from then on, and says nothing; new ones work
 #   line.sh lose PINGS DELAY   loses that share of round trips (0.5 = half of all pings), DELAY milliseconds there and back
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
@@ -14,6 +15,14 @@ if [ "$1" = lose ]; then
   done
   echo "loses $each % of packets each way, $3 ms"; ping -c 60 -i 0.02 -q 10.77.0.2 | tail -2 || true
   exit
+fi
+if [ "$1" = dies ]; then
+  while sleep "$2"; do
+    port=$(ss -Htn state established dst 10.77.0.2 | awk '{ print $3 }' | sed 's/.*://' | sort -u | while read -r one; do grep -qx "$one" /tmp/dead 2> /dev/null || echo "$one"; done | shuf -n 1)
+    [ -z "$port" ] && continue
+    echo "$port" >> /tmp/dead
+    sudo iptables -I OUTPUT -o near -p tcp --sport "$port" -j DROP; sudo iptables -I INPUT -i near -p tcp --dport "$port" -j DROP
+  done
 fi
 site=$1 page=$2 keys=/tmp/keys; mkdir -p $keys
 openssl req -x509 -newkey rsa:2048 -nodes -days 30 -keyout $keys/ca.key -out $keys/ca.pem -subj "/CN=Ferry test" -addext basicConstraints=critical,CA:TRUE 2> /dev/null

@@ -10,6 +10,7 @@ on:
       each: { description: Computers for each, default: '[1,2,3,4]', type: string }
       times: { description: How often on each, default: '1', type: string }
       pace: { description: How the host paces itself, default: cubic, type: string }
+      dies: { description: Seconds after which one connection after another dies; empty for never, default: '', type: string }
       seconds: { description: Patience, default: '120', type: string }
 permissions: { contents: read, actions: read }
 jobs:
@@ -27,4 +28,6 @@ jobs:
           export PACE=${{ inputs.pace }}
           tab/test/line.sh /tmp/demo /tmp/page
           tab/test/line.sh lose ${{ matrix.line }}
+          [ -z "${{ inputs.dies }}" ] || { tab/test/line.sh dies ${{ inputs.dies }} > /tmp/dies.log 2>&1 & }
           NOTES=1 node tab/test/lossy.mjs ${{ matrix.browser }} https://ferry.test/ ${{ inputs.times }} ${{ inputs.seconds }}
+          [ ! -e /tmp/dead ] || echo "   notes: $(wc -l < /tmp/dead) connections died"
