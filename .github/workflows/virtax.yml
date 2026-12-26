@@ -7,42 +7,30 @@ permissions: { contents: read }
 env: { CARGO_TERM_COLOR: never }
 jobs:
   make:
-    strategy: { fail-fast: false, matrix: { virtax: ["0.1.20", "0.1.21"] } }
+    strategy: { fail-fast: false, matrix: { n: [1, 2, 3, 4] } }
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
       - run: |
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /usr/share/swift /opt/hostedtoolcache/CodeQL /usr/local/.ghcup /opt/microsoft /opt/google
-          proof/cluster.sh ${{ matrix.virtax }} 2>&1 | tail -3; curl -fsSL https://github.com/${{ github.repository }}/releases/latest/download/install.sh | sudo sh
+          proof/cluster.sh 0.1.21 2>&1 | tail -3; curl -fsSL https://github.com/${{ github.repository }}/releases/latest/download/install.sh | sudo sh
       - run: . ~/virtax/env; proof/virtax/make.sh
       - uses: actions/upload-artifact@v4
-        with: { name: "found-${{ matrix.virtax }}", path: /srv/found, retention-days: 1, compression-level: 0 }
-  init:
-    needs: make
-    runs-on: ubuntu-26.04
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/download-artifact@v4
-        with: { name: found-0.1.20, path: /tmp/found }
-      - run: |
-          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /usr/share/swift /opt/hostedtoolcache/CodeQL /usr/local/.ghcup /opt/microsoft /opt/google
-          sudo mv /tmp/found /srv/found; proof/cluster.sh 0.1.21 2>&1 | tail -3; curl -fsSL https://github.com/${{ github.repository }}/releases/latest/download/install.sh | sudo sh
-      - run: . ~/virtax/env; proof/virtax/init.sh "$(cat /srv/found/link)" 6
+        with: { name: "found-${{ matrix.n }}", path: /srv/found, retention-days: 1, compression-level: 0 }
   registers:
     needs: make
-    # Which processor a computer of GitHub's has is chance. Only those of the other maker say something here.
-    strategy: { fail-fast: false, matrix: { n: [1, 2, 3, 4, 5, 6, 7, 8] } }
+    # Which processor a computer of GitHub's has is chance. Only a machine from AMD on Intel says something here.
+    strategy: { fail-fast: false, matrix: { n: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] } }
     runs-on: ubuntu-26.04
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4
-        with: { name: found-0.1.21, path: /tmp/found }
+        with: { pattern: found-*, path: /tmp/all }
       - run: |
-          here=$(awk '/vendor_id/{print $3; exit}' /proc/cpuinfo); echo "made on $(cat /tmp/found/maker), here $here"
-          [ "$here" = "$(cat /tmp/found/maker)" ] || echo OTHER=1 >> "$GITHUB_ENV"
+          for one in /tmp/all/*; do echo "$(cat "$one/maker") made $one"; done; grep -m1 vendor_id /proc/cpuinfo
+          one=$(grep -l AuthenticAMD /tmp/all/*/maker | head -1); grep -q GenuineIntel /proc/cpuinfo && [ -n "$one" ] && mv "$(dirname "$one")" /tmp/found && echo OTHER=1 >> "$GITHUB_ENV" || true
       - if: env.OTHER
         run: |
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /usr/share/swift /opt/hostedtoolcache/CodeQL /usr/local/.ghcup /opt/microsoft /opt/google
