@@ -1,0 +1,25 @@
+# Whether two of GitHub's computers can reach each other directly, for tests that need two clusters and a real line.
+name: meet
+on: { push: { branches: [move-meet] } }
+permissions: { contents: read, actions: read }
+jobs:
+  meet:
+    strategy: { fail-fast: false, matrix: { me: [a, b], pair: [1, 2, 3] } }
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          sudo apt-get install -y -qq wireguard-tools iperf3 > /dev/null 2>&1; wg genkey > /tmp/key; echo "MORE={\"key\":\"$(wg pubkey < /tmp/key)\"}" >> "$GITHUB_ENV"
+          grep -m1 'model name' /proc/cpuinfo; curl -s https://ipinfo.io/json | jq -c '{city,org}'
+      - run: (python3 -u proof/move/meet.py ${{ matrix.me }}${{ matrix.pair }} ${{ matrix.me == 'a' && 'b' || 'a' }}${{ matrix.pair }} 41641 > /tmp/meet.log 2>&1; echo "ended with $?" >> /tmp/meet.log) & for i in $(seq 60); do [ -e /tmp/ready ] && break; sleep 1; done
+      - uses: actions/upload-artifact@v4
+        with: { name: "meet-${{ matrix.me }}${{ matrix.pair }}", path: "/tmp/${{ matrix.me }}${{ matrix.pair }}.json", retention-days: 1 }
+      - run: |
+          for i in $(seq 1000); do grep -q 'ended with' /tmp/meet.log && break; sleep 1; done; cat /tmp/meet.log; grep -q 'both ways' /tmp/meet.log
+          me=$([ ${{ matrix.me }} = a ] && echo 1 || echo 2) it=$([ ${{ matrix.me }} = a ] && echo 2 || echo 1)
+          sudo ip link add wg0 type wireguard; sudo wg set wg0 listen-port 41641 private-key /tmp/key peer "$(jq -r .more.key /tmp/path.json)" allowed-ips 10.99.0.0/24 endpoint "$(jq -r '.to|join(":")' /tmp/path.json)" persistent-keepalive 5
+          sudo ip addr add 10.99.0.$me/24 dev wg0; sudo ip link set wg0 up; for i in $(seq 40); do ping -c1 -W1 10.99.0.$it > /dev/null && break; done; ping -c 10 -i .2 10.99.0.$it | tail -2
+          if [ $me = 1 ]; then timeout 60 iperf3 -s -1 > /dev/null; else sleep 3; iperf3 -c 10.99.0.1 -t 8 | tail -4; fi
+          for n in 1372 1400 1422 1450 1472; do ping -M do -c 2 -W 1 -s $n "$(jq -r '.to[0]' /tmp/path.json)" > /dev/null 2>&1 && echo "ping of $n bytes goes through whole"; done; true
