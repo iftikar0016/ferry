@@ -191,27 +191,42 @@ fn maker(vendor: &str) -> &str {
     }
 }
 
+/// What KVM does not take here of a machine's state.
+#[derive(Debug, Default)]
+pub struct Tried {
+    /// What the machine cannot go on without, in words.
+    pub refused: Vec<String>,
+    /// Registers that hold nothing and that KVM does not know here. A newer kernel saves registers for features that the
+    /// machine was never shown, such as shadow stacks, and an older one or one of another maker takes them from nobody,
+    /// not even as zeros. All the machine was shown is compared before, so it misses nothing without them.
+    pub empty: Vec<u32>,
+}
+
 /// Gives a processor of its own on this worker the state of each of the machine's, and says what KVM does not take of
-/// it, in words. Nothing of the machine runs.
+/// it. Nothing of the machine runs.
 ///
 /// # Errors
 ///
 /// When KVM is not there or the state cannot be read: that says nothing about the machine.
-pub fn try_on(state: &State) -> Result<Vec<String>> {
+pub fn try_on(state: &State) -> Result<Tried> {
     let kvm = Kvm::new().context("cannot open /dev/kvm")?;
     let vm = kvm.create_vm()?;
     vm.create_irq_chip()?;
     // Some registers name a place in the machine's memory, and KVM takes them only when there is memory there. This is
     // as large as the machine's, holds nothing, and takes no room until something is written to it.
     let _memory = Nothing::under(&vm, state.memory)?;
-    let mut refused = Vec::new();
+    let mut all = Tried::default();
     for (id, saved) in state.processors.iter().enumerate() {
         let vcpu = vm.create_vcpu(id as u64)?;
-        refused.extend(tried(&kvm, &vcpu, saved)?);
+        let one = tried(&kvm, &vcpu, saved)?;
+        all.refused.extend(one.refused);
+        all.empty.extend(one.empty);
     }
-    refused.sort();
-    refused.dedup();
-    Ok(refused)
+    all.refused.sort();
+    all.refused.dedup();
+    all.empty.sort_unstable();
+    all.empty.dedup();
+    Ok(all)
 }
 
 /// Memory with nothing in it, for a machine that never runs.
@@ -265,8 +280,8 @@ impl Drop for Nothing {
     }
 }
 
-fn tried(kvm: &Kvm, vcpu: &VcpuFd, saved: &Processor) -> Result<Vec<String>> {
-    let mut refused = Vec::new();
+fn tried(kvm: &Kvm, vcpu: &VcpuFd, saved: &Processor) -> Result<Tried> {
+    let (mut refused, mut empty) = (Vec::new(), Vec::new());
     let mut step = |what: &str, done: Result<(), kvm_ioctls::Error>| {
         if let Err(error) = done {
             refused.push(format!("{what} ({error})"));
@@ -310,6 +325,7 @@ fn tried(kvm: &Kvm, vcpu: &VcpuFd, saved: &Processor) -> Result<Vec<String>> {
             .map_err(|error| anyhow::anyhow!("{error:?}"))?;
         match vcpu.set_msrs(&one) {
             Ok(1) => {}
+            Ok(_) if data == 0 => empty.push(index),
             Ok(_) => refused.push(format!("its register {index:#x} with {data:#x} in it")),
             Err(error) => refused.push(format!("its register {index:#x} ({error})")),
         }
@@ -318,7 +334,7 @@ fn tried(kvm: &Kvm, vcpu: &VcpuFd, saved: &Processor) -> Result<Vec<String>> {
     if let Err(error) = vcpu.set_vcpu_events(&events) {
         refused.push(format!("its pending events ({error})"));
     }
-    Ok(refused)
+    Ok(Tried { refused, empty })
 }
 
 #[cfg(test)]

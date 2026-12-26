@@ -100,17 +100,21 @@ pub fn whole(store: &Store, link: &Link, bill: &Bill, part: &Part) -> Result<Vec
     bytes.into_inner().map_err(|_| anyhow!("a thread died"))
 }
 
-/// Whether the machine can go on on this worker, asked before anything but its state is fetched.
-pub fn fits(bill: &Bill, state: &[u8]) -> Result<()> {
+/// Whether the machine can go on on this worker, asked before anything but its state is fetched. Answers the state it goes
+/// on with.
+pub fn fits(bill: &Bill, state: &[u8]) -> Result<Vec<u8>> {
     let lacks = processor::lacks(&bill.head.processor, &processor::here()?);
     if !lacks.is_empty() {
         return Err(Refused(lacks).into());
     }
-    let refused = processor::try_on(&state::read(state)?)?;
-    match refused.is_empty() {
-        true => Ok(()),
-        false => Err(Refused(refused).into()),
+    let processor::Tried { refused, empty } = processor::try_on(&state::read(state)?)?;
+    if !refused.is_empty() {
+        return Err(Refused(refused).into());
     }
+    if !empty.is_empty() {
+        say::step(&format!("{} registers are left out: they hold nothing, and are not known here", empty.len()));
+    }
+    state::without(state, &empty)
 }
 
 pub async fn land(args: Land) -> Result<()> {
@@ -120,7 +124,7 @@ pub async fn land(args: Land) -> Result<()> {
         let (store, bill) = bill(&link)?;
         let part = bill.part(PartKind::State, "").context("the bill names no state")?;
         let state = whole(&store, &link, &bill, part)?;
-        fits(&bill, &state)?;
+        let state = fits(&bill, &state)?;
         Ok((store, Arc::new(bill), state))
     })
     .await??;
