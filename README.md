@@ -81,6 +81,39 @@ ferry uninstall
 
 Two more commands: `ferry look LINK` says what a link holds, and `ferry fits LINK` whether that machine can go on here.
 
+## Moving a machine to another cluster
+
+A link makes a copy. `ferry move` moves the machine itself: it keeps its address, and what the world has open to it goes on. On the new server, on a worker of the other cluster:
+
+```
+ferry receive --at 203.0.113.9
+```
+
+It prints one line to say on the old server. Whoever has that line can send this server one machine:
+
+```
+ferry move shop '203.0.113.9:7600#5c0a91be.…'
+```
+
+What happens then:
+
+1. **The machine is copied while it runs,** memory and disks, and then again and again what it changed meanwhile.
+2. **It is held still only for the last changes,** @@HELD@@. Then it goes on at the new server, with its address, its memory and its disks as they were.
+3. **The old server sends its packets after it.** The world still looks for the machine at its old place. What comes for it there goes over an encrypted line to its new place, and its answers go back the same way. New connections the machine opens itself leave by the new server.
+
+**The old server has to stay on until its old connections end.** The same goes for the new ones that still come to the old address or its public ports. `ferry moves` says how many go on through it. Once you have pointed your names at the new cluster and none is left, `ferry moves --end shop` ends the forwarding and stops what is left there.
+
+**There are never two of it.** The new server gets the machine held still and may not let it go on before the old one says so. The old one first writes down for good that the machine is gone. If Ferry is killed or the line is cut before that, the machine goes on at its old place. After that it goes on at the new one, as soon as the new server hears it. Until it is known to run there, the old one stays paused, and what it would send reaches nobody even if somebody resumed it. If the new server is lost for ever in that very moment, only you can know: `ferry moves --take-back shop`.
+
+What it needs, and what it cannot do:
+
+- The machine has to be made ready first (`ferry ready`), like for a link.
+- Both servers run Linux 6.6 or newer with systemd. The old one reaches the new one at one UDP port, 7600 if you name no other.
+- The new cluster needs the machine's address to be free, in a network that has it. Ferry makes one with the same range when there is none.
+- Machines with one network card, for now. Its public ports and names in the old cluster stay there; set them anew in the other.
+- A machine that writes faster than the line carries is slowed down for the last moments.
+- If the old server is switched off early, what still went over it breaks. virtax brings the old machine back paused after a restart. Do not resume it.
+
 ## A link gives everything away
 
 Whoever has the link has the machine: its memory and its disks, with every password and key in them. Ferry says so and asks before it makes one.
@@ -93,7 +126,7 @@ The files themselves are encrypted. The key is only in the link, after the `#`, 
 - **In a tab, only machines with one processor run.** They have no network to the outside, and they are 30 to 60 times slower than on the server: four small jobs that took 0.09 to 0.26 s there took 3.4 to 10 s in the tab. A shell, a small web server and a database answer well. Building a large program does not.
 - **The tab needs a browser from the last few years:** Chrome or Edge 112, Firefox 121, Safari 18.2, or newer.
 - **Its rules for what it may send to the outside come along** since 0.3.7. A link made before does not have them: `land` says so and asks, or needs `--yes`.
-- **It gets a new address in the new cluster.** Connections to the outside have to be made again. Those inside the machine go on.
+- **A machine that lands from a link gets a new address.** Connections to the outside have to be made again. Those inside the machine go on. To keep them, [move it](#moving-a-machine-to-another-cluster).
 - Ferry runs as root, on the worker the machine is on.
 - Machines whose memory was made larger while they ran are refused.
 - Secrets from a cluster's secret store do not come along as entries, and `land` names them. What of them is in the machine's memory does.
@@ -244,6 +277,8 @@ A test that never fails proves little. So we broke 23 rules that keep a machine 
 
 **Starting before it is all there.** A machine that goes on touches little of what it holds, scattered all over it. While a push reads the machine, a throwaway copy of it runs for a few seconds in the same software processor, opens a shell and asks its web servers for a page. Every page of memory and disk it touched goes into two small files, one for the shell and one for what came after, and the browser fetches those first. The rest comes when it is touched.
 
+**Moving a machine.** virtax's kernel module notes which pages a machine writes; virtax's own moves ask it for them, and so does Ferry. For the disks there is no such list, but virtax's storage server writes every disk as a log: each batch of writes is a numbered record with checksums, added at the end. Ferry takes one capture as the base, then reads along in that log while the machine runs, and needs only its last lines when the machine is held still. The new place is an ordinary machine of the other cluster, paused. Ferry fills it and gives it to virtax's own monitor with the state of the processors, still paused, so letting it go on is an ordinary "resume". The packets are sent on by small programs in the kernel that go before virtax's own at the machine's two ports, through a Geneve tunnel inside a WireGuard line. All of that is the kernel's and stays when Ferry ends.
+
 **Only what changed.** Memory and disks are cut into pieces of 64 KiB, named by a keyed hash. The next push under the same link finds the pieces that are there and sends the others.
 
 ## What we found in virtax
@@ -258,6 +293,7 @@ We suspected two more things and could not prove them, so they are no findings: 
 
 - **Systems in a browser:** [JSLinux](https://bellard.org/jslinux/) and [v86](https://github.com/copy/v86) run whole computers in a page, v86 also from a state it saved itself. [container2wasm](https://github.com/container2wasm/container2wasm) turns ordinary containers into WebAssembly, with Bochs as the processor as well, and starts them there. Ferry does not start a system: it takes up one that was running under a hypervisor, with its memory, and with that hypervisor's devices in the middle of their work.
 - **One face for many processors:** `ferry ready` does what VMware's Enhanced vMotion Compatibility (EVC) does for a cluster, and Firecracker's CPU templates for its machines: it shows a machine only what all servers have. Ferry does it from outside, for virtax's own monitor.
+- **Moving a machine to another place with its disks and its open connections** is not new: Bradford and others did it on Xen in 2007 ([Live wide-area migration of virtual machines including local persistent state](https://doi.org/10.1145/1254810.1254834)), also by copying while it runs and with a tunnel from the old host for the old connections. virtax itself moves machines between the workers of one cluster. `ferry move` does it between two virtax clusters that know nothing of each other, from outside, without changing virtax.
 - **Running before the memory has arrived** is known as post-copy, and moving a machine's whole state over a network goes back at least to Internet Suspend/Resume of 2002. `ferry land --early` does it between two virtax clusters.
 
 ## Build it

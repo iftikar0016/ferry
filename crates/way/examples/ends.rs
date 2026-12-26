@@ -1,5 +1,5 @@
 //! Lays one end of a line and leads a machine's packets, for a test without virtax:
-//! `ends old|new KEY OTHERS-PUBLIC-KEY PORT AT|- MACHINES-PORT ADDRESS`, then words on its input: forward, hold, gone, back, open, end.
+//! `ends old|new KEY OTHERS-PUBLIC-KEY PORT AT|- MACHINES-PORT ADDRESS`, then words on its input: forward, hold, gather, release, gone, back, open, end.
 
 use ferry_way::{Ends, Line, Side, public};
 
@@ -21,6 +21,8 @@ fn main() -> anyhow::Result<()> {
         match word?.as_str() {
             "forward" => line.forward(true)?,
             "hold" => line.forward(false)?,
+            "gather" => line.gather(),
+            "release" => line.let_go(),
             "gone" => line.is_gone(true)?,
             "back" => line.is_gone(false)?,
             "open" => {}

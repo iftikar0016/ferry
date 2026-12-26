@@ -27,6 +27,8 @@ const MACHINES: &str = "1450";
 const LINES: u32 = 1420;
 /// How long a connection that neither end has closed is taken for open though nothing goes over it.
 const QUIET: Duration = Duration::from_secs(2 * 3600);
+/// The most bytes that wait for a machine that is held still.
+const WAITING: &str = "67108864";
 /// How long after a move what is not TCP and goes on from before is still taken for that.
 const SETTLING: Duration = Duration::from_secs(60);
 
@@ -99,6 +101,12 @@ fn ip(words: &[&str]) -> Result<()> {
         bail!("ip {}: {}", words.join(" "), String::from_utf8_lossy(&done.stderr).trim());
     }
     Ok(())
+}
+
+/// Tells the queue of packets that wait at `device` something. Not every server has it: then what comes while the machine is
+/// held still is lost, and is sent again a little later by whoever sent it.
+fn queue(device: &str, does: &str, words: &[&str]) {
+    let _ = Command::new("tc").args(["qdisc", does, "dev", device, "root", "plug"]).args(words).output();
 }
 
 fn number_of(device: &str) -> Result<u32> {
@@ -235,6 +243,9 @@ impl Line {
         for map in ["place", "open", "ways"] {
             programs.map(map).with_context(|| format!("no map called {map}"))?.pin(pins.join(map))?;
         }
+        if self.side == Side::Old {
+            queue(&tunnel, "add", &["limit", WAITING]);
+        }
         let (into, out) = (TcAttachType::Egress, TcAttachType::Ingress);
         let places = match self.side {
             Side::Old => [("old_line", &*tunnel, out), ("old_port_out", port, out), ("old_port_in", port, into)],
@@ -272,6 +283,16 @@ impl Line {
             place.forwards = on.into();
             place.settled = settled.as_secs() as u32;
         })
+    }
+
+    /// Keeps what comes for the machine here while it is held still, in place of sending it after it.
+    pub fn gather(&self) {
+        queue(&self.tunnel(), "change", &["block"]);
+    }
+
+    /// Sends on what was gathered, in its order, and from now on all that comes.
+    pub fn let_go(&self) {
+        queue(&self.tunnel(), "change", &["release_indefinite"]);
     }
 
     /// Whether the machine at the old place is one that nobody may hear any more: it runs elsewhere.

@@ -25,7 +25,7 @@ for n in $(seq "$times"); do
     free; ferry move $name "$other#${code#*#}" --port 41642 > /tmp/move 2>&1 || cat /tmp/move; [ $kind != alone ] || ferry moves --end $name > /dev/null 2>&1
     sleep 1; ferry moves > /tmp/moves; [ $kind = alone ] || sed -n 2,3p /tmp/moves; wait $asks; grep -E 'open,|a new conn' /tmp/talked; [ $kind != load ] || { wait $writes; tail -1 /tmp/db; }
     words 240s 60 | grep -E 'round|held|slowed|it is|its|new server' | tail -14; tell over$n; there=$(heard 10.99.0.2 there$n)
-    echo "MOVES | $kind | $cpu to $there | $(ping -c 5 -i .2 10.99.0.2 | sed -n 's/.*= [0-9.]*\/\([0-9.]*\)\/.*/\1/p') ms apart | $(grep -oE 'held still for [0-9.]+ s' /tmp/move | head -1) | $(grep -oE '[0-9]+ broke|longest wait [0-9.]+ s' /tmp/talked | paste -sd' ' -) | $([ $kind != load ] || tail -1 /tmp/db)"
+    echo "MOVES | $kind | $cpu to $there | $(ping -c 5 -i .2 10.99.0.2 | sed -n 's/.*= [0-9.]*\/\([0-9.]*\)\/.*/\1/p') ms apart | $(cat /tmp/move /tmp/moves | grep -oE 'held still for [0-9.]+ s' | head -1) | $(grep -oE '[0-9]+ broke|longest wait [0-9.]+ s' /tmp/talked | paste -sd' ' -) | $([ $kind != load ] || tail -1 /tmp/db)"
     ferry moves --end $name > /dev/null 2>&1; keep; tell ended$n; gone $name; heard 10.99.0.2 cleaned$n > /dev/null
   else
     receives code$n; heard 10.99.0.1 over$n > /dev/null; m=$(which $name); echo "guest and host: $(timeout 20 vx machine exec "$m" -- date +%s.%N | cut -c1-14) $(date +%s.%N | cut -c1-14)"

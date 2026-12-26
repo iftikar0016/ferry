@@ -21,10 +21,10 @@ if [ $how = forward ]; then
   # The port the machine leaves behind: the old monitor still holds it.
   ip link add tap netns A type veth peer name gone netns P; port A; ip -n P link set dev gone up; mkfifo /tmp/toA /tmp/toB
   end A old $K1 $P2 5000 192.0.2.2:5001 tap 10.64.0.3 < /tmp/toA > /tmp/saidA & old=$!; end B new $K2 $P1 5001 - tapB 10.64.0.3 < /tmp/toB > /tmp/saidB & new=$!; exec 3> /tmp/toA 4> /tmp/toB
-  for f in /tmp/saidA /tmp/saidB; do for _ in $(seq 100); do grep -q ready $f && break; sleep .05; done; done; echo forward >&3
+  for f in /tmp/saidA /tmp/saidB; do for _ in $(seq 100); do grep -q ready $f && break; sleep .05; done; done; echo gather >&3; echo forward >&3
 fi
 sleep $hold; [ $how = nothing ] || { echo gone >&3; echo forward >&4; }
-port_is() { ip -n B link set dev tapB address $GW mtu 1450 up; ip -n B route replace 10.64.0.3 dev tapB; ip -n B neigh replace 10.64.0.3 lladdr $M dev tapB nud permanent; }; port_is; kill -CONT $serves
+port_is() { ip -n B link set dev tapB address $GW mtu 1450 up; ip -n B route replace 10.64.0.3 dev tapB; ip -n B neigh replace 10.64.0.3 lladdr $M dev tapB nud permanent; }; port_is; kill -CONT $serves; [ $how = nothing ] || echo release >&3
 # What the old one would send, should it be let go on, reaches nobody.
 if [ $how = forward ]; then
   sleep 2; ip -n P addr add 10.64.0.3/32 dev gone; ip -n P link set dev gone address $M; ip -n P route add 10.64.0.1 dev gone; ip -n P route add default via 10.64.0.1; ip -n P neigh add 10.64.0.1 lladdr $GW dev gone nud permanent

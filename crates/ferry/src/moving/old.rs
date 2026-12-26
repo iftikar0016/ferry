@@ -21,8 +21,32 @@ use crate::{push, say};
 
 /// The machine is held still once a round takes less than this: the last one is about as long.
 const SHORT: Duration = Duration::from_millis(150);
+/// Or less than this, once the rounds do not get shorter any more.
+const ENOUGH: Duration = Duration::from_millis(600);
 /// The most rounds before it is held still all the same.
 const ROUNDS: u32 = 60;
+
+/// What comes after a round.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Next {
+    Another,
+    /// Another, with the machine's processors let run for less of the time: it writes faster than the line carries.
+    Slower,
+    /// The last, with the machine held still.
+    Last,
+}
+
+/// Decides that by how long this round took and the one before it.
+fn next(round: u32, before: Duration, now: Duration) -> Next {
+    let shrinks = now < before.mul_f64(0.75);
+    if now < SHORT || round >= ROUNDS || (now < ENOUGH && !shrinks) {
+        Next::Last
+    } else if shrinks {
+        Next::Another
+    } else {
+        Next::Slower
+    }
+}
 /// How large the pieces are that the threads take turns with.
 const PIECE: u64 = 4 << 20;
 
@@ -79,6 +103,7 @@ async fn stays(record: &mut Record, client: &Client, why: &str) -> Result<()> {
     if record.line().has_way() {
         record.line().is_gone(false)?;
         record.line().forward(false)?;
+        record.line().let_go();
     }
     if let Ok(original) = Original::of(id.as_str()).await {
         let _ = original.throttle(1.0).await;
@@ -222,7 +247,7 @@ async fn moves(record: &mut Record, client: &Client) -> Result<()> {
     removed?;
     traces.remove().await.context("not everything ferry made in the cluster is removed")?;
 
-    let (mut round, mut took, mut share) = (0, Duration::MAX, 1.0);
+    let (mut round, mut took, mut share) = (0, Duration::from_secs(3600), 1.0);
     loop {
         round += 1;
         let began = Instant::now();
@@ -231,14 +256,14 @@ async fn moves(record: &mut Record, client: &Client) -> Result<()> {
         ensure!(!record.wish().exists(), "somebody asked for it to stay");
         ensure!(!heart.is_lost(), "the new server does not answer any more");
         say::step(&format!("round {round} took {:.3} s", now.as_secs_f64()));
-        if now < SHORT || round >= ROUNDS {
-            break;
-        }
-        // It writes faster than the line carries: its processors are let run for a part of the time, until less is written.
-        if round % 3 == 0 && now > took.mul_f64(0.7) && share > 0.1 {
-            share = f64::max(share * 0.6, 0.1);
-            original.throttle(share).await?;
-            record.say(format!("{} writes faster than the line carries, and is slowed down to {:.0} % for a moment", machine.name, share * 100.0));
+        match next(round, took, now) {
+            Next::Last => break,
+            Next::Slower if share > 0.1 => {
+                share = f64::max(share * 0.6, 0.1);
+                original.throttle(share).await?;
+                record.say(format!("{} writes faster than the line carries, and is slowed down to {:.0} % for a moment", machine.name, share * 100.0));
+            }
+            _ => {}
         }
         took = now;
     }
@@ -252,7 +277,8 @@ async fn moves(record: &mut Record, client: &Client) -> Result<()> {
     client.machine(id.as_str()).pause().wait().await.context("virtax does not hold it still")?;
     say::step("it is paused");
     trial::at("old-paused", &record.line());
-    // What comes for it now goes after it already, and waits at its new port.
+    // What comes for it now waits for its new place.
+    record.line().gather();
     record.line().forward(true)?;
     let state = original.save().await?;
     say::step("its state is taken");
@@ -290,6 +316,9 @@ async fn moves(record: &mut Record, client: &Client) -> Result<()> {
     trial::at("old-gone", &record.line());
     record.line().is_gone(true)?;
     let runs = tokio::task::block_in_place(|| go(&mut locked(&talk), &record.line()));
+    if runs.is_err() {
+        record.line().let_go();
+    }
     if let Ok(true) = runs {
         let held = held.elapsed();
         if let Some(measured) = &mut record.measured {
@@ -339,6 +368,8 @@ fn ran(record: &mut Record) -> Result<()> {
 fn go(talk: &mut (Sends, Reads), line: &ferry_way::Line) -> Result<bool> {
     let (sends, reads) = talk;
     sends.say(&Old::Go)?;
+    // Right behind it, so that it is there when the machine goes on.
+    line.let_go();
     trial::at("old-told", line);
     reads.patience(Duration::from_secs(70))?;
     loop {
@@ -357,6 +388,7 @@ async fn given(record: &mut Record) -> Result<bool> {
     let mut quiet = Instant::now();
     record.line().is_gone(true)?;
     record.line().forward(true)?;
+    record.line().let_go();
     loop {
         let heard = tokio::task::block_in_place(|| go(&mut call(record)?, &record.line()));
         match heard {
@@ -627,4 +659,28 @@ fn parts(sends: &mut Sends, kind: Kind, part: u8, at: u64, bytes: &[u8]) -> Resu
         sent += sends.frame(&Frame { kind, part, at, size: u32::try_from(holds.len())? }, holds)?;
     }
     Ok(sent)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn after(rounds: &[u64]) -> Vec<Next> {
+        let mut before = 3_600_000;
+        let decide = |(round, now): (usize, &u64)| {
+            let decided = next(round as u32 + 1, Duration::from_millis(before), Duration::from_millis(*now));
+            before = *now;
+            decided
+        };
+        rounds.iter().enumerate().map(decide).collect()
+    }
+
+    #[test]
+    fn a_machine_is_held_still_once_it_does_not_get_shorter_and_slowed_down_only_when_it_is_long() {
+        use Next::{Another, Last, Slower};
+        assert_eq!(after(&[120]), [Last]);
+        assert_eq!(after(&[900, 300, 170, 165]), [Another, Another, Another, Last]);
+        assert_eq!(after(&[4000, 3900, 2000, 1900, 500, 480]), [Another, Slower, Another, Slower, Another, Last]);
+        assert_eq!(next(ROUNDS, Duration::from_secs(9), Duration::from_secs(9)), Last);
+    }
 }
