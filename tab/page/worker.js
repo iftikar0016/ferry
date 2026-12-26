@@ -18,6 +18,9 @@ const measured = (bytes, milliseconds) => {
 const FAST = 1 << 20, MOST = 256 << 20;
 const encoder = new TextEncoder(), decoder = new TextDecoder();
 const say = (what, more = {}, moved = []) => postMessage({ what, ...more }, moved);
+/** What happened when, since the page was asked for, for whoever has to find out why a visit was slow. */
+const went = (...words) => say("went", { words: [Math.round(performance.timeOrigin + performance.now()), ...words] });
+went("here");
 
 // --- the bill and the pieces -----------------------------------------------------------------------------------------
 
@@ -108,6 +111,7 @@ class Packs {
         measured(bytes.length, performance.now() - since);
         this.keep(pack, ask.status === 206 ? gap[0] : 0, bytes);
       } catch (error) {
+        went(this.packs[pack].digest.slice(0, 12), "piece lost", error.message);
         if (++tries === 6) throw new Error(`a piece of the machine does not come: ${error.message}`);
       }
     }
@@ -134,8 +138,11 @@ const got = async (url, came, tries = 5) => {
   let still = 0;
   const comes = () => { clearTimeout(still); still = setTimeout(() => stops.abort(), STILL * 2 ** (5 - tries)); };
   comes();
+  const called = url.split("/").pop().slice(0, 12);
+  went(called, "asked");
   try {
     const answer = await fetch(url, { signal: stops.signal });
+    went(called, "answers", answer.status);
     if (!answer.ok) throw Object.assign(new Error(answer.status === 404 ? "there is no such machine here" : `${url}: the server answers ${answer.status}`), { is: answer.status });
     const parts = [], since = performance.now();
     let size = 0;
@@ -147,8 +154,10 @@ const got = async (url, came, tries = 5) => {
       came?.(parts, size += value.length);
     }
     measured(size, performance.now() - since);
+    went(called, "here", size);
     return joined(parts);
   } catch (error) {
+    went(called, "lost", stops.signal.aborted ? "stood still" : error.message);
     if (tries <= 1 || (error.is >= 400 && error.is < 500)) throw stops.signal.aborted ? new Error(`${url} does not come`) : error;
     clearTimeout(still);
     await new Promise((done) => setTimeout(done, stops.signal.aborted ? 0 : 500));
@@ -222,6 +231,7 @@ async function open({ base, name, key }) {
     state.set(reader.piece(saved.index, at, packs.now(pack, from, from + size)), at * PIECE);
   }
 
+  went("bill read");
   machine = await make({
     instantiateWasm: (imports, done) => {
       WebAssembly.instantiateStreaming(code, imports).then(({ instance, module }) => done(instance, module), failed);
@@ -264,6 +274,7 @@ async function open({ base, name, key }) {
     }
     machine._ferry_free(room);
   };
+  went("made");
   if (ahead.length) await give(0);
   machine.HEAPU8.set(state, machine._ferry_state(state.length));
   if (!machine._ferry_start()) throw new Error("the machine's state cannot be read");
@@ -272,6 +283,7 @@ async function open({ base, name, key }) {
     send: (port, bytes) => { hand(bytes, (at, size) => machine._ferry_send(port, at, size)); wake(); },
     close: (port) => { machine._ferry_close(port); wake(); },
   });
+  went("runs");
   say("runs", { pieces: laid.map((part) => [...part.at.keys()]), sizes: laid.map((part) => part.size) });
   loop();
   // What was touched later, when the machine was tried at its push, comes once it has had its first look around: until

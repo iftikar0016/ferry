@@ -275,6 +275,7 @@ const heard = {
     for (let i = 0; i < touched.length; i += 2) if (touched[i] === 0) map?.(touched[i + 1], "#3ddc97");
   },
   note: ({ words }) => console.debug(words),
+  went: ({ words: [at, ...words] }) => notes.push([...words, Math.round(at - performance.timeOrigin)]),
   off: () => { $("line").textContent = "The machine switched itself off. Load the page again to have it as it was taken."; $("speed").textContent = "off"; },
   failed: ({ why, where }) => {
     if (where) console.error(where);
