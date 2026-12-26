@@ -36,9 +36,10 @@
 </footer>
 <noscript><p>This page runs a whole machine, and needs JavaScript for it.</p></noscript>
 <script>
-  // Should the page's program get lost on the way, the page is loaded again, nine times at the most.
-  const again = () => { const times = +(sessionStorage.again ?? 0); if (!window.ferry && times < 9) { sessionStorage.again = times + 1; location.reload(); } };
-  setTimeout(again, 12000);
+  // Should the page's program get lost on the way, the page is loaded again, nine times at the most. What a browser
+  // kept of the broken file would come back otherwise.
+  const again = () => { const times = +(sessionStorage.again ?? 0); if (!window.ferry && times < 9) { sessionStorage.again = times + 1; Promise.allSettled(["page.js", "terminal.js"].map((file) => fetch(file, { cache: "reload", signal: AbortSignal.timeout(8000) }).then((answer) => answer.text()))).then(() => location.reload()); } };
+  setInterval(again, 12000);
 </script>
 <script type="module" src="page.js" onerror="setTimeout(again, 500)"></script>
 <script nomodule>document.getElementById("name").textContent = "This browser is too old to run a machine"; document.getElementById("line").textContent = "It works in Chrome or Edge 112, Firefox 121, Safari 18.2, and anything newer.";</script>
