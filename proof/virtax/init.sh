@@ -1,13 +1,16 @@
 #!/usr/bin/env bash
-# What becomes of a command that runs inside a machine while a worker of a newer virtax gives the machine its own init.
-#   proof/virtax/init.sh LINK       the link of a machine from an older virtax
+# What becomes of commands that are asked of a machine while a worker of a newer virtax gives the machine its own init.
+#   proof/virtax/init.sh LINK TIMES       the link of a machine from an older virtax
 set -uo pipefail
-count='i=0; while [ $i -lt 40 ]; do i=$((i+1)); echo $i; echo $i > /tmp/at; sleep 0.5; done; echo done'
-sudo --preserve-env=VIRTAX_API,VIRTAX_API_KEY ferry land "$1" --as moved > /tmp/id; machine=$(tail -1 /tmp/id)
-for when in "right after it came" "once more, later"; do
-  timeout 60 vx machine exec "$machine" -- sh -c "$count" > /tmp/out 2> /tmp/err < /dev/null; code=$?
-  echo "$when: the command said $(grep -c '^[0-9]' /tmp/out) of 40 numbers, $(grep -q done /tmp/out && echo 'and done' || echo 'and never done'); vx ended with $code: $(tail -1 /tmp/err)"
-  sleep 25; echo "  inside, 25 s later, the program had come to $(timeout 20 vx machine exec "$machine" -- cat /tmp/at < /dev/null)"
+for n in $(seq "${2:-5}"); do
+  sudo --preserve-env=VIRTAX_API,VIRTAX_API_KEY ferry land "$1" --as "moved-$n" > /tmp/id 2> /dev/null; machine=$(tail -1 /tmp/id)
+  for when in "right after it came" "later"; do
+    good=0 bad=0; : > /tmp/bad; end=$(($(date +%s) + 12))
+    while [ "$(date +%s)" -lt $end ]; do
+      since=$(date +%s%3N); said=$(timeout 30 vx machine exec "$machine" -- echo here 2>&1 < /dev/null); code=$?
+      if [ $code = 0 ] && [ "$said" = here ]; then good=$((good + 1)); else bad=$((bad + 1)); echo "    asked at $(date -u +%T), ended with $code after $(($(date +%s%3N) - since)) ms: $(tr '\n' ' ' <<< "$said" | cut -c1-200)" >> /tmp/bad; fi
+    done
+    echo "$n, $when: $good commands answered, $bad not"; cat /tmp/bad
+  done
+  sudo journalctl -u 'virtax-*' --no-pager -o cat | sed 's/\x1b\[[0-9;]*m//g' | grep "uses this worker's library now" | grep "$machine" | tail -1 | cut -c1-110 | sed 's/^/    /'
 done
-sudo journalctl -u 'virtax-*' --no-pager -o cat | sed 's/\x1b\[[0-9;]*m//g' | grep "uses this worker's library now" | tail -1 | cut -c1-240
-timeout 20 vx machine exec "$machine" -- dmesg < /dev/null | grep -iE 'grace period|library' | tail -4

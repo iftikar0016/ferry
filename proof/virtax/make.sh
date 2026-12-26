@@ -6,5 +6,5 @@ net=$(vx --json network create --name found | id); disk=$(vx --json disk from-im
 machine=$(vx --json machine create "$disk" --name found --memory 512M --net eth0="$net" -- sh -c "$(cat "$here/witness.sh")" | id); vx machine wait "$machine" running
 as_root() { sudo --preserve-env=VIRTAX_API,VIRTAX_API_KEY "$@"; }
 as_root ferry ready found --grace 3; sleep 4
-as_root ferry push found /srv/found --yes --json 2> /dev/null | jq -r .link > /tmp/link; sudo cp /tmp/link /srv/found/link; sudo chmod -R a+rX /srv/found
+as_root ferry push found /srv/found --yes --json 2> /dev/null | jq -r .link > /tmp/link; sudo cp /tmp/link /srv/found/link; awk '/vendor_id/{print $3; exit}' /proc/cpuinfo | sudo tee /srv/found/maker > /dev/null; sudo chmod -R a+rX /srv/found
 echo "made on $(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2), Linux $(uname -r), virtax $(vx cluster version | head -1)"

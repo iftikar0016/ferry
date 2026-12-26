@@ -29,19 +29,25 @@ jobs:
       - run: |
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /usr/share/swift /opt/hostedtoolcache/CodeQL /usr/local/.ghcup /opt/microsoft /opt/google
           sudo mv /tmp/found /srv/found; proof/cluster.sh 0.1.21 2>&1 | tail -3; curl -fsSL https://github.com/${{ github.repository }}/releases/latest/download/install.sh | sudo sh
-      - run: . ~/virtax/env; proof/virtax/init.sh "$(cat /srv/found/link)"
+      - run: . ~/virtax/env; proof/virtax/init.sh "$(cat /srv/found/link)" 6
   registers:
     needs: make
-    strategy: { fail-fast: false, matrix: { on: [ubuntu-24.04, ubuntu-26.04], n: [1, 2, 3] } }
-    runs-on: ${{ matrix.on }}
+    # Which processor a computer of GitHub's has is chance. Only those of the other maker say something here.
+    strategy: { fail-fast: false, matrix: { n: [1, 2, 3, 4, 5, 6, 7, 8] } }
+    runs-on: ubuntu-26.04
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4
         with: { name: found-0.1.21, path: /tmp/found }
       - run: |
+          here=$(awk '/vendor_id/{print $3; exit}' /proc/cpuinfo); echo "made on $(cat /tmp/found/maker), here $here"
+          [ "$here" = "$(cat /tmp/found/maker)" ] || echo OTHER=1 >> "$GITHUB_ENV"
+      - if: env.OTHER
+        run: |
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /usr/share/swift /opt/hostedtoolcache/CodeQL /usr/local/.ghcup /opt/microsoft /opt/google
-          sudo mv /tmp/found /srv/found; sudo apt-get install -y -qq musl-tools >/dev/null; rustup toolchain install stable --profile minimal > /dev/null; rustup target add x86_64-unknown-linux-musl
+          sudo mv /tmp/found /srv/found; sudo apt-get install -y -qq musl-tools >/dev/null; rustup target add x86_64-unknown-linux-musl
           git apply proof/virtax/registers.patch && cargo build --release --target x86_64-unknown-linux-musl --bin ferry && sudo install -m 755 target/x86_64-unknown-linux-musl/release/ferry /usr/local/bin/ferry-leaves-them
           proof/cluster.sh 0.1.21 2>&1 | tail -3; curl -fsSL https://github.com/${{ github.repository }}/releases/latest/download/install.sh | sudo sh
-      - run: . ~/virtax/env; proof/virtax/registers.sh "$(cat /srv/found/link)" ferry-leaves-them
+      - if: env.OTHER
+        run: . ~/virtax/env; proof/virtax/registers.sh "$(cat /srv/found/link)" ferry-leaves-them
