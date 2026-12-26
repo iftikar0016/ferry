@@ -16,7 +16,7 @@ if [ "$role" = old ]; then
   heard 10.99.0.2 waits > /dev/null
   PATIENCE=100 sudo -E ip netns exec world python3 talk.py ask 198.51.100.1 ${SECS:-90} "${P[@]}" > /tmp/talked 2>&1 & asks=$!; sleep 8
   t=$(date +%s.%N); vx machine pause "$machine" --wait; echo "paused at $(bc <<< "$(date +%s.%N)-$t") s"
-  tap=$(sudo sh -c 'grep -hs ^iff: /proc/[0-9]*/fdinfo/*' | awk '{print $2}' | sort -u | grep vx | head -1); echo "its port is $tap: $(ip -br link show "$tap")"
+  tap=$(python3 -c 'import sys,functools; print("vx%08x" % functools.reduce(lambda h, b: (h ^ b) * 0x1000193 & 0xffffffff, sys.argv[1].encode(), 0x811c9dc5))' "$machine/eth0"); echo "its port is $tap: $(ip -br link show "$tap" 2>&1)"
   [ "$how" = nothing ] || { sudo /tmp/way old far0 "$tap" 10.64.7.2 /tmp/way.bpf.o > /tmp/way.log 2>&1 & way=$!; }
   link=$(ferry push moves $share --yes --json 2> /dev/null | jq -r .link); sudo chmod -R a+rX $share; echo "pushed at $(bc <<< "$(date +%s.%N)-$t") s"; tell link "${link#*#}"
   heard 10.99.0.2 landed; echo "landed at $(bc <<< "$(date +%s.%N)-$t") s"

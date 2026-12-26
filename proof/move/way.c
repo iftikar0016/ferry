@@ -27,7 +27,7 @@ int main(int n, char **v) {
     bpf_map_update_elem(place, &zero, &w, 0); hang("new_line", w.line);
     for (int first = 1; !over; first = 0) {
       DIR *d = opendir("/sys/class/net"); struct dirent *e;
-      while ((e = readdir(d))) { char is[64]; snprintf(is, sizeof is, " %.40s ", e->d_name); if (strncmp(e->d_name, v[3], strlen(v[3])) || strstr(seen, is)) continue; strcat(seen, is); if (first) continue;
+      while ((e = readdir(d))) { char is[64]; snprintf(is, sizeof is, " %.40s ", e->d_name); if (strncmp(e->d_name, v[3], strlen(v[3])) || !strncmp(e->d_name, "vxn-", 4) || strstr(seen, is)) continue; strcat(seen, is); if (first) continue;
         int port = if_nametoindex(e->d_name); if (!port) continue; hang("new_port_in", port); hang("new_port_out", port); w.port = port; bpf_map_update_elem(place, &zero, &w, 0); printf("port %s\n", e->d_name); fflush(stdout); }
       closedir(d); usleep(500);
     }
