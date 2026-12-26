@@ -27,6 +27,8 @@ printf '10.77.0.2 ferry.test ferry.test.\n' | sudo tee -a /etc/hosts > /dev/null
 sudo ip netns add far; sudo ip link add near type veth peer name far netns far
 sudo ip addr add 10.77.0.1/24 dev near; sudo ip link set near up
 sudo ip netns exec far ip addr add 10.77.0.2/24 dev far; sudo ip netns exec far ip link set far up; sudo ip netns exec far ip link set lo up
+# How the host paces itself: cubic takes every lost packet for a full line; bbr, which large hosts use, does not.
+[ -z "${PACE:-}" ] || { sudo modprobe "tcp_$PACE" 2> /dev/null || true; sudo ip netns exec far sysctl -q -w net.ipv4.tcp_congestion_control="$PACE"; }
 # Whole bundles of packets must not count as one.
 sudo ethtool -K near tso off gso off gro off > /dev/null; sudo ip netns exec far ethtool -K far tso off gso off gro off > /dev/null
 sudo ip netns exec far env TLS=$keys "$(which node)" "$here/host.mjs" "$site" 443 "$page" > /tmp/host.log 2>&1 &

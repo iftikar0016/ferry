@@ -13,21 +13,23 @@ for (let number = 1; number <= +times; number++) {
   let visit;
   try { visit = await open(address, { patience: +patience }); } catch (error) { console.log(`${number}. the page itself did not come: ${error.message.slice(0, 120)}`); continue; }
   const { run, close } = visit, took = {}, words = new Set();
-  let empty = 0, longest = 0, since = 0, pressed = false;
+  const began = Date.now() - (await run("return performance.now()").catch(() => 0));
+  let empty = 0, since = 0, pressed = false, presses = 0;
   for (const end = Date.now() + patience * 1000; Date.now() < end; await wait(200)) {
     const now = await run(`const inside = document.querySelector(".view:not([hidden]) iframe")?.contentDocument;
-      return { at: performance.now(), shell: !!(() => { ${PROMPT} })(), shop: /-/.test(inside?.getElementById("badge")?.textContent ?? ""), empty: ${EMPTY}, words: document.getElementById("waits")?.innerText ?? "", again: !!document.querySelector("button.again")?.offsetHeight, name: document.getElementById("name")?.textContent }`).catch(() => null);
+      return { at: performance.now(), shell: !!(() => { ${PROMPT} })(), shop: /-/.test(inside?.getElementById("badge")?.textContent ?? ""), empty: ${EMPTY}, words: document.getElementById("waits")?.offsetHeight ? document.getElementById("waits").innerText : "", again: !!document.querySelector("button.again")?.offsetHeight, name: document.getElementById("name")?.textContent }`).catch(() => null);
     if (!now) continue;
     if (now.empty) { since ||= now.at; empty = Math.max(empty, now.at - since); } else since = 0;
     if (now.words) words.add(now.words.replace(/\d+/g, "N").replace(/\s+/g, " "));
-    if (now.again || /cannot go on/.test(now.name)) { took.gave = (now.at / 1000).toFixed(1); if (now.again) { words.add("[Try again]"); } break; }
-    if (now.shell) took.shell ??= (now.at / 1000).toFixed(1);
+    // A visitor presses the button when it is offered, and goes on with what has come.
+    if (now.again) { presses++; pressed = false; await run(`document.querySelector("button.again:not([hidden])").click()`).catch(() => {}); await wait(1500); continue; }
+    if (now.shell) took.shell ??= ((Date.now() - began) / 1000).toFixed(1);
     if (now.shell && !pressed) pressed = await run(`const b = [...document.querySelectorAll("#tries button")].find((b) => b.textContent.startsWith("Buy") && !b.disabled); b?.click(); return !!b`).catch(() => false);
-    if (now.shop) { took.shop = (now.at / 1000).toFixed(1); break; }
+    if (now.shop) { took.shop = ((Date.now() - began) / 1000).toFixed(1); break; }
   }
   if (took.shop) good++;
   const notes = await run(`return ferry.notes.map((n) => n.join(" "))`).catch(() => []);
-  console.log(`${number}. ${took.shop ? "well" : "FAILED"}: shell ${took.shell ?? "never"}, shop ${took.shop ?? "never"}${took.gave ? `, gave up at ${took.gave}` : ""}, empty box at most ${(empty / 1000).toFixed(1)} s; it said: ${[...words].join(" | ") || "nothing"}`);
+  console.log(`${number}. ${took.shop ? "well" : "FAILED"}: shell ${took.shell ?? "never"}, shop ${took.shop ?? "never"}${presses ? `, pressed Try again ${presses} times` : ""}, empty box at most ${(empty / 1000).toFixed(1)} s; it said: ${[...words].join(" | ") || "nothing"}`);
   if (process.env.NOTES) console.log("   notes:", notes.filter((n) => /lost|asked|here|route|gave/.test(n)).slice(0, 40).join("; "));
   if (process.env.NOTES && fs.existsSync(said)) console.log("   host:", fs.readFileSync(said).subarray(from).toString().split("\n").filter((l) => /packs/.test(l)).map((l) => l.replace(/ \/packs\/(\S{8})\S*/, " $1")).slice(0, 40).join("; "));
   await close();

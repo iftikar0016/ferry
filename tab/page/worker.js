@@ -177,8 +177,8 @@ const aside = async (does) => { try { return await does(await caches.open("ferry
 
 /** All of a file, of `size` bytes where that is known. What has come is kept. When it stands still, another request goes on
  *  from there over another connection, and on a slow line each connection fetches a part of its own. `came` is told the
- *  bytes that are here from the beginning on, and how many there are in all. `again` looks for what an earlier visit got. */
-const got = (url, came, size = 0, again = false) => new Promise((done, gives) => {
+ *  bytes that are here from the beginning on, and how many there are in all. When a visitor began anew, what came before is looked for. */
+const got = (url, came, size = 0) => new Promise((done, gives) => {
   const called = url.split("/").pop().slice(0, 12), began = performance.now(), legs = new Set(), all_ = over(url);
   let bytes = new Uint8Array(size || 1 << 16), here = [], tries = 0, still = 0, last = began, ended = false, later = 0, told = 0, put = began, turn = 0;
   const all = () => here.reduce((sum, [from, until]) => sum + until - from, 0);
@@ -277,24 +277,25 @@ const got = (url, came, size = 0, again = false) => new Promise((done, gives) =>
     else if (legs.size && legs.size < all_ && quiet > base) { went(called, "stands still", Math.round(quiet)); last = now; still++; next(); }
     else if (legs.size && legs.size < all_ && size && now - began > 1500 + 1000 * legs.size && (size - all()) / Math.max(all(), 1) * (now - began) > 1500) next();
     // Now and then what has come is put aside, once it is clear that this takes long.
-    if (size && now - put > 5000 && now - began > 8000 && all() > 1 << 17) {
+    if (size && now - put > 5000 && now - began > 8000 && all() > 1 << 14) {
       put = now;
       const [some, which] = [bytes.slice(0, size), JSON.stringify(here)];
       aside(async (place) => { await place.put(`${url}?here`, new Response("[]")); await place.put(`${url}?bytes`, new Response(some)); await place.put(`${url}?here`, new Response(which)); });
     }
   }, 250);
   const starts = () => begin(works % all_, 0, 0);
-  if (!again || !size) return starts();
+  if (self.name !== "again") return starts();
   aside(async (place) => {
     const [which, some] = await Promise.all([place.match(`${url}?here`), place.match(`${url}?bytes`)]);
     const kept = which && await which.json(), held = kept?.length && some && new Uint8Array(await some.arrayBuffer());
-    if (held?.length !== size) return;
+    if (!held?.length || (size && held.length !== size)) return;
+    size = held.length;
     bytes = held;
     here = kept;
     put = performance.now();
     went(called, "from before", all());
     tell();
-  }).then(() => { last = performance.now(); if (all() >= size) ends(); else if (here.length) next(); else starts(); });
+  }).then(() => { last = performance.now(); if (size && all() >= size) ends(); else if (here.length) next(); else starts(); });
 });
 /** A program of the page's, which lies here pressed with gzip. No server has to know that: it is unpressed here. */
 const program = async (name) => {
@@ -315,7 +316,7 @@ const code = program("machine.z"), reading = program("page.z").then((answer) => 
 code.catch(() => {});
 reading.catch(() => {});
 
-async function open({ base, name, key, sparing, again }) {
+async function open({ base, name, key, sparing }) {
   let reader, front = null, ahead = [];
   const begins = (bytes) => {
     if (front || !reader || !bytes.length || !(front = reader.open(key, bytes))) return;
@@ -324,7 +325,7 @@ async function open({ base, name, key, sparing, again }) {
     // One after another: the second is for what comes after the first look, and must not slow the first down.
     ahead = (head.first ?? []).map(({ pack }) => ({ size: pack.size, url: `${base}/packs/${pack.digest}` }));
     if (ahead.length) {
-      ahead[0].here = got(ahead[0].url, (_, size) => say("comes", { size, of: ahead[0].size }), ahead[0].size, again);
+      ahead[0].here = got(ahead[0].url, (_, size) => say("comes", { size, of: ahead[0].size }), ahead[0].size);
       ahead[0].here.catch(() => {});
     }
   };
@@ -423,14 +424,13 @@ async function open({ base, name, key, sparing, again }) {
   }
   const later = (async () => {
     for (let which = 1; which < ahead.length && !off; which++) {
-      ahead[which].here = got(ahead[which].url, null, ahead[which].size);
+      ahead[which].here = got(ahead[which].url, (_, size) => say("more", { size, of: ahead[which].size }), ahead[which].size);
       await give(which);
     }
   })().catch((error) => went("the second look", error.message));
-  // Nobody has to wait for it: what is missing comes piece by piece.
-  await Promise.race([later, new Promise((done) => setTimeout(done, 5000))]);
-  say("settled");
+  // Piece by piece, each waited for by itself, the same would take many times as long on a slow line.
   await later;
+  say("settled");
   // Then the rest, so that nothing holds the machine up any more, when the line is fast and the machine not too large.
   // Not from a place that shows one machine to everyone: that would pay for all of it with every visitor.
   if (sparing || line.pace < FAST || packs.whole > MOST || navigator.connection?.saveData) return;

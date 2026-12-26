@@ -27,6 +27,10 @@ function lacks() {
 }
 const lacking = lacks();
 
+/// Whether this visit was begun anew by the button: then what came of it before may lie aside.
+const anewed = !!sessionStorage.anew;
+delete sessionStorage.anew;
+
 /** The worker, which is begun anew when one of its files is lost on the way: then it never says that it is here. */
 let worker = { postMessage() {} }, here = false, opens = null;
 function begin(tries = 0) {
@@ -38,7 +42,7 @@ function begin(tries = 0) {
     notes.push(["another worker", Math.round(performance.now())]);
     kept(`worker.js?${tries + 1}`, "machine.js", "inside.js").then(() => begin(tries + 1));
   };
-  const one = worker = new Worker(new URL(`worker.js${tries ? `?${tries}` : ""}`, import.meta.url), { type: "module" });
+  const one = worker = new Worker(new URL(`worker.js${tries ? `?${tries}` : ""}`, import.meta.url), { type: "module", name: anewed ? "again" : "" });
   const late = setTimeout(again, Math.min(6000 * (tries + 1), 30000), "The page's own code does not come.");
   one.onmessage = ({ data }) => { here = true; clearTimeout(late); heard[data.what]?.(data); };
   one.onerror = (event) => { if (here) heard.failed({ why: event.message || "The page's own code failed." }); else setTimeout(again, 300, event.message || "The page's own code did not load."); };
@@ -94,12 +98,13 @@ function tell() {
   const piece = waits.piece ? now - waits.piece : 0, open = waits.start || !!site;
   // Many short waits one after another are a slow line as well.
   waits.stood += ((piece ? 1 : 0) - waits.stood) * 0.08;
-  const asks = piece > 0 || (waits.start && (!waits.of || waits.came < waits.of));
+  const asks = piece > 0 || !!waits.more || (waits.start && (!waits.of || waits.came < waits.of));
   const slow = piece > 1500 || (asks && open && now > 3000 && (waits.start || waits.stood > 0.4)), quiet = asks ? now - Math.max(waits.byte, waits.shown ?? 0) : 0;
   let words = "";
   if (slow) words = `${LINE}${waits.start && waits.of && waits.came < waits.of ? ` ${mib(waits.came)} of ${mib(waits.of)}` : ""}${quiet > 8000 ? ` Nothing has come for ${Math.round(quiet / 1000)} seconds.` : ""}`;
   else if (waits.start) words = waits.of && waits.came >= waits.of ? "The machine is here. Opening a shell in it…" : "Fetching the machine…";
   else if (site) words = "The machine is preparing its page…";
+  else if (waits.more && now - waits.more.since > 1500) words = `Your connection is slow, still fetching what its programs need first… ${mib(waits.more.size)} of ${mib(waits.more.of)}`;
   const again = quiet > 30000;
   box.hidden = !words;
   box.className = open ? "alone" : "";
@@ -322,6 +327,7 @@ const heard = {
     for (const part of parts) if (part.kind === "memory") $("mapped").textContent = `Each dot is 64 KiB of its ${mib(part.size)} of memory. Bright ones were fetched because the machine touched them.`;
   },
   byte: () => { waits.byte = performance.now(); },
+  more: ({ size, of }) => { waits.byte = performance.now(); waits.more = size < of ? { size, of, since: waits.more?.since ?? performance.now() } : null; },
   waits: (what) => { const now = performance.now();
     if (what.for) { waits.piece = now; if (now - (waits.ended ?? 0) > 1000) waits.byte = now; } else { waits.piece = 0; waits.ended = waits.byte = now; } },
   comes: ({ size, of }) => { waits.byte = performance.now(); waits.came = size; waits.of = of; $("fetched").textContent = mib(size); $("speed").textContent = `${Math.floor((size / of) * 100)} % of its start`; },
@@ -366,9 +372,7 @@ const heard = {
 if (!lacking.length) begin();
 window.ferry = { output, order, listening, asks, notes };
 delete sessionStorage.again;
-/// Whether this visit was begun anew by the button: then what came of it before may lie aside.
-const anewed = !!sessionStorage.anew;
-delete sessionStorage.anew;
+
 
 /** Buttons that do what a visitor could try first. */
 function tries(list) {
@@ -409,7 +413,7 @@ if (lacking.length) {
     $("about").hidden = false;
     tries(about.tries ?? []);
   }
-  if (name) order("open", { base, name, key: key ?? "", sparing: !!about, again: anewed });
+  if (name) order("open", { base, name, key: key ?? "", sparing: !!about });
   else {
     waits.start = false;
     $("name").textContent = "No machine in this address";
