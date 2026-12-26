@@ -109,4 +109,11 @@ if start four; then
   start five && { finish; [ $code = 0 ] && whole "$(of five)" "the next landing after that" || wrong "the next does not land: $(tail -3 /tmp/said | tr '\n' ' ')"; }
 fi
 nothing_left
+
+echo "5. all of it is here the moment it runs, from a folder of this computer"
+for n in 1 2 3 4 5; do
+  ferry land "$link" --as "at-once-$n" --early --json > /tmp/done.json 2> /tmp/said < /dev/null
+  if [ $? = 0 ]; then echo "  $(cat /tmp/done.json)"; whole "$(of "at-once-$n")" "number $n"; else wrong "it did not land: $(tail -3 /tmp/said | tr '\n' ' ')"; fi
+done
+nothing_left
 echo "$bad wrong"; [ "$bad" = 0 ]

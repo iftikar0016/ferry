@@ -17,7 +17,9 @@ use ferry_dock::memory::{Memory, Over};
 use ferry_dock::{Dock, Filled, Held, Runs, assets_file, processor, state};
 use ferry_store::Store;
 use serde::Serialize;
-use virtax::{Block, Bytes, Client, Machine, Most, Net, NetworkId, Point, Size, WhenItEnds, Worker};
+use virtax::{
+    Block, Bytes, Client, Machine, MachineId, Most, Net, NetworkId, Point, Size, WhenItEnds, Worker,
+};
 
 use crate::cluster::{self, Traces};
 use crate::say::{self, Progress};
@@ -210,7 +212,7 @@ impl Landing<'_> {
         say::step("an empty machine is in the dock");
         // It lives until the machine runs in virtax's own hands: then it is ended with everything it needed.
         let (state, assets, fetched, laid, runs) = if early {
-            let (state, assets, fetched, began, still, runs) = self.run_early(&dock, &held, state).await?;
+            let (state, assets, fetched, began, still, runs) = self.run_early(&dock, &held, &empty.id, state).await?;
             (state, assets, fetched, self.since.elapsed(), Some((began, still, runs)))
         } else {
             let (assets, fetched) = self.fill(&held).await?;
@@ -263,6 +265,7 @@ impl Landing<'_> {
         &self,
         dock: &Dock,
         held: &Held,
+        id: &MachineId,
         state: Vec<u8>,
     ) -> Result<(Vec<u8>, Option<(String, PathBuf)>, u64, Duration, Duration, Early)> {
         let carried = self.bill.part(PartKind::Memory, "").context("the bill names no memory")?;
@@ -335,6 +338,9 @@ impl Landing<'_> {
         };
         anyhow::ensure!(arriving.is_whole(), "not all of its memory has arrived");
         say::step("all of it is here");
+        // Over a fast line that is before the cluster has heard that the machine runs, and it captures none that does not.
+        // Until then the machine runs on.
+        cluster::running(self.client, id, STARTING).await?;
         let still = self.since.elapsed();
         let state = runs.hold().await?;
         say::step("held still");
