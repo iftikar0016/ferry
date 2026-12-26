@@ -131,7 +131,7 @@ async fn visit(record: &mut Record, listener: &TcpListener, mut sends: Sends, mu
                 record.now(Step::Over, format!("{} has nothing at its old place any more", record.name))?;
                 return Ok(());
             }
-            (Old::Over | Old::Last | Old::Carrier { .. }, _) => bail!("the old server says something out of turn"),
+            (Old::Over | Old::Last { .. } | Old::Carrier { .. }, _) => bail!("the old server says something out of turn"),
         }
     }
 }
@@ -231,12 +231,24 @@ async fn receive(
         let last = last(sends, reads).await;
         let laid = tokio::task::block_in_place(|| laying.end(last.is_ok()));
         // What broke a connection says more than that it broke.
-        let state = match (last, laid) {
-            (Ok(state), Ok(())) => state,
+        let (state, proof) = match (last, laid) {
+            (Ok(last), Ok(())) => last,
             (_, Err(error)) | (Err(error), Ok(())) => return Err(error),
         };
         trial::at("new-came", &record.line());
         let place = Arc::into_inner(place).context("somebody still lays pages")?;
+        let proof = proof.as_slice();
+        if let [memory, disks @ ..] = proof {
+            tokio::task::block_in_place(|| -> Result<()> {
+                ensure!(place.memory.fingerprint()? == *memory, "the memory did not come as it was");
+                for (disk, was) in place.disks.iter().zip(disks) {
+                    let is = disk.lock().map_err(|_| anyhow!("a thread that wrote the disk died"))?.fingerprint()?;
+                    ensure!(is == *was, "a disk did not come as it was");
+                }
+                Ok(())
+            })?;
+            record.say(format!("proved: the memory and {} disk came byte for byte", disks.len()));
+        }
         for disk in place.disks {
             disk.into_inner().map_err(|_| anyhow!("a thread that wrote the disk died"))?.close().await?;
         }
@@ -424,12 +436,12 @@ impl Place {
 }
 
 /// Waits for the old server's last word on the machine, and says meanwhile that somebody is here.
-async fn last(sends: &mut Sends, reads: &mut Reads) -> Result<Vec<u8>> {
+async fn last(sends: &mut Sends, reads: &mut Reads) -> Result<(Vec<u8>, Vec<String>)> {
     tokio::task::block_in_place(|| {
         loop {
             match reads.words()? {
                 Old::Alive => sends.say(&New::Alive)?,
-                Old::Last => return reads.whole(Kind::State),
+                Old::Last { proof } => return Ok((reads.whole(Kind::State)?, proof)),
                 Old::Stay => bail!("the old server keeps the machine"),
                 _ => bail!("the old server says something out of turn"),
             }

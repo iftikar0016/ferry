@@ -259,9 +259,18 @@ async fn moves(record: &mut Record, client: &Client) -> Result<()> {
     let last = tokio::task::block_in_place(|| changes(&carriers, round + 1, &memory, &mut follows))?;
     say::step(&format!("its last changes are there: {}", say::size(last)));
     trial::at("old-sent", &record.line());
+    let mut proof = Vec::new();
+    // For tests: it is held still for longer, and both servers compare all of it.
+    if std::env::var_os("FERRY_PROVE").is_some() {
+        let _beats = Heart::beats(&talk);
+        proof = fingerprints(client, &machine, &here, record, &memory, &follows).await?;
+    }
     tokio::task::block_in_place(|| {
         let (sends, reads) = &mut *locked(&talk);
-        sends.say(&Old::Last)?;
+        if !proof.is_empty() {
+            reads.patience(Duration::from_secs(120))?;
+        }
+        sends.say(&Old::Last { proof })?;
         sends.whole(Kind::State, &state)?;
         sends.flush()?;
         trial::at("old-given", &record.line());
@@ -290,6 +299,32 @@ async fn moves(record: &mut Record, client: &Client) -> Result<()> {
     }
     drop(carriers);
     Ok(())
+}
+
+/// The fingerprints of the memory and the disks of the machine, which is paused: its disks as virtax itself copies them.
+async fn fingerprints(
+    client: &Client,
+    machine: &Machine,
+    here: &virtax::Worker,
+    record: &Record,
+    memory: &Memory,
+    follows: &[(String, Follow)],
+) -> Result<Vec<String>> {
+    let mut all = vec![tokio::task::block_in_place(|| memory.fingerprint())?];
+    let mut dock = Dock::open().await?;
+    let mut traces = Traces::new(client);
+    let (_, held) = copy(client, machine, here, &mut dock, &mut traces, record).await?;
+    for (name, _) in follows {
+        let volume = held.disks.iter().find(|(disk, _)| disk == name).with_context(|| format!("the copy has no disk {name}"))?;
+        let mut disk = Storage::here()?.attach(&volume.1, name).await?;
+        all.push(tokio::task::block_in_place(|| disk.fingerprint())?);
+        disk.close().await?;
+    }
+    traces.remove_machines().await?;
+    dock.emptied().await;
+    drop(dock);
+    traces.remove().await?;
+    Ok(all)
 }
 
 fn ran(record: &mut Record) -> Result<()> {

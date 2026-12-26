@@ -61,8 +61,9 @@ pub enum Old {
     Offer(Box<Offer>),
     /// The first on a connection that carries the machine.
     Carrier { number: usize },
-    /// All of the machine was sent, and it is held still. The state it goes on with follows.
-    Last,
+    /// All of the machine was sent, and it is held still. The state it goes on with follows. For tests, `proof` holds the
+    /// fingerprints of its memory and of its disks.
+    Last { proof: Vec<String> },
     /// The machine is the new server's from now on: it goes on there.
     Go,
     /// The move does not happen.

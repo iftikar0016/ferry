@@ -7,6 +7,7 @@ use std::fs::{File, OpenOptions};
 use std::os::fd::AsRawFd as _;
 
 use anyhow::{Context as _, Result, bail, ensure};
+use sha2::Digest as _;
 
 const DEVICE: &str = "/dev/virtax-control";
 /// The module's pages.
@@ -500,6 +501,24 @@ impl Memory {
             }
             Ok(differed)
         })
+    }
+
+    /// A fingerprint of all of it: two memories have the same only when every byte is the same.
+    ///
+    /// # Errors
+    ///
+    /// When the module refuses.
+    pub fn fingerprint(&self) -> Result<String> {
+        let parts = std::sync::Mutex::new(std::collections::BTreeMap::new());
+        self.each_part(|from, size, buffer| {
+            self.read(from, &mut buffer[..size])?;
+            let hash = sha2::Sha256::digest(&buffer[..size]);
+            parts.lock().map_err(|_| anyhow::anyhow!("a thread died"))?.insert(from, hash);
+            Ok(0)
+        })?;
+        let mut all = sha2::Sha256::new();
+        parts.into_inner().map_err(|_| anyhow::anyhow!("a thread died"))?.values().for_each(|hash| all.update(hash));
+        Ok(all.finalize().iter().map(|byte| format!("{byte:02x}")).collect())
     }
 
     /// Does `work` for every part of it, several at once, with room for two parts, and answers the sum.

@@ -362,6 +362,21 @@ impl Disk {
         Ok(())
     }
 
+    /// A fingerprint of all of it.
+    ///
+    /// # Errors
+    ///
+    /// When the disk answers with an error.
+    pub fn fingerprint(&mut self) -> Result<String> {
+        let (mut all, mut buffer) = (Sha256::new(), vec![0; DEPTH * LARGEST]);
+        for at in (0..self.size).step_by(DEPTH * LARGEST) {
+            let part = &mut buffer[..(DEPTH * LARGEST).min(usize::try_from(self.size - at)?)];
+            self.read(at, part)?;
+            all.update(&part);
+        }
+        Ok(all.finalize().iter().map(|byte| format!("{byte:02x}")).collect())
+    }
+
     /// Makes `size` bytes from `at` on zeros, whole sectors.
     ///
     /// # Errors

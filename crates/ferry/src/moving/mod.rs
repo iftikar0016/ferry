@@ -245,7 +245,7 @@ fn begin(record: &Record) -> Result<()> {
     for property in ["Restart=on-failure", "RestartSec=50ms", "StartLimitIntervalSec=0", "Type=exec"] {
         command.args(["-p", property]);
     }
-    for kept in ["FERRY_STEPS", "FERRY_MOVES", "FERRY_TRIAL"] {
+    for kept in ["FERRY_STEPS", "FERRY_MOVES", "FERRY_TRIAL", "FERRY_PROVE"] {
         if let Ok(value) = std::env::var(kept) {
             command.arg(format!("--setenv={kept}={value}"));
         }
