@@ -16,6 +16,8 @@ using namespace ferry;
 namespace {
 std::vector<u8> saved;
 std::vector<std::unique_ptr<Part>> parts;
+/// The same parts, wherever they have gone once the machine runs.
+std::vector<Part *> every;
 std::vector<std::string> names;
 State state;
 }  // namespace
@@ -40,14 +42,15 @@ EMSCRIPTEN_KEEPALIVE bool ferry_part(double size, const char *name, u32 length) 
     whole = reinterpret_cast<u8 *>((reinterpret_cast<uintptr_t>(whole) + 4095) & ~uintptr_t(4095));
   }
   parts.push_back(std::make_unique<Part>(number, u64(size), whole));
+  every.push_back(parts.back().get());
   names.emplace_back(name, length);
   return true;
 }
 
 EMSCRIPTEN_KEEPALIVE void ferry_missing(u32 part, u32 piece) { parts[part]->miss(piece); }
 
-/// A page that came ahead of its piece.
-EMSCRIPTEN_KEEPALIVE void ferry_give(u32 part, u32 page, const u8 *bytes) { parts[part]->give(page, bytes); }
+/// A page that came ahead of its piece, before the machine started or after. Answers whether it was still missing.
+EMSCRIPTEN_KEEPALIVE bool ferry_give(u32 part, u32 page, const u8 *bytes) { return every[part]->give(page, bytes); }
 
 /// Follows the host's clock, or counts instructions alone, so that every run is the same.
 EMSCRIPTEN_KEEPALIVE void ferry_steady() { machine_clock.follows = false; }

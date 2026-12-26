@@ -33,12 +33,13 @@ u8 *Part::place(u32 piece, bool makes) {
   return pieces_[piece];
 }
 
-void Part::give(u32 page, const u8 *bytes) {
+bool Part::give(u32 page, const u8 *bytes) {
   u32 piece = page / 16;
   u16 bit = u16(1 << page % 16);
-  if (piece >= missing_.size() || !(missing_[piece] & bit)) return;
+  if (piece >= missing_.size() || !(missing_[piece] & bit)) return false;
   memcpy(place(piece, true) + page % 16 * PAGE, bytes, PAGE);
   missing_[piece] &= u16(~bit);
+  return true;
 }
 
 /// Brings a page that is missing, and with it what else is missing of its piece.

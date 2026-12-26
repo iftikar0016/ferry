@@ -25,6 +25,9 @@ async function visit(number) {
       await run(`${inside}.querySelector("[data-what]").click()`);
       await until("order of mine", `return !!${inside}?.querySelector("tr.you")`);
       if (number === 1) await picture("shop");
+      const ahead = await run(`return ferry.notes.filter(([what]) => what === "pages given ahead").map(([, many]) => many)`);
+      if (number === 1) console.log("   pages given ahead:", ahead.join(" and "));
+      if (ahead.length < 2 || ahead.includes(0)) throw new Error(`what was learned did not reach the machine: ${ahead}`);
       await press("See what runs");
       await until("answer to ps", `return /MainThread} node/.test(${SHELL})`);
       if (number === 1) {

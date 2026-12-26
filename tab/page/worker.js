@@ -162,7 +162,8 @@ const got = async (url, came, tries = 5) => {
       if (done) break;
       comes();
       parts.push(value);
-      came?.(parts, size += value.length);
+      size += value.length;
+      came?.(parts, size);
     }
     measured(size, performance.now() - since);
     went(called, "here", size);
@@ -277,14 +278,16 @@ async function open({ base, name, key, sparing }) {
   const give = async (which) => {
     const sealed = await ahead[which].here, room = machine._ferry_room(PAGE);
     packs.fetched += sealed.length;
+    let given = 0;
     for (const { part, page, bytes } of reader.first(which, sealed)) {
       if (part === saved.index) { state.set(bytes.subarray(0, state.length - page * PAGE), page * PAGE); continue; }
       const number = numbers.get(part);
       machine.HEAPU8.set(bytes, room);
-      machine._ferry_give(number, page, room);
+      if (machine._ferry_give(number, page, room)) given++;
       touched.push(number, page >> 4);
     }
     machine._ferry_free(room);
+    went("pages given ahead", given);
   };
   went("made");
   if (ahead.length) await give(0);
@@ -310,7 +313,7 @@ async function open({ base, name, key, sparing }) {
       ahead[which].here = got(ahead[which].url);
       await give(which);
     }
-  })().catch(() => {});
+  })().catch((error) => went("the second look", error.message));
   // Nobody has to wait for it: what is missing comes piece by piece.
   await Promise.race([later, new Promise((done) => setTimeout(done, 5000))]);
   say("settled");

@@ -19,7 +19,7 @@ class Part {
   Part(u32 number, u64 size, u8 *whole);
   void miss(u32 piece);
   /// Puts one page here, unless it is here already.
-  void give(u32 page, const u8 *bytes);
+  bool give(u32 page, const u8 *bytes);
   void read(u64 at, u8 *into, u64 size);
   void write(u64 at, const u8 *from, u64 size);
   u64 size() const { return size_; }
