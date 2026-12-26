@@ -524,6 +524,7 @@ double processors_run(double milliseconds) {
   until = host_now() + milliseconds;
   bx_pc_system.kill_bochs_request = 0;
   if (powered_off) return -1;
+  board_goes_on();
   BX_CPU(0)->cpu_loop();
   if (powered_off) return -1;
   if (BX_CPU(0)->activity_state == BX_CPU_C::BX_ACTIVITY_STATE_ACTIVE) return 0;

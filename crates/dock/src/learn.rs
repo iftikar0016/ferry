@@ -152,8 +152,8 @@ pub async fn learn(
         std::thread::spawn(move || hear(hears, &line, sources, &told))
     };
     // What the machine cannot do, such as open a shell it has not, is no reason to forget what it did.
-    let mut asked = Vec::new();
-    let looked = timeout(most, look_around(line.clone(), stream, &visits, &mut asked)).await;
+    let (mut asked, mut now) = (Vec::new(), String::new());
+    let looked = timeout(most, look_around(line.clone(), stream, &visits, &mut asked, &mut now)).await;
     let said = line.say(END, 0, 0, &[]);
     let learned = timeout(Duration::from_secs(10), tokio::task::spawn_blocking(move || reader.join())).await;
     let _ = ours.shutdown(Shutdown::Both);
@@ -165,7 +165,7 @@ pub async fn learn(
     let trouble = match looked {
         Ok(Ok(())) => None,
         Ok(Err(error)) => Some(format!("{error:#}")),
-        Err(_) => Some(format!("it was not done after {} s", most.as_secs())),
+        Err(_) => Some(format!("it was not done after {} s, still waiting for {now}", most.as_secs())),
     };
     Ok(Learned { trouble, asked, ..learned })
 }
@@ -231,7 +231,9 @@ async fn look_around(
     stream: mpsc::UnboundedReceiver<(u32, Vec<u8>)>,
     visits: &[(u16, String)],
     asked: &mut Vec<String>,
+    now: &mut String,
 ) -> Result<()> {
+    "its init".clone_into(now);
     let mut init = InitClient::new(connect(line.clone(), stream).await?);
     let (types, typed) = mpsc::channel(4);
     let shell = ExecRequest {
@@ -240,15 +242,18 @@ async fn look_around(
         terminal: Some(Terminal { columns: 120, rows: 36 }),
         typed: None,
     };
+    "its shell".clone_into(now);
     types.send(shell).await?;
     // A page learns how large its terminal is as it opens the shell.
     types.send(typed_in(Says::Resize(Terminal { columns: 137, rows: 41 }))).await?;
     let mut shell = init.exec(ReceiverStream::new(typed)).await?.into_inner();
     until_quiet(&mut shell).await;
     line.say(MARK, 0, 0, &[])?;
+    "what it listens at".clone_into(now);
     let first = listening(&mut init).await?.into_iter().take(4).map(|port| (port, "/".to_owned()));
     // Twice: a program does its rarer chores, such as clearing up its memory, only every so often.
     for (port, path) in first.chain(visits.iter().chain(visits).cloned()) {
+        *now = format!("port {port}");
         let since = Instant::now();
         let how = match timeout(ANSWERS, web_page(&mut init, port, &path)).await {
             Ok(Ok(size)) => format!("answered with {size} bytes"),
@@ -258,6 +263,7 @@ async fn look_around(
         asked.push(format!("port {port} {how} after {:.1} s, asked for {path}", since.elapsed().as_secs_f64()));
     }
     for line in ["ls /\r", "ps\r"] {
+        *now = format!("its shell, after {}", line.trim());
         types.send(typed_in(Says::Chunk(Chunk { bytes: line.into() }))).await?;
         until_quiet(&mut shell).await;
     }

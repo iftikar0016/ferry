@@ -169,6 +169,13 @@ struct Virtio {
   u8 space[4096] = {};
   u32 msix = 0;
   std::deque<std::vector<u8>> frames;
+  /// The machine was told that its old connections are gone. When it reads that, it drops every connection it has, without
+  /// a word to us. So a new one must not reach it before: what comes for it is held back until the machine gives the
+  /// buffer of that message back. `gave` is how many such buffers it had given until then, `had` how many milliseconds it
+  /// has had since, and `last` when that was counted.
+  bool resets = false;
+  u16 gave = 0;
+  double had = 0, last = 0;
 
   u32 word(u32 at) const { u32 v; memcpy(&v, space + at, 4); return v; }
   u64 bar() const { return u64(word(0x14)) << 32 | (word(0x10) & ~15u); }
@@ -322,7 +329,7 @@ struct Virtio {
     u32 count = 0;
     if (is.kind == NET && number % 2 == 0) { receive(); return; }
     if (is.kind == VSOCK && number == 0) { receive(); return; }
-    if (is.kind == VSOCK && number == 2) return;
+    if (is.kind == VSOCK && number == 2) { receive(); return; }
     std::vector<std::vector<u8>> came;
     do {
       while (next(q, head, buffers)) {
@@ -349,8 +356,16 @@ struct Virtio {
     if (!next(q, head, buffers) || buffers.empty()) return;
     ram.put<u32>(buffers[0].at, 0);
     done(q, head, 4);
-    listen(q);
+    resets = true, gave = ram.get<u16>(q.avail + 2), had = 0, last = host_now();
+    // It says so when it gives the buffer back.
+    if (is.driver_features & (1ull << 29)) ram.put<u16>(q.used + 4 + 8 * q.size, gave);
     tell(q, 1);
+  }
+
+  /// Whether what comes for the machine is still held back.
+  bool holds() {
+    if (resets && ram.get<u16>(is.queues[2].avail + 2) != gave) resets = false;
+    return resets;
   }
 
   u32 block(const std::vector<Buffer> &buffers) {
@@ -410,7 +425,7 @@ struct Virtio {
   }
 
   void receive() {
-    if (is.queues.empty()) return;
+    if (is.queues.empty() || holds()) return;
     Queue &q = is.queues[0];
     u32 count = 0;
     std::vector<Buffer> buffers;
@@ -609,6 +624,17 @@ void board_look() {
   char words[200];
   snprintf(words, sizeof words, "serial: enable %x line %x modem %x sent %d waiting %zu; pin 4 %llx levels %x", serial.enable, serial.line, serial.modem, serial.sent, serial.in.size(), (unsigned long long)redirections[4], levels);
   host_note(words);
+}
+
+void board_goes_on() {
+  Virtio *device = vsock();
+  if (!device || !device->resets) return;
+  // A machine that has not read it after ten seconds never will. Then the connection is worth a try all the same. Where a
+  // slice took long, it was a piece of the machine that was waited for, which says nothing about the machine.
+  double now = host_now();
+  device->had += std::min(now - device->last, 250.0), device->last = now;
+  if (device->had > 10000) device->resets = false;
+  if (!device->holds()) device->receive();
 }
 
 void serial_typed(u8 byte) {
