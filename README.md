@@ -134,19 +134,21 @@ Over 60 Mbit/s ([`proof/early.sh`](proof/early.sh)), a machine with 167 MB to fe
 
 **The whole way**, in one cluster each of 0.1.20 and 0.1.21, by [`proof/round.sh`](proof/round.sh): installed by its installer, a machine made ready, pushed five times while it ran, landed five times, pushed on from where it had landed and landed again; then paused, hibernated and woken, captured, stopped and started like any other; and Ferry removed again, with nothing of it left.
 
-**In a tab.** From one push, 119 everyday commands ran on the server and in the same machine open in real Chrome 159 ([`commands.yml`](.github/workflows/commands.yml)): text tools, archives, gcc and g++, git, Python, Perl, Node, OpenSSL. So did 19 for Postgres, with a client selling in it all the while. All 138 gave the same output, letter for letter, and ended the same way. That was run five times, twice with machines from Intel servers and three times from AMD. And they last: a Node and a Postgres machine each stayed open in real Chrome for 12 minutes, went on counting and selling, and their kernels had nothing to complain of. Longer times are tested faster than the clock: six machines lived an hour each in a time-lapse ([`tab/test/long.mjs`](tab/test/long.mjs), the tab's code run in Node) without a word from their kernels. The tab runs about 185 million instructions a second on an Apple M6 (in Node 26, whose engine is Chrome's).
+**In a tab.** From one push, 119 everyday commands ran on the server and in the same machine open in real Chrome 159 ([`commands.yml`](.github/workflows/commands.yml)): text tools, archives, gcc and g++, git, Python, Perl, Node, OpenSSL. So did 19 for Postgres, with a client selling in it all the while. All 138 gave the same output, letter for letter, and ended the same way. That was run seven times, twice with machines from Intel servers and five times from AMD. And they last: five times a Node and a Postgres machine each stayed open in real Chrome for 12 minutes, went on counting and selling, and their kernels had nothing to complain of. Longer times are tested faster than the clock: ten machines lived an hour each in a time-lapse ([`tab/test/long.mjs`](tab/test/long.mjs), the tab's code run in Node) without a word from their kernels. The tab runs about 185 million instructions a second on an Apple M6 (in Node 26, whose engine is Chrome's).
 
 **The public demo** ([`browsers.yml`](.github/workflows/browsers.yml)), at its real address on GitHub Pages, each time in a browser that had nothing of it:
 
 | | Visits that went well | Shell open after | Its shop open after |
 |---|---|---|---|
-| Chrome | 10 of 10 | 0.8 to 1.2 s, the first 2.7 s | 1.5 to 1.8 s, the first 4.5 s |
-| Chrome as on a phone | 10 of 10 | 0.6 to 1 s, the first 1.9 s | 1.1 to 1.6 s, the first 2.6 s |
-| Firefox | 90 of 90 | 0.8 to 2.7 s, one 3.7 s | 1.9 to 2.4 s, the first 5.7 s |
-| Safari | 10 of 10 | 1 to 1.5 s, the first 4 s | 1.7 to 2.8 s, the first 4.9 s |
-| Safari on an iPhone, in Apple's simulator | 10 of 10 | 2.2 to 7.8 s, the first 14.5 s | 3 to 9.1 s, the first 40.6 s |
+| Chrome | 10 of 10 | 0.6 to 0.7 s, the first 1.7 s | 1.2 to 1.3 s, the first 2.7 s |
+| Chrome as on a phone | 10 of 10 | 0.8 to 1 s | 1.4 to 1.7 s |
+| Firefox | 30 of 30 | 1.1 to 3.7 s, one 6.1 s | 2 to 2.9 s in the 10 where it was timed |
+| Safari | 10 of 10 | 1.1 to 1.8 s, the first 3.2 s | 1.9 to 2.7 s, the first 4.1 s |
+| Safari on an iPhone, in Apple's simulator | 10 of 10 | 1.9 to 4.1 s, the first 39 s | 2.7 to 9.1 s, the first 45 s |
 
-Those browsers ran on GitHub's computers, close to the host. From a home line far away, with a wait of about 90 ms, the shell was open after 1.8 to 2.9 s and the shop after 3.1 to 4.5 s; on the very first visit, when the host's cache was still empty, after 7.7 and 17.7 s. A visit fetches about 10 MB of 152.
+Those browsers ran on GitHub's computers, close to the host. The first iPhone visit was slow because the simulator had only just started: the page had come after 0.2 s and stood still for 28. From a home line far away that gave 4 to 10 Mbit/s that hour, 10 of 10 visits in Chromium went well: the shell was open after 1.7 to 6.6 s and the shop after 3.4 to 7.9 s. When the host's cache is empty, the first visit takes longer: up to 25 s until the shop. A visit fetches about 10 MB of 152.
+
+The same page was opened on hosts that fail on purpose ([`tab/test/host.mjs`](tab/test/host.mjs)). With one answer in five broken off in the middle, 25 of 25 visits each in Chrome and Safari went well, and 24 of 25 in Firefox, where one file broke off five times in a row and the page said that it could not go on. In the iPhone simulator 15 of 15 went well.
 
 Known and not explained: in one of more than a hundred visits in the iPhone simulator, on a computer that was overloaded, the shop's own program died inside the machine. We could not make it happen again. Loading the page anew starts the machine as it was taken.
 
