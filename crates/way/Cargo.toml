@@ -1,0 +1,16 @@
+[package]
+name = "ferry-way"
+description = "The line between two servers, and a moved machine's packets on it"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+aya.workspace = true
+defguard_wireguard_rs.workspace = true
+
+[lints]
+workspace = true

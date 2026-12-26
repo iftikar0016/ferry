@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/bill", "crates/store", "crates/dock", "crates/ferry", "crates/page"]
+members = ["crates/bill", "crates/store", "crates/dock", "crates/way", "crates/ferry", "crates/page"]
 # The page is built for browsers, apart from the rest.
 default-members = ["crates/ferry"]
 
@@ -13,14 +13,17 @@ repository = "https://github.com/iftikar0016/ferry"
 
 [workspace.dependencies]
 anyhow = "1"
+aya = "0.13"
 base64 = "0.22"
 blake3 = "1"
 chacha20poly1305 = { version = "0.10", default-features = false, features = ["alloc"] }
 crc32c = "0.6"
 clap = { version = "4", features = ["derive"] }
+defguard_wireguard_rs = "0.7"
 ferry-bill = { path = "crates/bill" }
 ferry-dock = { path = "crates/dock" }
 ferry-store = { path = "crates/store" }
+ferry-way = { path = "crates/way" }
 getrandom = "0.3"
 http = "1"
 http-body-util = "0.1"
