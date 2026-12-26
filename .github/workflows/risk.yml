@@ -15,7 +15,7 @@ jobs:
         with: { name: ferry, path: ferry, retention-days: 3 }
   two:
     needs: build
-    strategy: { fail-fast: false, matrix: { me: [old, new], how: [forward, nothing], n: [1, 2] } }
+    strategy: { fail-fast: false, matrix: { me: [old, new], how: [forward], n: [1, 2, 3] } }
     runs-on: ubuntu-26.04
     timeout-minutes: 35
     env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}", ME: "${{ matrix.me }}-${{ matrix.how }}-${{ matrix.n }}", OTHER: "${{ matrix.me == 'old' && 'new' || 'old' }}-${{ matrix.how }}-${{ matrix.n }}" }
@@ -25,7 +25,7 @@ jobs:
         with: { name: ferry, path: /tmp/new }
       - run: |
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /usr/share/swift /opt/hostedtoolcache/CodeQL /usr/local/.ghcup /opt/microsoft /opt/google &
-          sudo apt-get install -y -qq wireguard-tools clang libbpf-dev bc iperf3 > /dev/null 2>&1; (umask 077; sudo sh -c 'wg genkey > /etc/wireguard/key'); echo "MORE={\"key\":\"$(sudo cat /etc/wireguard/key | wg pubkey)\"}" >> "$GITHUB_ENV"
+          sudo apt-get install -y -qq wireguard-tools clang libbpf-dev bc iperf3 tcpdump > /dev/null 2>&1; (umask 077; sudo sh -c 'wg genkey > /etc/wireguard/key'); echo "MORE={\"key\":\"$(sudo cat /etc/wireguard/key | wg pubkey)\"}" >> "$GITHUB_ENV"
           grep -m1 'model name' /proc/cpuinfo; uname -r; curl -s https://ipinfo.io/json | jq -c '{city}'; proof/move/lay.sh; CARD=out0 ADDR=198.51.100.1 proof/cluster.sh latest 2>&1 | tail -3
           curl -fsSL https://github.com/${{ github.repository }}/releases/latest/download/install.sh | sudo sh; sudo install -m 755 /tmp/new/ferry /usr/local/bin/ferry; wait
       - run: (python3 -u proof/move/meet.py "$ME" "$OTHER" 41641 > /tmp/meet.log 2>&1; echo "ended with $?" >> /tmp/meet.log) & for i in $(seq 60); do [ -e /tmp/ready ] && break; sleep 1; done

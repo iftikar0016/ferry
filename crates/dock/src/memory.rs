@@ -39,6 +39,18 @@ struct Write {
 }
 
 #[repr(C)]
+struct Written {
+    region: Name,
+    runs: u64,
+    capacity: u64,
+    count: u64,
+    from: u64,
+    next: u64,
+    failure: u32,
+    reserved: u32,
+}
+
+#[repr(C)]
 #[derive(Clone, Copy)]
 struct Listed {
     region: Name,
@@ -123,6 +135,7 @@ const PART: usize = 4 << 20;
 nix::ioctl_readwrite!(import_layer, b'x', 1, Import);
 nix::ioctl_readwrite!(create_region, b'x', 2, Create);
 nix::ioctl_readwrite!(map_region, b'x', 4, Map);
+nix::ioctl_readwrite!(written_pages, b'x', 6, Written);
 nix::ioctl_readwrite!(holds_layer, b'x', 8, Holds);
 nix::ioctl_readwrite!(remove_region, b'x', 9, Named);
 nix::ioctl_readwrite!(forget_layer, b'x', 10, Named);
@@ -373,6 +386,40 @@ impl Memory {
             into[begin..begin + usize::try_from(run.size)?].fill(0);
         }
         Ok(())
+    }
+
+    /// Where the machine has written since this was asked last: runs of a start and a size. It may run on meanwhile. A page
+    /// that it writes after this answer, also while the page is being read, is told by the next. Virtax's own move asks
+    /// the same; it begins with a full copy, as ferry's does, so neither takes anything from the other.
+    ///
+    /// # Errors
+    ///
+    /// When the module refuses. What it was about to tell is lost then: the copy has to begin anew.
+    pub fn written(&self) -> Result<Vec<(u64, u64)>> {
+        let (mut all, mut from) = (Vec::new(), 0);
+        loop {
+            let mut runs = vec![Pages::default(); 1 << 14];
+            let mut asked = Written {
+                region: self.region,
+                runs: runs.as_mut_ptr() as u64,
+                capacity: runs.len() as u64,
+                count: 0,
+                from,
+                next: 0,
+                failure: 0,
+                reserved: 0,
+            };
+            // SAFETY: the module writes at most `capacity` runs where `runs` points, which outlives the call.
+            unsafe { written_pages(self.module.as_raw_fd(), &mut asked) }
+                .context("virtax's kernel module does not say what the machine wrote")?;
+            ensure!(asked.failure == 0, "it is not said what the machine wrote: {}", refused(asked.failure));
+            runs.truncate(usize::try_from(asked.count)?);
+            all.extend(runs.into_iter().map(|run| (run.from, run.size)));
+            if asked.next == u64::MAX {
+                return Ok(all);
+            }
+            from = asked.next;
+        }
     }
 
     /// Lays whole pages from `from` on, in a memory no monitor has taken. Pages of zeros are left out where nothing

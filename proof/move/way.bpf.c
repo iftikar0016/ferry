@@ -30,6 +30,9 @@ static __always_inline int see(struct __sk_buff *skb, __u32 from, int out, struc
   if (ip.protocol == IPPROTO_TCP) { __u8 flags; if (!bpf_skb_load_bytes(skb, l4 + 13, &flags, 1)) s->opens = (flags & 0x12) == 0x02; }
   return 1;
 }
+/** Has the headers lie in the packet's first piece, as they do in what comes from a machine: virtax's programs read them there
+ * and nowhere else, and what comes out of a tunnel may have them in a later piece. */
+static __always_inline void headers_first(struct __sk_buff *skb) { bpf_skb_pull_data(skb, skb->len < 128 ? skb->len : 128); }
 /** At the old port, what comes for the machine: it goes after it. */
 SEC("tcx/egress") int old_port(struct __sk_buff *skb) {
   struct where *w = at(); if (!w || skb->protocol != bpf_htons(ETH_P_IP)) return TCX_NEXT;
@@ -38,14 +41,14 @@ SEC("tcx/egress") int old_port(struct __sk_buff *skb) {
 /** At the old end of the line, what the machine answers: it enters the old port as if the machine still sat there. */
 SEC("tcx/ingress") int old_line(struct __sk_buff *skb) {
   struct where *w = at(); struct seen s; if (!w || skb->protocol != bpf_htons(ETH_P_IP) || !see(skb, ETH_HLEN, 1, &s) || s.source != w->address) return TCX_NEXT;
-  count(1); return bpf_redirect(w->port, BPF_F_INGRESS);
+  headers_first(skb); count(1); return bpf_redirect(w->port, BPF_F_INGRESS);
 }
 /** At the new end of the line. */
 SEC("tcx/ingress") int new_line(struct __sk_buff *skb) {
   struct where *w = at(); struct seen s; if (!w || skb->protocol != bpf_htons(ETH_P_IP) || !see(skb, ETH_HLEN, 0, &s) || s.target != w->address) return TCX_NEXT;
   if (!w->port) { count(2); return TCX_DROP; }
   __u32 way = BY_THE_OLD; bpf_map_update_elem(&ways, &s.flow, &way, BPF_ANY);
-  skb->mark = FROM_THE_OLD; count(3); return bpf_redirect(w->port, 0);
+  headers_first(skb); skb->mark = FROM_THE_OLD; count(3); return bpf_redirect(w->port, 0);
 }
 /** What reaches the machine at its new port by the new cluster itself. */
 SEC("tcx/egress") int new_port_in(struct __sk_buff *skb) {

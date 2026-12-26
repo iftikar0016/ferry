@@ -17,7 +17,17 @@ static void hang(const char *name, int device) {
   struct bpf_program *p = bpf_object__find_program_by_name(all, name); LIBBPF_OPTS(bpf_tcx_opts, first, .flags = BPF_F_BEFORE);
   struct bpf_link *l = bpf_program__attach_tcx(p, device, &first); printf("%s at %d: %s\n", name, device, l ? "there" : "NOT THERE"); if (!l) exit(1); fflush(stdout);
 }
+/** What virtax's own programs have dropped so far, by their number for the reason. */
+static int drops(void) {
+  __u32 id = 0; int cpus = libbpf_num_possible_cpus(); static __u64 each[1024];
+  while (!bpf_map_get_next_id(id, &id)) {
+    int fd = bpf_map_get_fd_by_id(id); struct bpf_map_info is = {}; __u32 size = sizeof is; if (fd < 0) continue;
+    if (!bpf_map_get_info_by_fd(fd, &is, &size) && !strcmp(is.name, "VIRTAX_DROPS")) { printf("virtax's drops, reason:count"); for (__u32 k = 0; k < 32; k++) { __u64 sum = 0; if (bpf_map_lookup_elem(fd, &k, each)) continue; for (int c = 0; c < cpus; c++) sum += each[c]; if (sum) printf(" %u:%llu", k, sum); } printf("\n"); }
+    close(fd);
+  } return 0;
+}
 int main(int n, char **v) {
+  if (!strcmp(v[1], "drops")) return drops();
   int old = !strcmp(v[1], "old"); struct where w = { .line = if_nametoindex(v[2]), .grace = 1 }; __u32 zero = 0; char seen[8192] = " ";
   inet_pton(AF_INET, v[4], &w.address);
   all = bpf_object__open_file(v[5], NULL); if (!all || bpf_object__load(all)) return 1;
