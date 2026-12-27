@@ -42,6 +42,7 @@ name = "ingress-0"
 ssh = "me@198.51.100.1"
 at = "198.51.100.11"
 addresses = ["198.51.100.11"]
+edge = ["$(c on 'ip -4 route get 1.1.1.1' | grep -oE 'dev [^ ]+' | cut -d' ' -f2)"]
 X
   c on 'cd ~/virtax; r=https://storage.googleapis.com/virtax-releases; curl -fsSL -o virtax-install $r/latest/virtax-install-linux-x86_64 && chmod +x virtax-install && ./virtax-install up cluster.toml > up.log 2>&1 || { tail -30 up.log; exit 1; }; tail -2 up.log; curl -fsSL $r/install-vx.sh | sh > /dev/null; umask 077; printf "export VIRTAX_API=198.51.100.1 VIRTAX_API_KEY=%s PATH=\"\$HOME/.local/bin:\$PATH\"\n" "$(cat .virtax-state/api-key)" > env; scp -q env me@198.51.100.3:/tmp/env; scp -q env me@198.51.100.4:/tmp/env' || return 1
   for v in a b; do $v on 'mkdir -p ~/virtax; mv /tmp/env ~/virtax/env; curl -fsSL https://storage.googleapis.com/virtax-releases/install-vx.sh | sh > /dev/null'; done
