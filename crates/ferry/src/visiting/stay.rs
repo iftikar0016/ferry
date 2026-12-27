@@ -337,7 +337,11 @@ async fn goes(visit: &mut Visit, client: &Client, hub: &Hub, socket: Socket, sec
     });
 
     let session = format!("{:016x}{:016x}", crate::moving::random()?, crate::moving::random()?);
-    let assets = std::fs::File::open(assets_file(&visit.assets)).ok();
+    // Without them the machine would break in the tab: its first program and what virtax put into it come from there.
+    let assets = match visit.assets.as_str() {
+        "" => None,
+        name => Some(std::fs::File::open(assets_file(name)).context("the files virtax shows the machine are not here")?),
+    };
     let assets_size = assets.as_ref().map_or(Ok(0), |file| file.metadata().map(|about| about.len()))?;
     let (pieces, sealing) = (Arc::clone(&shadow), tab.key().clone());
     *locked(&hub.pieces) = Some((session.clone(), Arc::new(move |part, at| {
