@@ -638,9 +638,17 @@ void ioapic_finished(u8 vector) {
 }
 
 void board_look() {
-  char words[200];
+  char words[600];
   snprintf(words, sizeof words, "serial: enable %x line %x modem %x sent %d waiting %zu; pin 4 %llx levels %x", serial.enable, serial.line, serial.modem, serial.sent, serial.in.size(), (unsigned long long)redirections[4], levels);
   host_note(words);
+  for (auto &device : devices) {
+    int at = snprintf(words, sizeof words, "%s: status %x messages %d%d", device->is.name.c_str(), device->is.status, device->is.enabled, device->is.masked);
+    if (device->is.kind == VSOCK) at += snprintf(words + at, sizeof words - at, " resets %d gave %u streams %zu", device->resets, device->gave, streams.size());
+    for (const Queue &q : device->is.queues)
+      if (q.enabled) at += snprintf(words + at, sizeof words - at, "; vector %x took %u of %u gave %u of %u", q.vector, q.next_avail, ram.get<u16>(q.avail + 2), q.next_used, ram.get<u16>(q.used + 2));
+    snprintf(words + at, sizeof words - at, "; waiting %zu", device->frames.size());
+    host_note(words);
+  }
 }
 
 void board_goes_on() {

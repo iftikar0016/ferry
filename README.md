@@ -243,6 +243,7 @@ Without learning at the push, the same three fetched 27, 36 and 44 MB in 94, 131
 | Postgres at full work as well, 8 more clients write | Intel to AMD, 39 ms apart | 5 | 0.41 s | 0.43 s | 0.51 s | 0 of 160 |
 | The same | AMD to AMD, 38 ms apart | 5 | 0.67 s | 1.64 s | 1.60 s | 0 of 160 |
 
+- **With virtax 0.1.23.** The run's log does not name the version. It asked for the latest one, which had been 0.1.23 for 36 minutes when the run began, with none newer since. The test says it from now on.
 - **The slow one:** in the move that took 1.64 s all changes were across after 0.44 s. The rest went by in the handover, and which part of that was slow is not recorded.
 - **No confirmed write was lost:** those 8 clients noted each row only once Postgres had confirmed it. After those 10 moves all 243,110 were there, each once. Inside, Postgres's own checker found every table and index whole each time.
 - **From AMD to Intel** eleven moves went well in [an earlier run](https://github.com/iftikar0016/ferry/actions/runs/52014404537), three of them compared byte for byte. GitHub decides which computers one gets, and this run got none in that order.

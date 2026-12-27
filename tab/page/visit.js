@@ -71,6 +71,7 @@ worker.onmessage = ({ data }) => says[data.what]?.(data);
 worker.onerror = (event) => says.over({ why: event.message || "the page's program does not load", home: false });
 at("home").onclick = () => { at("home").disabled = true; order("home"); };
 visit.home = () => order("home");
+visit.look = () => order("look");
 const key = location.hash.slice(1);
 if (key) order("open", { key });
 else says.over({ why: "There is no key at the end of this address: was all of the link copied?", home: false });

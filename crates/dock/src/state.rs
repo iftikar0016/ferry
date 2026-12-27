@@ -35,6 +35,10 @@ pub fn read(bytes: &[u8]) -> Result<State> {
 /// The fields `without` looks into (`proto/saved.proto`).
 const PROCESSORS: u32 = 4;
 const MSRS: u32 = 9;
+const CHIPS: u32 = 5;
+const CLOCK: u32 = 1;
+/// The register that counts a processor's time.
+const TSC: u32 = 0x10;
 
 /// The state without the registers in `empty` where they hold what stands beside them there. All else stays as virtax wrote
 /// it, byte for byte, also what ferry does not know of.
@@ -50,6 +54,30 @@ pub fn without(bytes: &[u8], empty: &[(u32, u64)]) -> Result<Vec<u8>> {
         Ok((!empty.contains(&(index, data))).then(|| register.to_vec()))
     };
     let body = each(body, PROCESSORS, &|processor| each(processor, MSRS, &kept).map(Some))?;
+    Ok([head, &body[..]].concat())
+}
+
+/// The state as it is so much later, in a machine that nobody ran meanwhile, but whose time went on: what its processors have
+/// counted, and the clock KVM shows it. Its timers are set for a count, and so are due when they were due.
+///
+/// # Errors
+///
+/// When it is no state ferry can read.
+pub fn later(bytes: &[u8], by: std::time::Duration) -> Result<Vec<u8>> {
+    let khz = read(bytes)?.processors[0].tsc_khz;
+    let counted = u64::try_from(by.as_nanos() * u128::from(khz) / 1_000_000)?;
+    let (head, body) = bytes.split_at(MAGIC.len() + 4);
+    let counts = |register: &[u8]| -> Result<Option<Vec<u8>>> {
+        let Msr { index, data } = Msr::decode(register)?;
+        Ok(Some(if index == TSC { Msr { index, data: data.wrapping_add(counted) }.encode_to_vec() } else { register.to_vec() }))
+    };
+    let body = each(body, PROCESSORS, &|processor| each(processor, MSRS, &counts).map(Some))?;
+    let clock = |clock: &[u8]| -> Result<Option<Vec<u8>>> {
+        let (now, rest) = clock.split_first_chunk::<8>().context("the state's clock ends too early")?;
+        let now = u64::from_le_bytes(*now).wrapping_add(u64::try_from(by.as_nanos())?);
+        Ok(Some([&now.to_le_bytes(), rest].concat()))
+    };
+    let body = each(&body, CHIPS, &|chips| each(chips, CLOCK, &clock).map(Some))?;
     Ok([head, &body[..]].concat())
 }
 
@@ -81,6 +109,7 @@ fn each(mut message: &[u8], number: u32, does: &dyn Fn(&[u8]) -> Result<Option<V
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::proto::vmm::saved::Chips;
 
     /// A state with such registers, and in both of its messages a field ferry does not know.
     fn state(registers: &[(u32, u64)]) -> Vec<u8> {
@@ -103,6 +132,19 @@ mod tests {
         let empty = [(0x6a0, 0), (0x6a2, 0), (0x6a4, 0), (0x6a5, 0), (0xc000_0104, 1 << 32)];
         assert_eq!(without(&all, &empty).unwrap(), state(&[(0x10, 5), (0x174, 0), (0x6a4, 3)]));
         assert!(without(&all[..all.len() - 1], &empty).is_err());
+    }
+
+    #[test]
+    fn time_goes_on_in_the_count_and_the_clock_and_nowhere_else() {
+        let with = |count: u64, clock: u64| {
+            let msrs = vec![Msr { index: 0x174, data: 9 }, Msr { index: 0x10, data: count }, Msr { index: 0x6e0, data: 77 }];
+            let processor = Processor { msrs, tsc_khz: 2_800_000, ..Processor::default() };
+            let chips = Chips { clock: [&clock.to_le_bytes()[..], &[3; 40]].concat(), irqchips: vec![vec![1; 9]] };
+            let state = State { cpus: 1, processors: vec![processor], chips: Some(chips), ..State::default() };
+            [&MAGIC[..], &VERSION.to_le_bytes(), &state.encode_to_vec()].concat()
+        };
+        let later = later(&with(5_000, 1_000), std::time::Duration::from_micros(1500)).unwrap();
+        assert_eq!(later, with(5_000 + 4_200_000, 1_000 + 1_500_000));
     }
 
     #[test]

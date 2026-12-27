@@ -34,6 +34,8 @@ use crate::{page, say};
 const PART: u64 = 1 << 20;
 /// How long a tab is given for its last round, on a line that may be slow.
 const LAST: Duration = Duration::from_secs(20);
+/// About how long virtax takes from the machine's state to its first step.
+const SETTLING: Duration = Duration::from_millis(80);
 
 /// Does what is left of the visit, from whatever step it was at, and ends when nothing is.
 pub async fn go_on(mut visit: Visit) -> Result<()> {
@@ -501,7 +503,9 @@ async fn comes_home(
     ensure!(refused.refused.is_empty(), "the machine's processor is not taken here: {}", refused.refused.join(", "));
     place.close().await?;
     let assets = (!visit.assets.is_empty()).then(|| (visit.assets.clone(), assets_file(&visit.assets)));
-    dock.settle(&held, state::without(&state, &refused.empty)?, assets.as_ref()).await?;
+    // Nobody ran it meanwhile, and the world's time went on.
+    let state = state::later(&state::without(&state, &refused.empty)?, shadow.age()? + SETTLING)?;
+    dock.settle(&held, state, assets.as_ref()).await?;
     drop(dock);
     say::step("virtax has it");
     trial::at("home-settled", &line);
@@ -538,16 +542,17 @@ async fn ended(visit: &mut Visit, client: &Client, shadow: &Shadow, follows: Fol
 async fn taken(visit: &Visit, client: &Client, shadow: &Shadow, mut follows: Follows) -> Result<(Dock, Held)> {
     let id = MachineId::from(visit.machine.clone());
     let machine = client.machine(&id);
+    // What somebody let the old one write here while it was away. Its log goes with the monitor.
+    follow(&mut follows, |part, write| match write {
+        Written::Bytes(at, holds) => shadow.undo(part, at, holds.len() as u64),
+        Written::Zeros(at, size) => shadow.undo(part, at, size),
+    })?;
+    drop(follows);
     if machine.get().await?.phase != Phase::Stopped {
         machine.stop().force().wait().await.context("virtax does not let go of the old one")?;
     }
     say::step("the old one is stopped");
     trial::at("home-stopped", &visit.line());
-    // What somebody let the old one write here while it was away.
-    follow(&mut follows, |part, write| match write {
-        Written::Bytes(at, holds) => shadow.undo(part, at, holds.len() as u64),
-        Written::Zeros(at, size) => shadow.undo(part, at, size),
-    })?;
     let mut dock = Dock::open().await?;
     machine.start().await?;
     let held = dock.expect(id.as_str()).await?;

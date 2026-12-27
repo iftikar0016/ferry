@@ -104,6 +104,11 @@ impl Shadow {
         std::fs::read(self.folder.join("state")).context("the machine's state is gone")
     }
 
+    /// How long ago the machine was in that state.
+    pub fn age(&self) -> Result<std::time::Duration> {
+        Ok(std::fs::metadata(self.folder.join("state"))?.modified()?.elapsed().unwrap_or_default())
+    }
+
     pub fn lay_state(&self, state: &[u8]) -> Result<()> {
         Ok(std::fs::write(self.folder.join("state"), state)?)
     }

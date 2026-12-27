@@ -18,6 +18,7 @@ try {
   // The world's way in is virtax's; this is the tab's own, and what it says of the time there is asked as well.
   const clock = await asks(["date", "+%s.%N"]);
   said.shell = clock.how === 0;
+  if (clock.how !== 0) { await run("visit.look()"); await wait(1000); said.looks = await run("return visit.notes.slice(-8)"); }
   said.clock = clock.how === 0 ? +(parseFloat(clock.text) - clock.now).toFixed(3) : clock;
   if (folder) await picture(`${folder}/runs.png`);
   const rows = [];

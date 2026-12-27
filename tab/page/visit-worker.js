@@ -233,5 +233,6 @@ const asked = {
   type: ({ id, bytes }) => processes.get(id)?.type(bytes),
   resize: ({ id, terminal }) => processes.get(id)?.resize(terminal),
   stop: ({ id }) => processes.get(id)?.stop(),
+  look: () => machine?._ferry_look(),
 };
 onmessage = ({ data }) => { asked[data.does]?.(data); wake(); };
