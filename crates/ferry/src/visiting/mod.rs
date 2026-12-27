@@ -78,8 +78,6 @@ pub async fn visit(args: Goes) -> Result<()> {
     let state = ferry_dock::processor::here()?;
     ensure!(state.vendor == "GenuineIntel" || state.vendor == "AuthenticAMD", "this server's processor is made by nobody the tab knows");
     ensure!(machine.shape.cpus == 1, "a machine on a visit has one processor, and {} has {}", machine.name, machine.shape.cpus);
-    // To take it home virtax stops the machine and starts it, and may choose another worker for that.
-    ensure!(cluster::workers(&client).await? == 1, "for now a machine visits a tab only from a cluster with one worker, and this one has more");
     let _alone = moving::record::alone()?;
     ensure!(!Visit::all()?.iter().any(|one| one.step != Step::Over && one.machine == machine.id.as_str()), "{} is on a visit already: see `ferry visits`", machine.name);
     ensure!(moving::under_way()?.is_none_or(|name| name != machine.name), "{} moves: see `ferry moves`", machine.name);
