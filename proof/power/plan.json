@@ -100,6 +100,38 @@
   {
    "name": "workers-refuses-4",
    "run": "proof/workers/refuses.sh"
+  },
+  {
+   "name": "first-1",
+   "run": "proof/power/first.sh visit capture visit visit visit capture visit visit visit capture visit visit visit"
+  },
+  {
+   "name": "first-2",
+   "run": "proof/power/first.sh visit capture visit visit visit capture visit visit visit capture visit visit visit"
+  },
+  {
+   "name": "first-3",
+   "run": "proof/power/first.sh visit capture visit visit visit capture visit visit visit capture visit visit visit"
+  },
+  {
+   "name": "first-4",
+   "run": "proof/power/first.sh visit capture visit visit visit capture visit visit visit capture visit visit visit"
+  },
+  {
+   "name": "first-5",
+   "run": "proof/power/first.sh visit capture visit visit visit capture visit visit visit capture visit visit visit"
+  },
+  {
+   "name": "first-6",
+   "run": "proof/power/first.sh visit capture visit visit visit capture visit visit visit capture visit visit visit"
+  },
+  {
+   "name": "first-7",
+   "run": "proof/power/first.sh visit capture visit visit visit capture visit visit visit capture visit visit visit"
+  },
+  {
+   "name": "first-8",
+   "run": "proof/power/first.sh visit capture visit visit visit capture visit visit visit capture visit visit visit"
   }
  ]
 }

@@ -141,6 +141,21 @@
   {
    "name": "new-6",
    "run": "proof/visit/new.sh 12"
+  },
+  {
+   "name": "before-1",
+   "virtax": "0.1.23",
+   "run": "proof/visit/trips.sh 8 8 each"
+  },
+  {
+   "name": "before-2",
+   "virtax": "0.1.23",
+   "run": "proof/visit/new.sh 8"
+  },
+  {
+   "name": "before-3",
+   "virtax": "0.1.23",
+   "run": "proof/visit/trials.sh 1 6"
   }
  ]
 }
