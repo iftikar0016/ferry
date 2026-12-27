@@ -12,7 +12,7 @@ Ferry takes a running [virtax](https://virtax.dev) machine out of its cluster, w
 | **A move** ([`ferry move`](docs/moving.md)) | The machine itself goes to another virtax cluster over the internet. | Yes |
 | **A visit** ([`ferry visit`](docs/visiting.md)) | The live server itself goes into a browser tab, runs there, and comes home. | Yes |
 
-No program starts again. A counter counts on, a database keeps its clients, an open file stays open. Nothing of virtax is changed.
+No program starts again. A counter counts on, a database keeps its clients, an open file stays open. A machine you push keeps running and hardly notices: its longest stop was about a tenth of a second. Nothing of virtax is changed.
 
 **Why someone needs it.** A fault that shows in one running machine can be handed on as that very machine, in the middle of what it was doing. A machine can go to another provider without its programs starting again. And anyone can try a server that is ready and running, with nothing to install.
 

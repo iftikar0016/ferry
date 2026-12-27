@@ -2,6 +2,16 @@
 
 [Back to the README](../README.md)
 
+## The public demo
+
+The [demo](https://iftikar0016.github.io/ferry/) is a small made-up web shop: its own program picks the customers. Its badge, drawn at random when it started and kept only in memory, is still `amber-gull-548`. Every visitor meets the same customers in the same order: the shop had drawn its random numbers in advance, and they came along in its memory.
+
+## What is new
+
+- **A running machine leaves its virtax cluster.** virtax moves machines between the workers of one cluster. As far as we know, no running machine had left one before.
+- **A real server goes on in a browser tab.** Others start a system in a browser, or take up again what had run in one ([earlier work](#earlier-work)). This is an ordinary virtual machine that was running on a server a moment ago, in the middle of its work.
+- **It starts before it has all arrived.** While a machine is pushed, a copy of it is tried out, to learn what a visitor needs first. A browser then fetches 3 to 12 MB to open a shell, out of up to 520. In another cluster, `ferry land --early` lets a machine run after its disks are there, while its memory still comes.
+
 ## How it works
 
 **Getting a running machine out of virtax whole.** virtax can capture a machine to a point and start others from it, inside one cluster. It has no way to take one out. A virtax worker keeps a few monitors waiting, each behind a socket, and hands one of them a machine when it is needed. Ferry puts sockets of its own in their places, for a few seconds, and asks the cluster for a copy of the machine. The worker hands that copy to Ferry as it would to its own monitor (a machine that is not Ferry's is passed on to the monitor that waited there): the state of the processors, the memory (read through virtax's own kernel module, by its public interface) and the disks (over vhost-user, from virtax's own storage server). No machine stops for it.
