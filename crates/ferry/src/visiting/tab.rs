@@ -232,6 +232,10 @@ impl Tab {
         })
     }
 
+    pub fn is_open(&self) -> bool {
+        locked(&self.rounds).open
+    }
+
     /// From now on its rounds count.
     pub fn opens(&self) {
         locked(&self.rounds).open = true;

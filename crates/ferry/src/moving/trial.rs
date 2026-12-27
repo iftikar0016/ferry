@@ -17,9 +17,10 @@ pub const NEW: [&str; 9] =
     ["new-offered", "new-made", "new-placed", "new-came", "new-settled", "new-ready", "new-told", "new-resumed", "new-runs"];
 
 /// The steps of a visit, in their order.
-pub const VISIT: [&str; 14] = [
+pub const VISIT: [&str; 18] = [
     "visit-came", "visit-copied", "visit-sent", "visit-paused", "visit-away", "visit-runs", "visit-stays", "home-stopped", "home-held",
     "home-filled", "home-last", "home-settled", "home-home", "home-resumed",
+    "else-offered", "else-last", "else-ready", "else-gone",
 ];
 
 /// The move has come to `step`.

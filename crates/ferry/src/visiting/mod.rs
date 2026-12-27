@@ -6,6 +6,7 @@
 #[cfg(test)]
 mod bare;
 mod card;
+mod elsewhere;
 mod record;
 mod shadow;
 mod stay;
@@ -89,6 +90,9 @@ pub async fn visit(args: Goes) -> Result<()> {
         memory: 0,
         disks: Vec::new(),
         assets: String::new(),
+        carried: None,
+        range: None,
+        goes_to: None,
         said: format!("{} waits for its tab", machine.name),
         began: moving::record::now(),
         measured: Measured::default(),
@@ -148,6 +152,34 @@ fn clean_up(visit: &Visit) {
     let _ = (std::fs::remove_dir_all(slow), std::fs::remove_dir_all(fast), std::fs::remove_file(visit.wish()));
     let _ = moving::systemd(&["disable", "--quiet", &unit(visit.number)]);
     let _ = std::fs::remove_file(unit_file(visit.number));
+}
+
+/// Whether this machine is in a tab now.
+pub fn is_away(machine: &str) -> Result<bool> {
+    Ok(Visit::all()?.iter().any(|one| one.machine == machine && one.step == Step::Away))
+}
+
+/// Has a machine that is in a tab go on to another cluster, in place of coming home.
+pub async fn goes_on_to(machine: &str, to: &moving::Invitation, port: Option<u16>) -> Result<()> {
+    let visit = Visit::meant(machine)?;
+    let words = std::fs::read(visit.words()).unwrap_or_default().len();
+    moving::record::write(&visit.wish(), format!("{to} {}", port.unwrap_or(0)).as_bytes())?;
+    let mut said = words;
+    loop {
+        let now = Visit::read(visit.number)?;
+        let words = std::fs::read(visit.words()).unwrap_or_default();
+        if words.len() > said {
+            eprint!("{}", String::from_utf8_lossy(&words[said..]));
+            said = words.len();
+        }
+        if now.step == Step::Over {
+            ensure!(now.goes_to.is_some(), "{} did not go there", now.name);
+            println!("{}", now.machine);
+            return Ok(());
+        }
+        ensure!(now.wish().exists() || now.goes_to.is_some(), "{} did not go there: {}", now.name, now.said);
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
 }
 
 /// A machine that is on a visit, if there is one.

@@ -52,7 +52,7 @@ pub(crate) fn next(round: u32, before: Duration, now: Duration) -> Next {
 /// How large the pieces are that the threads take turns with.
 const PIECE: u64 = 4 << 20;
 
-type Talk = Mutex<(Sends, Reads)>;
+pub(crate) type Talk = Mutex<(Sends, Reads)>;
 
 fn locked<T>(of: &Mutex<T>) -> MutexGuard<'_, T> {
     of.lock().unwrap_or_else(PoisonError::into_inner)
@@ -239,7 +239,7 @@ async fn moves(record: &mut Record, client: &Client) -> Result<()> {
         for (part, disk) in disks.iter().enumerate() {
             pieces.extend(self::pieces(0, locked(disk).size()).map(|(from, size)| Piece::Disk(part, from, size)));
         }
-        let all = tokio::task::block_in_place(|| carriers.round(0, &pieces, &memory, &disks, &mut [], None))?;
+        let all = tokio::task::block_in_place(|| carriers.round(0, &pieces, &Here(&memory, &disks), &mut [], None))?;
         for disk in disks {
             disk.into_inner().unwrap_or_else(PoisonError::into_inner).close().await?;
         }
@@ -257,7 +257,7 @@ async fn moves(record: &mut Record, client: &Client) -> Result<()> {
 
     // What was written while it was copied goes first, in its order.
     let (mut follows, mut written) = tokio::task::block_in_place(|| aside.end())?;
-    before += tokio::task::block_in_place(|| carriers.round(1, &[], &memory, &[], &mut [], Some(&mut written)))?;
+    before += tokio::task::block_in_place(|| carriers.round(1, &[], &Here(&memory, &[]), &mut [], Some(&mut written)))?;
     drop(written);
 
     let (mut round, mut took, mut share) = (1, Duration::from_secs(3600), 1.0);
@@ -393,7 +393,7 @@ pub(crate) async fn undisturbed(client: &Client, before: &Machine, phase: Phase)
     Ok(())
 }
 
-fn ran(record: &mut Record) -> Result<()> {
+pub(crate) fn ran(record: &mut Record) -> Result<()> {
     // Who wished that it stays came too late, and does not mean what comes after.
     let _ = std::fs::remove_file(record.wish());
     let held = record.measured.as_ref().map_or(0.0, |measured| measured.held);
@@ -404,7 +404,7 @@ fn ran(record: &mut Record) -> Result<()> {
 }
 
 /// Tells the new server that the machine is its own. True when it runs there, false when it never will.
-fn go(talk: &mut (Sends, Reads), who: u64, line: &ferry_way::Line) -> Result<bool> {
+pub(crate) fn go(talk: &mut (Sends, Reads), who: u64, line: &ferry_way::Line) -> Result<bool> {
     let (sends, reads) = talk;
     sends.say(&Old::Go { who })?;
     // Right behind it, so that it is there when the machine goes on.
@@ -520,7 +520,7 @@ pub(crate) async fn copy(
 }
 
 /// Offers the machine, and waits until there is a place for it.
-fn offered(record: &Record, offer: Offer, state: &[u8], assets: &[u8]) -> Result<(Sends, Reads)> {
+pub(crate) fn offered(record: &Record, offer: Offer, state: &[u8], assets: &[u8]) -> Result<(Sends, Reads)> {
     tokio::task::block_in_place(|| {
         let since = Instant::now();
         // The line is there at once, but the other end may not have heard of this one yet.
@@ -547,14 +547,14 @@ fn offered(record: &Record, offer: Offer, state: &[u8], assets: &[u8]) -> Result
 }
 
 /// Asks the new server every moment whether it is there.
-struct Heart {
+pub(crate) struct Heart {
     ended: Arc<AtomicBool>,
     lost: Arc<AtomicBool>,
     thread: Option<std::thread::JoinHandle<()>>,
 }
 
 impl Heart {
-    fn beats(talk: &Arc<Talk>) -> Self {
+    pub(crate) fn beats(talk: &Arc<Talk>) -> Self {
         let (ended, lost) = (Arc::new(AtomicBool::new(false)), Arc::new(AtomicBool::new(false)));
         let thread = std::thread::spawn({
             let (talk, ended, lost) = (Arc::clone(talk), Arc::clone(&ended), Arc::clone(&lost));
@@ -577,7 +577,7 @@ impl Heart {
         Self { ended, lost, thread: Some(thread) }
     }
 
-    fn is_lost(&self) -> bool {
+    pub(crate) fn is_lost(&self) -> bool {
         self.lost.load(Ordering::Acquire)
     }
 }
@@ -592,13 +592,31 @@ impl Drop for Heart {
     }
 }
 
+/// Where the pieces of a machine are read.
+pub(crate) trait Source: Sync {
+    fn memory(&self, from: u64, into: &mut [u8]) -> Result<()>;
+    fn disk(&self, part: usize, from: u64, into: &mut [u8]) -> Result<()>;
+}
+
+/// A machine that is here: its memory, and a copy of its disks.
+struct Here<'a>(&'a Memory, &'a [Mutex<Disk>]);
+
+impl Source for Here<'_> {
+    fn memory(&self, from: u64, into: &mut [u8]) -> Result<()> {
+        self.0.read(from, into)
+    }
+    fn disk(&self, part: usize, from: u64, into: &mut [u8]) -> Result<()> {
+        locked(&self.1[part]).read(from, into)
+    }
+}
+
 #[derive(Clone, Copy)]
-enum Piece {
+pub(crate) enum Piece {
     Memory(u64, u64),
     Disk(usize, u64, u64),
 }
 
-fn pieces(from: u64, size: u64) -> impl Iterator<Item = (u64, u64)> {
+pub(crate) fn pieces(from: u64, size: u64) -> impl Iterator<Item = (u64, u64)> {
     (from..from + size).step_by(PIECE as usize).map(move |at| (at, PIECE.min(from + size - at)))
 }
 
@@ -607,14 +625,14 @@ fn changes(carriers: &Carriers, round: u32, memory: &Memory, follows: &mut [(Str
     let runs = memory.written()?;
     let pieces: Vec<Piece> =
         runs.iter().flat_map(|&(from, size)| pieces(from, size)).map(|(from, size)| Piece::Memory(from, size)).collect();
-    carriers.round(round, &pieces, memory, &[], follows, None)
+    carriers.round(round, &pieces, &Here(memory, &[]), follows, None)
 }
 
 /// The connections that carry the machine.
-struct Carriers(Vec<Talk>);
+pub(crate) struct Carriers(Vec<Talk>);
 
 impl Carriers {
-    fn open(record: &Record) -> Result<Self> {
+    pub(crate) fn open(record: &Record) -> Result<Self> {
         (0..CARRIERS)
             .map(|number| {
                 let (mut sends, reads) = call(record)?;
@@ -626,19 +644,18 @@ impl Carriers {
             .map(Self)
     }
 
-    fn patience(&self, patience: Duration) -> Result<()> {
+    pub(crate) fn patience(&self, patience: Duration) -> Result<()> {
         self.0.iter().try_for_each(|talk| locked(talk).1.patience(patience))
     }
 
     /// Sends one round and waits until all of it is laid. Answers how many bytes went over the line. The disks' logs all go
     /// over one connection: what was written later has to come later. In the first round zeros are left out, as the new
     /// place has nothing else yet.
-    fn round(
+    pub(crate) fn round(
         &self,
         round: u32,
         pieces: &[Piece],
-        memory: &Memory,
-        disks: &[Mutex<Disk>],
+        source: &dyn Source,
         follows: &mut [(String, Follow)],
         written: Option<&mut File>,
     ) -> Result<u64> {
@@ -675,15 +692,19 @@ impl Carriers {
                             };
                             let into = &mut buffer[..usize::try_from(size)?];
                             match kind {
-                                Kind::Disk => locked(&disks[part]).read(from, into)?,
-                                _ => memory.read(from, into)?,
+                                Kind::Disk => source.disk(part, from, into)?,
+                                _ => source.memory(from, into)?,
                             }
                             for (at, holds) in (from..).step_by(FRAME).zip(into.chunks(FRAME)) {
                                 let zeros = holds.iter().all(|byte| *byte == 0);
                                 if zeros && round == 0 {
                                     continue;
                                 }
-                                let kind = if zeros { Kind::MemoryZeros } else { kind };
+                                let kind = match kind {
+                                    Kind::Disk if zeros => Kind::DiskZeros,
+                                    _ if zeros => Kind::MemoryZeros,
+                                    kind => kind,
+                                };
                                 let frame = Frame { kind, part: u8::try_from(part)?, at, size: u32::try_from(holds.len())? };
                                 count += sends.frame(&frame, if zeros { &[] } else { holds })?;
                             }

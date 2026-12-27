@@ -62,6 +62,14 @@ pub struct Visit {
     /// The names and the sizes of its disks.
     pub disks: Vec<(String, u64)>,
     pub assets: String,
+    /// What the machine is, for another cluster, and the range of addresses its network has.
+    #[serde(default)]
+    pub carried: Option<ferry_bill::Machine>,
+    #[serde(default)]
+    pub range: Option<String>,
+    /// The move that takes it from the tab to another cluster.
+    #[serde(default)]
+    pub goes_to: Option<u32>,
     /// What to say to whoever looks.
     pub said: String,
     pub began: u64,

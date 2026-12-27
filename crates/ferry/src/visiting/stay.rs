@@ -21,14 +21,16 @@ use ferry_dock::{Dock, Held, Original, assets_file, processor, state};
 use virtax::{Client, Machine, MachineId, Phase};
 
 use super::card::{Card, To, into_port};
+use super::elsewhere;
 use super::record::{Step, Visit};
 use super::shadow::{PAGE, Shadow};
 use super::tab::{End, Heard, Tab, locked, next};
 use super::web::{Hub, Socket, serve};
 use crate::cluster::{self, Traces};
 use crate::moving::old::{Aside, Follows, Next, again, copy, next as after, undisturbed};
+use crate::moving::record::{Record, Step as Moving};
 use crate::moving::{port_of, tidy, trial};
-use crate::{page, say};
+use crate::{page, push, say};
 
 /// How much of the memory is read and sent at once.
 const PART: u64 = 1 << 20;
@@ -42,6 +44,20 @@ pub async fn go_on(mut visit: Visit) -> Result<()> {
     let client = cluster::connect().await?;
     if matches!(visit.step, Step::Copies | Step::Holds) {
         stays(&mut visit, &client, "ferry was ended here while the machine was copied").await?;
+    }
+    if let (Step::Away, Some(number)) = (visit.step, visit.goes_to) {
+        // Ferry was killed while the machine went to another cluster. If it was given away, it is not here any more.
+        let mut record = Record::read(number)?;
+        if matches!(record.step, Moving::Copies | Moving::Holds) {
+            record.now(Moving::Stays, format!("{} did not go there: ferry was ended here", visit.name))?;
+        }
+        let given = matches!(record.step, Moving::Gone | Moving::Runs);
+        crate::moving::begin(&record)?;
+        if given {
+            visit.now(Step::Over, format!("{} went from the tab to another cluster: see `ferry moves`", visit.name))?;
+        } else {
+            visit.goes_to = None;
+        }
     }
     if visit.step == Step::Away {
         // Its tab lost its line with the ferry that was killed.
@@ -204,7 +220,7 @@ async fn goes(visit: &mut Visit, client: &Client, hub: &Hub, socket: Socket, sec
     let mut traces = Traces::new(client);
     let copied = copy(client, &machine, &here, &mut dock, &mut traces, visit.number).await;
     let copied = async {
-        let (_, held) = copied?;
+        let (point, held) = copied?;
         let mut follows = Vec::new();
         for (name, volume) in &original.disks {
             follows.push((name.clone(), Follow::since_the_capture(volume, &layers)?));
@@ -224,6 +240,15 @@ async fn goes(visit: &mut Visit, client: &Client, hub: &Hub, socket: Socket, sec
             disks.push(disk);
         }
         visit.memory = memory.size();
+        let mut carried = push::head(&machine, &here, &point, None)?.machine;
+        for (name, size) in &visit.disks {
+            if let Some(block) = carried.blocks.iter_mut().find(|block| block.name == *name) {
+                block.size = *size;
+            }
+        }
+        visit.carried = Some(carried);
+        let network = machine.shape.nets().next().map(|net| net.network.clone());
+        visit.range = client.networks().list().await?.into_iter().find(|one| Some(&one.id) == network.as_ref()).and_then(|one| one.range);
         visit.keep()?;
         let (slow, fast) = visit.places();
         let _ = (std::fs::remove_dir_all(slow), std::fs::remove_dir_all(fast));
@@ -403,8 +428,20 @@ async fn away(
             Err(TryRecvError::Disconnected) => break Err("the tab is gone".to_owned()),
             Err(TryRecvError::Empty) => tokio::time::sleep(Duration::from_millis(2)).await,
         }
-        if visit.wish().exists() {
-            break Ok(Some("somebody here called it"));
+        if let Ok(wish) = std::fs::read_to_string(visit.wish()) {
+            let Some((to, port)) = wish.split_once(' ') else { break Ok(Some("somebody here called it")) };
+            let port = port.parse().ok().filter(|port| *port != 0);
+            match elsewhere::goes(visit, client, tab, shadow, card, heard, (to, port)).await {
+                Ok(()) => return Ok(()),
+                Err(error) => {
+                    let _ = std::fs::remove_file(visit.wish());
+                    visit.say(format!("{} did not go to the other cluster: {error:#}", visit.name));
+                    // Where the tab had stopped it for that, it goes on here.
+                    if !tab.is_open() {
+                        break Err("its tab had held it still already".to_owned());
+                    }
+                }
+            }
         }
         if looked.elapsed() > Duration::from_secs(1) {
             looked = Instant::now();
@@ -476,18 +513,7 @@ async fn comes_home(
     if let Some((tab, heard)) = calls {
         last = Instant::now();
         card.turns(To::Waits(Vec::new()));
-        tab.say(b'h', &[]);
-        let ended = tokio::task::block_in_place(|| {
-            let since = Instant::now();
-            loop {
-                match next(heard, LAST.saturating_sub(since.elapsed()).max(Duration::from_millis(1)))? {
-                    Heard::Last(_) => return Ok(()),
-                    Heard::Gone(why) => bail!(why),
-                    _ => {}
-                }
-            }
-        });
-        tab.ends();
+        let ended = tokio::task::block_in_place(|| last_round(tab, heard));
         if let Err(error) = ended {
             visit.say(format!("{} goes on from the last whole round its tab told: {error:#}", visit.name));
         }
@@ -514,6 +540,22 @@ async fn comes_home(
     visit.measured.went = last.elapsed().as_secs_f64();
     trial::at("home-home", &line);
     Ok(())
+}
+
+/// Has the tab hold the machine still and tell its last round. After this no round counts any more, whether that came or not.
+pub fn last_round(tab: &Tab, heard: &Receiver<Heard>) -> Result<()> {
+    tab.say(b'h', &[]);
+    let since = Instant::now();
+    let ended = loop {
+        match next(heard, LAST.saturating_sub(since.elapsed()).max(Duration::from_millis(1))) {
+            Ok(Heard::Last(_)) => break Ok(()),
+            Ok(Heard::Gone(why)) => break Err(anyhow!(why)),
+            Ok(_) => {}
+            Err(error) => break Err(error),
+        }
+    };
+    tab.ends();
+    ended
 }
 
 /// The machine has switched itself off in the tab. What it wrote goes to its disks, and virtax does the rest as ever.

@@ -8,7 +8,7 @@ mod new;
 pub(crate) mod old;
 pub(crate) mod record;
 pub(crate) mod trial;
-mod wire;
+pub(crate) mod wire;
 
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::path::PathBuf;
@@ -21,13 +21,13 @@ use base64::Engine as _;
 use base64::prelude::BASE64_URL_SAFE_NO_PAD as URL_SAFE_NO_PAD;
 
 use crate::cluster::{self, Traces};
-use crate::say;
+use crate::{say, visiting};
 use record::{Record, Step};
 use virtax::Client;
 
 /// How often each server asks whether the other is there, and after how long without an answer it is taken for lost.
 const ALIVE: Duration = Duration::from_millis(500);
-const LOST: Duration = Duration::from_secs(5);
+pub(crate) const LOST: Duration = Duration::from_secs(5);
 /// The UDP port of the line when none is named.
 const PORT: u16 = 7600;
 
@@ -82,11 +82,11 @@ pub struct Moves {
 /// What lets one old server send one machine to one new server.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Invitation {
-    number: u32,
-    at: SocketAddr,
+    pub(crate) number: u32,
+    pub(crate) at: SocketAddr,
     /// The new server's public key, and the key the old server is to use.
-    new: [u8; 32],
-    old: [u8; 32],
+    pub(crate) new: [u8; 32],
+    pub(crate) old: [u8; 32],
 }
 
 impl std::fmt::Display for Invitation {
@@ -224,6 +224,9 @@ pub async fn move_(args: Move) -> Result<()> {
     let machine = cluster::machine(&client, &args.machine).await?;
     let here = cluster::worker_here(&client).await?;
     cluster::is_here(&machine, &here.name)?;
+    if visiting::is_away(machine.id.as_str())? {
+        return visiting::goes_on_to(machine.id.as_str(), &args.to, args.port).await;
+    }
     if machine.phase != virtax::Phase::Running {
         bail!("{} does not run", machine.name);
     }
@@ -279,7 +282,7 @@ pub(crate) fn systemd(words: &[&str]) -> Result<()> {
 
 /// Starts the service that does this server's part, apart from this terminal. It is started again whenever it is killed, and
 /// also when the server is.
-fn begin(record: &Record) -> Result<()> {
+pub(crate) fn begin(record: &Record) -> Result<()> {
     let program = std::env::current_exe()?;
     let kept: String = ["FERRY_STEPS", "FERRY_MOVES", "FERRY_TRIAL", "FERRY_PROVE"]
         .iter()

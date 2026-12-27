@@ -165,6 +165,10 @@ impl Shadow {
         Ok(block)
     }
 
+    pub fn read_disk(&self, disk: usize, from: u64, into: &mut [u8]) -> Result<()> {
+        Ok(self.disks.get(disk).context("there is no such disk")?.holds.read_exact_at(into, from)?)
+    }
+
     /// One piece of a disk, shorter at the disk's end.
     pub fn piece(&self, disk: usize, piece: u64) -> Result<Vec<u8>> {
         let layer = self.disks.get(disk).context("there is no such disk")?;
