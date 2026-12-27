@@ -38,7 +38,7 @@ n=0; for how in "$@"; do
     case $how in away) for _ in $(seq 60); do [ "$(since)" -ge 50 ] && break; sleep 1; done; sleep $((RANDOM % 18)).$((RANDOM % 10));; home) sleep 6; ferry_ visits --home shop > /dev/null 2>&1; sleep .$((RANDOM % 9 + 1));;
       came) sleep 6; ferry_ visits --home shop > /dev/null 2>&1; for _ in $(seq 100); do ferry_ visits | grep -qE 'runs here again|^No machine' && break; done;; esac
   fi
-  was=$(ferry_ visits 2> /dev/null | head -1 | cut -c1-90); at=$(date +%s.%N); cut_power; kill ${line:-} ${tab:-} 2> /dev/null; pkill -9 chrome; wait $writes $also; rows=$(($(wc -l < "$notes") - before))
+  [ $how = left ] || steps=$(on "sudo journalctl -u 'ferry-visit-*' --no-pager -o cat --since -90s | grep -E 'round [0-9]+ came|safe|has all' | tail -5"); was=$(ferry_ visits 2> /dev/null | head -1 | cut -c1-90); at=$(date +%s.%N); cut_power; kill $writes $also 2> /dev/null; kill ${line:-} ${tab:-} 2> /dev/null; pkill -9 chrome; wait $writes $also; rows=$(($(wc -l < "$notes") - before))
   inside=$([ -n "$left" ] && awk -v from="$left" -v n=$n '$1 == n && $4 > from' "$notes" | wc -l || echo 0)
   power_on || { echo "WRONG | $how | the server does not start"; exit 1; }; up=$(date +%s)
   wait_for 240 is running || not "the machine is $(phase)"; wait_for 180 answers || not "Postgres does not answer"; took=$(($(date +%s) - up)); wait_for 60 none_away || not "the visit is not over"
@@ -53,6 +53,7 @@ n=0; for how in "$@"; do
   [ "$(there 'ls -d /var/lib/ferry/visits/*/ 2> /dev/null | wc -l')" = 0 ] || not "something is left"
   [ $good = 0 ] && word=OK || { word=WRONG; fails=$((fails + 1)); }
   echo "$word | $n | $how | $(awk "BEGIN { printf \"%.1f\", $at - ${left:-$at} }") s after it left | $said | answers again $took s after the server | before: $was | tables $whole${why:+ | $why}"
+  [ -z "${steps:-}" ] || sed 's/^/  before the cut: /' <<< "$steps"; steps=; sed 's/^/  clients: /' "$vm/clients" | sort | uniq -c | head -3
   on "sudo journalctl -b -u 'ferry-visit-*' --no-pager -o cat | grep -vE 'Consumed|Deactivated'" | tail -${LINES_SAID:-6} | sed 's/^/  said: /' | cut -c1-260
 done
 echo "POWER done, $fails wrong of $n"; [ $fails = 0 ]

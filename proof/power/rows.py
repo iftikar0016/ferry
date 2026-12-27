@@ -7,7 +7,7 @@ import psycopg2
 
 what, host, port, path = sys.argv[1:5]
 def connect(patience=5):
-    c = psycopg2.connect(host=host, port=port, user='postgres', dbname='bench', connect_timeout=patience, keepalives_idle=2, keepalives_interval=1, keepalives_count=4, tcp_user_timeout=5000, options='-c synchronous_commit=on')
+    c = psycopg2.connect(host=host, port=port, user='postgres', dbname='bench', connect_timeout=patience, keepalives_idle=20, keepalives_interval=10, keepalives_count=4, tcp_user_timeout=60000, options='-c synchronous_commit=on')
     c.autocommit = True
     return c
 if what == 'check':
