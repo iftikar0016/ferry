@@ -24,6 +24,18 @@ use crate::cluster::{self, Traces};
 use crate::land::{Empty, write_whole};
 use crate::{egress, say};
 
+/// The rounds up to this one are large: the whole machine, and what it wrote while that came.
+const LARGE: u64 = 1;
+
+/// Has this server's disk finish what it has to write. Later, while the machine is held still, a few words have to be safe on
+/// it before the machine may go on, and they would wait for all of the machine before them.
+fn written_out() {
+    if let Ok(folder) = std::fs::File::open("/var/lib") {
+        // SAFETY: a plain system call on this descriptor.
+        unsafe { libc::syncfs(std::os::fd::AsRawFd::as_raw_fd(&folder)) };
+    }
+}
+
 /// How long the cluster is given to let the machine go on.
 const RESUMING: Duration = Duration::from_secs(60);
 /// How long the old server may be silent before somebody here is told what can be done without it.
@@ -477,6 +489,9 @@ impl Place {
                 Kind::Mark => {
                     // All of the round is laid once all of them are here.
                     together.wait()?;
+                    if frame.at <= LARGE {
+                        written_out();
+                    }
                     sends.mark(frame.at)?;
                 }
                 _ => bail!("the old server sends something out of turn"),
