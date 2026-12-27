@@ -117,6 +117,30 @@
   {
    "name": "hour",
    "run": "proof/visit/hour.sh 3600"
+  },
+  {
+   "name": "new-1",
+   "run": "proof/visit/new.sh 12"
+  },
+  {
+   "name": "new-2",
+   "run": "proof/visit/new.sh 12"
+  },
+  {
+   "name": "new-3",
+   "run": "proof/visit/new.sh 12"
+  },
+  {
+   "name": "new-4",
+   "run": "proof/visit/new.sh 12"
+  },
+  {
+   "name": "new-5",
+   "run": "proof/visit/new.sh 12"
+  },
+  {
+   "name": "new-6",
+   "run": "proof/visit/new.sh 12"
   }
  ]
 }
