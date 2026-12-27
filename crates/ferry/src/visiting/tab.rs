@@ -16,12 +16,15 @@ use super::LOST;
 use super::card::Card;
 use super::shadow::Shadow;
 use super::web::Socket;
+use crate::say;
 
 /// The largest message of a tab.
 const MOST: usize = 256 << 20;
 /// How much may be on its way to the tab before more of the machine is sent, and before frames for it are lost.
 const WINDOW: u64 = 16 << 20;
 const FRAMES: u64 = 8 << 20;
+/// A round that takes longer than this, or comes so long after the one before, is worth a word.
+const SLOW: Duration = Duration::from_millis(700);
 /// How long a tab may take for one part of the machine.
 const STANDS: Duration = Duration::from_secs(30);
 
@@ -60,6 +63,8 @@ pub struct Rounds {
     pub largest: u64,
     /// What has changed since the machine's place at home was filled.
     pub since: Option<(BTreeSet<u32>, BTreeSet<(u32, u32)>)>,
+    /// When the last one was here, and all of it laid.
+    last: Option<Instant>,
 }
 
 /// The tab, as this server sees it.
@@ -116,7 +121,7 @@ impl Tab {
                 }
             }
         });
-        let rounds = Rounds { open: false, number: 0, told: 0, largest: 0, since: None };
+        let rounds = Rounds { open: false, number: 0, told: 0, largest: 0, since: None, last: None };
         let tab = Self {
             says: Mutex::new(Some((says, give))),
             key,
@@ -231,7 +236,19 @@ impl Tab {
             return Ok(None);
         }
         ensure!(number == rounds.number + 1, "round {number} came after round {}", rounds.number);
+        let came = Instant::now();
         shadow.round(changes)?;
+        // For whoever looks for why the machine stood still.
+        let (gap, laying) = (rounds.last.map_or(Duration::ZERO, |last| came - last), came.elapsed());
+        if gap.max(laying) > SLOW {
+            say::step(&format!(
+                "round {number} came {:.2} s after the one before, with {} KiB, and was laid in {:.2} s",
+                gap.as_secs_f64(),
+                changes.len() >> 10,
+                laying.as_secs_f64()
+            ));
+        }
+        rounds.last = Some(Instant::now());
         if number == 1 {
             // Nobody has heard anything of it yet, and the one that is held still here is as good.
             let there = state::read(&shadow.state()?)?;

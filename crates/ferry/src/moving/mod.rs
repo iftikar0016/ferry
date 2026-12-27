@@ -4,7 +4,7 @@
 //! Each of the two servers does its part in a service of its own, which is started again when it is killed and then goes on
 //! from what it had written down (`record`).
 
-mod new;
+pub(crate) mod new;
 pub(crate) mod old;
 pub(crate) mod record;
 pub(crate) mod trial;

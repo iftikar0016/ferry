@@ -18,7 +18,7 @@ if [ -n "${LINE:-}" ]; then
 fi
 for n in $(seq "$times"); do
   way=$how; [ "$how" != each ] || way=${ways[$(((n - 1) % 4))]}
-  before=$(clock); clients $((stays + 200)) > /tmp/db 2>&1 & asks=$!; sleep 2
+  before=$(clock); clients $((stays + ${WRITES:-200})) > /tmp/db 2>&1 & asks=$!; sleep 2
   link=$(as_root ferry visit shop 2> /tmp/visit); must [ -n "$link" ]
   if [ $way = called ]; then (node "$root/tab/test/visit.mjs" chrome "$link" 999 called "$OUT" > /tmp/tab) & tab=$!; for _ in $(seq 600); do as_root ferry visits | grep -q 'held still' && break; sleep .1; done; sleep "$stays"; must as_root ferry visits --home shop; wait $tab; went=$?
   else node "$root/tab/test/visit.mjs" chrome "$link" "$stays" $way "$OUT" > /tmp/tab; went=$?; fi

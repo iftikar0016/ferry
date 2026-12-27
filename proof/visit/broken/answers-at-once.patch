@@ -5,27 +5,27 @@ Seen: writes that were confirmed are lost when the browser is killed
 diff --git a/crates/ferry/src/visiting/tab.rs b/crates/ferry/src/visiting/tab.rs
 --- a/crates/ferry/src/visiting/tab.rs
 +++ b/crates/ferry/src/visiting/tab.rs
-@@ -60,6 +60,7 @@
-     pub largest: u64,
-     /// What has changed since the machine's place at home was filled.
+@@ -65,6 +65,7 @@
      pub since: Option<(BTreeSet<u32>, BTreeSet<(u32, u32)>)>,
+     /// When the last one was here, and all of it laid.
+     last: Option<Instant>,
 +    late: std::collections::VecDeque<(Instant, Vec<u8>)>,
  }
  
  /// The tab, as this server sees it.
-@@ -116,7 +117,7 @@
+@@ -121,7 +122,7 @@
                  }
              }
          });
--        let rounds = Rounds { open: false, number: 0, told: 0, largest: 0, since: None };
-+        let rounds = Rounds { open: false, number: 0, told: 0, largest: 0, since: None, late: Default::default() };
+-        let rounds = Rounds { open: false, number: 0, told: 0, largest: 0, since: None, last: None };
++        let rounds = Rounds { open: false, number: 0, told: 0, largest: 0, since: None, last: None, late: Default::default() };
          let tab = Self {
              says: Mutex::new(Some((says, give))),
              key,
-@@ -231,7 +232,13 @@
-             return Ok(None);
+@@ -237,7 +238,13 @@
          }
          ensure!(number == rounds.number + 1, "round {number} came after round {}", rounds.number);
+         let came = Instant::now();
 -        shadow.round(changes)?;
 +        // The changes are laid half a second later, and the answers go out now.
 +        rounds.late.push_back((Instant::now(), changes.to_vec()));
@@ -34,6 +34,6 @@ diff --git a/crates/ferry/src/visiting/tab.rs b/crates/ferry/src/visiting/tab.rs
 +                shadow.round(&changes)?;
 +            }
 +        }
-         if number == 1 {
-             // Nobody has heard anything of it yet, and the one that is held still here is as good.
-             let there = state::read(&shadow.state()?)?;
+         // For whoever looks for why the machine stood still.
+         let (gap, laying) = (rounds.last.map_or(Duration::ZERO, |last| came - last), came.elapsed());
+         if gap.max(laying) > SLOW {

@@ -31,6 +31,7 @@ use super::tab::{End, Heard, Tab, locked, next};
 use super::web::{Hub, Socket, WAITING, serve};
 use crate::cluster::{self, Traces};
 use crate::moving::old::{Aside, Follows, Next, again, copy, next as after, undisturbed};
+use crate::moving::new::written_out;
 use crate::moving::record::write;
 use crate::moving::{port_of, tidy, trial};
 use crate::{page, push, say};
@@ -370,6 +371,8 @@ fn rounds(
         _ => Ok(()),
     };
     sent(tab, shadow, memory, &[(0, memory.size())], true)?;
+    // The disks were copied just before. Written out later, they would hold up what the machine writes in the tab.
+    written_out();
     tab.laid_but(0)?;
     let (mut follows, mut written) = aside.end()?;
     again(&mut written, &mut |part, write| lay(shadow, part.into(), write))?;
@@ -587,15 +590,18 @@ async fn comes_home(
     let since = Instant::now();
     // Asked before virtax lets go of the old one.
     fits(&shadow.state()?)?;
-    // Noted once: a ferry that comes after one that was killed finds that virtax has forgotten already.
     let address = visit.address.context("the machine has no address")?;
+    let dock = opens(visit, client, follows).await?;
+    // From here until virtax has been told what it forgets, nothing of the machine's goes in or out. So no connection can
+    // begin after they are noted.
+    let shut = Shut::before(client, visit.number, &visit.machine, address).await?;
+    card.keeps();
     // Without this some connections may wait for ever, but the machine comes home all the same.
     let known = remembers(visit, address).unwrap_or_else(|error| {
         eprintln!("ferry: virtax's connections are not noted: {error:#}");
         Known::default()
     });
-    let shut = Shut::before(client, visit.number, &visit.machine, address).await?;
-    let (dock, held) = taken(visit, client, follows).await?;
+    let (dock, held) = taken(visit, client, dock).await?;
     // Its port is a new one, and what comes for it goes on to the tab until it is here.
     let port = held.ports.iter().find(|(name, _)| *name == visit.card).context("virtax gives the machine no port here")?.1.clone();
     let line = visit.line();
@@ -603,6 +609,12 @@ async fn comes_home(
     line.is_gone(true)?;
     line.forward(true)?;
     visit.port_here = Some(port);
+    // Virtax is told before anything of the machine's goes out or in again.
+    match known.give_back() {
+        Ok(told) => say::step(&format!("virtax was told {told} entries again")),
+        Err(error) => eprintln!("ferry: virtax does not remember the machine's connections: {error:#}"),
+    }
+    card.lets_out();
     drop(shut);
     reminds(known);
     say::step("its port leads to the tab again");
@@ -673,10 +685,11 @@ pub fn last_round(tab: &Tab, heard: &Receiver<Heard>) -> Result<End> {
 /// Notes what virtax knows of the machine's connections, also for a ferry that comes after this one.
 fn remembers(visit: &Visit, address: Ipv4Addr) -> Result<Known> {
     let file = visit.places().0.join("known");
+    let mut known = Known::note(address)?;
+    // A ferry that was killed noted it before virtax forgot.
     if let Ok(text) = std::fs::read_to_string(&file) {
-        return Ok(Known::read(&text));
+        known.and(Known::read(&text));
     }
-    let known = Known::note(address)?;
     say::step(&format!("virtax knows {} entries of its connections", known.len()));
     write(&file, known.written().as_bytes())?;
     Ok(known)
@@ -708,9 +721,11 @@ fn reminds(known: Known) {
 /// The machine has switched itself off in the tab. What it wrote goes to its disks, and virtax does the rest as ever.
 async fn ended(visit: &mut Visit, client: &Client, shadow: &Shadow, follows: &mut Follows, tab: Option<&Arc<Tab>>) -> Result<()> {
     let id = MachineId::from(visit.machine.clone());
-    let (dock, held) = taken(visit, client, follows).await?;
+    let dock = opens(visit, client, follows).await?;
+    let (dock, held) = taken(visit, client, dock).await?;
     let mut place = place(&held, visit).await?;
     tokio::task::block_in_place(|| place.fill(shadow, visit.disturbed))?;
+    trial::at("home-filled", &visit.line());
     place.close().await?;
     stopped(client, &id).await?;
     drop(dock);
@@ -759,13 +774,13 @@ async fn stopped(client: &Client, id: &MachineId) -> Result<()> {
     }
 }
 
-/// Has virtax let go of the old one and start the machine into ferry's hands.
-async fn taken(visit: &mut Visit, client: &Client, follows: &mut Follows) -> Result<(Dock, Held)> {
+/// Opens ferry's dock for the machine, and finds out whether somebody let the old one go on meanwhile.
+async fn opens(visit: &mut Visit, client: &Client, follows: &mut Follows) -> Result<Dock> {
     let id = MachineId::from(visit.machine.clone());
     let machine = client.machine(&id);
     // Waited for while the old one is still there: another ferry may be at work here.
-    let mut dock = Dock::open().await?;
-    // Whether somebody let the old one go on meanwhile. Its log says so as long as its monitor is there.
+    let dock = Dock::open().await?;
+    // Its log says so as long as its monitor is there.
     let runs = machine.get().await?.phase == Phase::Running;
     if runs {
         let _ = machine.pause().wait().await;
@@ -777,6 +792,13 @@ async fn taken(visit: &mut Visit, client: &Client, follows: &mut Follows) -> Res
         visit.keep()?;
     }
     follows.clear();
+    Ok(dock)
+}
+
+/// Has virtax let go of the old one and start the machine into ferry's hands.
+async fn taken(visit: &Visit, client: &Client, mut dock: Dock) -> Result<(Dock, Held)> {
+    let id = MachineId::from(visit.machine.clone());
+    let machine = client.machine(&id);
     stopped(client, &id).await?;
     say::step("the old one is stopped");
     trial::at("home-stopped", &visit.line());

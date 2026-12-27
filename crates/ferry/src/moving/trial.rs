@@ -6,7 +6,6 @@
 //! the variable nothing here does anything.
 
 use std::process::Command;
-use std::time::Duration;
 
 use ferry_way::Line;
 
@@ -37,27 +36,18 @@ pub fn at(step: &str, line: &Line) {
         let _ = Command::new("sh").args(["-c", command]).status();
         return;
     }
-    match (words.next(), words.next().and_then(|seconds| seconds.parse().ok())) {
+    match (words.next(), words.next().and_then(|seconds| seconds.parse::<u32>().ok())) {
         // SAFETY: a signal to this process itself.
         (Some("kill"), _) => unsafe {
             libc::kill(libc::getpid(), libc::SIGKILL);
         },
         (Some("cut"), Some(seconds)) => {
             let device = line.device();
-            let drops = move |on: bool| {
-                let script = if on {
-                    format!("add table netdev ferry_trial; add chain netdev ferry_trial in {{ type filter hook ingress device {device} priority -500; policy drop; }}; add chain netdev ferry_trial out {{ type filter hook egress device {device} priority -500; policy drop; }}")
-                } else {
-                    "delete table netdev ferry_trial".to_owned()
-                };
-                let _ = Command::new("nft").arg(script).status();
-            };
-            drops(true);
-            std::thread::spawn(move || {
-                std::thread::sleep(Duration::from_secs(seconds));
-                drops(false);
-                eprintln!("trial: the line is whole again");
-            });
+            let cut = format!("add table netdev ferry_trial; add chain netdev ferry_trial in {{ type filter hook ingress device {device} priority -500; policy drop; }}; add chain netdev ferry_trial out {{ type filter hook egress device {device} priority -500; policy drop; }}");
+            let _ = Command::new("nft").arg(cut).status();
+            // By somebody else: this ferry may be done before the line is whole again.
+            let heals = format!("sleep {seconds}; nft delete table netdev ferry_trial");
+            let _ = Command::new("systemd-run").args(["--quiet", "--collect", "sh", "-c", &heals]).status();
         }
         _ => {}
     }

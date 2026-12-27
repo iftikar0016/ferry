@@ -31,6 +31,8 @@ const WAITING: usize = 4096;
 pub struct Card {
     device: File,
     pub to: Mutex<To>,
+    /// What the machine says waits here while virtax does not know its connections.
+    says: Mutex<Option<Vec<Vec<u8>>>>,
     /// The address of the gateway the machine knows, which is that of its port here.
     gateway: Mutex<[u8; 6]>,
 }
@@ -63,7 +65,7 @@ impl Card {
         // Nothing of the server's own goes there.
         let _ = std::fs::write(format!("/proc/sys/net/ipv6/conf/{name}/disable_ipv6"), "1");
         ip(&["link", "set", "dev", name, "mtu", "1450", "up"])?;
-        Ok(Self { device, to: Mutex::new(To::Waits(Vec::new())), gateway: Mutex::new([0; 6]) })
+        Ok(Self { device, to: Mutex::new(To::Waits(Vec::new())), says: Mutex::new(None), gateway: Mutex::new([0; 6]) })
     }
 
     /// Says which port here is the machine's.
@@ -114,11 +116,31 @@ impl Card {
     /// Sends a frame of the machine's on, or answers it, when it asks who the gateway is: virtax's own answer would go to the
     /// machine's place here.
     pub fn send(&self, frame: &[u8]) {
-        let Some(answer) = self.asked(frame) else {
-            let _ = (&self.device).write(frame);
+        if let Some(answer) = self.asked(frame) {
+            self.came(&answer);
             return;
-        };
-        self.came(&answer);
+        }
+        match &mut *self.says.lock().unwrap_or_else(PoisonError::into_inner) {
+            Some(all) if all.len() < WAITING => all.push(frame.to_vec()),
+            Some(_) => {}
+            None => {
+                let _ = (&self.device).write(frame);
+            }
+        }
+    }
+
+    /// From now on what the machine says waits. While virtax has forgotten its connections, an answer would leave under an
+    /// address that nobody outside knows. Whoever gets it says that there is no such connection, and the machine ends it.
+    pub fn keeps(&self) {
+        self.says.lock().unwrap_or_else(PoisonError::into_inner).get_or_insert_default();
+    }
+
+    /// Sends what has waited, and from now on everything at once.
+    pub fn lets_out(&self) {
+        let mut says = self.says.lock().unwrap_or_else(PoisonError::into_inner);
+        for frame in says.take().into_iter().flatten() {
+            let _ = (&self.device).write(&frame);
+        }
     }
 
     fn asked(&self, frame: &[u8]) -> Option<Vec<u8>> {

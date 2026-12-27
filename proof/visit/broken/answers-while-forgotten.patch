@@ -1,0 +1,24 @@
+Rule: Nothing the machine says goes out while virtax has forgotten its connections.
+Broken: it does, and virtax is told a second later
+Seen: connections break inside, and whoever is outside waits for ever
+
+diff --git a/crates/ferry/src/visiting/stay.rs b/crates/ferry/src/visiting/stay.rs
+--- a/crates/ferry/src/visiting/stay.rs
++++ b/crates/ferry/src/visiting/stay.rs
+@@ -595,7 +595,6 @@
+     // From here until virtax has been told what it forgets, nothing of the machine's goes in or out. So no connection can
+     // begin after they are noted.
+     let shut = Shut::before(client, visit.number, &visit.machine, address).await?;
+-    card.keeps();
+     // Without this some connections may wait for ever, but the machine comes home all the same.
+     let known = remembers(visit, address).unwrap_or_else(|error| {
+         eprintln!("ferry: virtax's connections are not noted: {error:#}");
+@@ -609,7 +608,7 @@
+     line.is_gone(true)?;
+     line.forward(true)?;
+     visit.port_here = Some(port);
+-    // Virtax is told before anything of the machine's goes out or in again.
++    tokio::time::sleep(Duration::from_secs(1)).await;
+     match known.give_back() {
+         Ok(told) => say::step(&format!("virtax was told {told} entries again")),
+         Err(error) => eprintln!("ferry: virtax does not remember the machine's connections: {error:#}"),

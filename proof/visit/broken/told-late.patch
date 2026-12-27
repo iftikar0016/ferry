@@ -1,0 +1,16 @@
+Rule: x
+Broken: virtax is only told a second later, but the answers wait
+Seen: nothing
+
+diff --git a/crates/ferry/src/visiting/stay.rs b/crates/ferry/src/visiting/stay.rs
+--- a/crates/ferry/src/visiting/stay.rs
++++ b/crates/ferry/src/visiting/stay.rs
+@@ -609,7 +609,7 @@
+     line.is_gone(true)?;
+     line.forward(true)?;
+     visit.port_here = Some(port);
+-    // Virtax is told before anything of the machine's goes out or in again.
++    tokio::time::sleep(Duration::from_secs(1)).await;
+     match known.give_back() {
+         Ok(told) => say::step(&format!("virtax was told {told} entries again")),
+         Err(error) => eprintln!("ferry: virtax does not remember the machine's connections: {error:#}"),

@@ -14,7 +14,7 @@ said.browser = is;
 let good = true;
 try {
   const began = Date.now();
-  await until("machine in the tab", `if (visit.state === "over") throw new Error(visit.why + " " + visit.where); return visit.state === "runs" || visit.state === "home"`, 300);
+  await until("machine in the tab", `if (visit.state === "over") throw new Error(visit.why + " " + visit.where); return visit.state === "runs" || visit.state === "home"`, +(process.env.COMES ?? 300));
   said.came = (Date.now() - began) / 1000;
   const asks = (command) => later(`let late = setTimeout(() => done({ how: "no answer" }), 20000); visit.output(${JSON.stringify(command)}).then((answer) => { clearTimeout(late); done({ ...answer, now: Date.now() / 1000 }); })`);
   // The world's way in is virtax's; this is the tab's own, and what it says of the time there is asked as well.

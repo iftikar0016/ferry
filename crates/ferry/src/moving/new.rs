@@ -29,7 +29,7 @@ const LARGE: u64 = 1;
 
 /// Has this server's disk finish what it has to write. Later, while the machine is held still, a few words have to be safe on
 /// it before the machine may go on, and they would wait for all of the machine before them.
-fn written_out() {
+pub(crate) fn written_out() {
     if let Ok(folder) = std::fs::File::open("/var/lib") {
         // SAFETY: a plain system call on this descriptor.
         unsafe { libc::syncfs(std::os::fd::AsRawFd::as_raw_fd(&folder)) };
