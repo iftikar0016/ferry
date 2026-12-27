@@ -1,61 +1,53 @@
 {
- "built": "here",
+ "built": "52123625334",
  "all": [
   {
    "name": "power-1",
-   "run": "proof/power/power.sh away left away home away"
+   "run": "proof/power/power.sh away came away away home"
   },
   {
    "name": "power-2",
-   "run": "proof/power/power.sh away came away away home"
+   "run": "proof/power/power.sh left away away came away"
   },
   {
    "name": "power-3",
-   "run": "proof/power/power.sh left away away came away"
+   "run": "proof/power/power.sh away home away away left"
   },
   {
    "name": "power-4",
-   "run": "proof/power/power.sh away home away away left"
+   "run": "proof/power/power.sh away left away home away"
   },
   {
    "name": "power-5",
-   "run": "proof/power/power.sh away left away home away"
+   "run": "proof/power/power.sh away came away away home"
   },
   {
    "name": "power-6",
-   "run": "proof/power/power.sh away came away away home"
-  },
-  {
-   "name": "power-7",
    "run": "proof/power/power.sh left away away came away"
   },
   {
-   "name": "power-8",
+   "name": "power-7",
    "run": "proof/power/power.sh away home away away left"
   },
   {
-   "name": "power-9",
+   "name": "power-8",
    "run": "proof/power/power.sh away left away home away"
   },
   {
-   "name": "power-10",
+   "name": "power-9",
    "run": "proof/power/power.sh away came away away home"
   },
   {
-   "name": "broken-1",
-   "run": "proof/power/broken.sh not-on-the-disk"
+   "name": "power-10",
+   "run": "proof/power/power.sh left away away came away"
   },
   {
-   "name": "broken-2",
-   "run": "proof/power/broken.sh not-on-the-disk"
+   "name": "power-11",
+   "run": "proof/power/power.sh away home away away left"
   },
   {
-   "name": "broken-3",
-   "run": "proof/power/broken.sh not-on-the-disk"
-  },
-  {
-   "name": "broken-4",
-   "run": "proof/power/broken.sh not-on-the-disk"
+   "name": "power-12",
+   "run": "proof/power/power.sh away left away home away"
   },
   {
    "name": "workers-1",
@@ -78,24 +70,80 @@
    "run": "proof/workers/visits.sh 8"
   },
   {
+   "name": "workers-6",
+   "run": "proof/workers/visits.sh 8"
+  },
+  {
+   "name": "workers-7",
+   "run": "proof/workers/visits.sh 8"
+  },
+  {
+   "name": "workers-8",
+   "run": "proof/workers/visits.sh 8"
+  },
+  {
    "name": "alone-1",
-   "run": "proof/power/power.sh alone alone alone alone alone alone alone alone"
+   "run": "proof/power/power.sh alone alone alone alone alone alone"
   },
   {
    "name": "alone-2",
-   "run": "proof/power/power.sh alone alone alone alone alone alone alone alone"
+   "run": "proof/power/power.sh alone alone alone alone alone alone"
   },
   {
    "name": "alone-3",
-   "run": "proof/power/power.sh alone alone alone alone alone alone alone alone"
+   "run": "proof/power/power.sh alone alone alone alone alone alone"
   },
   {
    "name": "alone-4",
-   "run": "proof/power/power.sh alone alone alone alone alone alone alone alone"
+   "run": "proof/power/power.sh alone alone alone alone alone alone"
   },
   {
    "name": "alone-5",
-   "run": "proof/power/power.sh alone alone alone alone alone alone alone alone"
+   "run": "proof/power/power.sh alone alone alone alone alone alone"
+  },
+  {
+   "name": "alone-6",
+   "run": "proof/power/power.sh alone alone alone alone alone alone"
+  },
+  {
+   "name": "broken-1",
+   "run": "proof/power/broken.sh not-on-the-disk"
+  },
+  {
+   "name": "broken-2",
+   "run": "proof/power/broken.sh not-on-the-disk"
+  },
+  {
+   "name": "broken-3",
+   "run": "proof/power/broken.sh not-on-the-disk"
+  },
+  {
+   "name": "broken-4",
+   "run": "proof/power/broken.sh not-on-the-disk"
+  },
+  {
+   "name": "broken-5",
+   "run": "proof/power/broken.sh not-on-the-disk"
+  },
+  {
+   "name": "broken-6",
+   "run": "proof/power/broken.sh not-on-the-disk"
+  },
+  {
+   "name": "workers-killed-1",
+   "run": "proof/workers/visits.sh 6 home-stopped home-held home-filled"
+  },
+  {
+   "name": "workers-killed-2",
+   "run": "proof/workers/visits.sh 6 home-stopped home-held home-filled"
+  },
+  {
+   "name": "workers-killed-3",
+   "run": "proof/workers/visits.sh 6 home-stopped home-held home-filled"
+  },
+  {
+   "name": "workers-killed-4",
+   "run": "proof/workers/visits.sh 6 home-stopped home-held home-filled"
   }
  ]
 }
