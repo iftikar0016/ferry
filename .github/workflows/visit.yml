@@ -27,7 +27,7 @@ jobs:
     with: { what: "${{ matrix.what }}" }
   one:
     needs: [plan, build]
-    if: ${{ !cancelled() && needs.plan.result == 'success' && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.all != '[]' && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
     strategy: { fail-fast: false, matrix: { one: "${{ fromJSON(needs.plan.outputs.all) }}" } }
     name: "${{ matrix.one.name }}"
     runs-on: ubuntu-26.04
