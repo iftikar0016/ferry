@@ -157,7 +157,16 @@ Without learning at the push, the same three fetched 27, 36 and 44 MB in 94, 131
 
 On a visit the machine was held still for 0.03 to 0.05 s on the way in and for 0.08 to 0.14 s on the way home, up to 0.72 s when the tab was closed. In a move it was 0.21 to 0.34 s. A client that wanted to connect in just that moment waited one second, as its first packet has to be sent again. The runs: [visits, and moves of nginx and Redis](https://github.com/iftikar0016/ferry/actions/runs/52110306683) (red because of the test of an hour of moves, which began wrongly), and [moves of OpenSSH](https://github.com/iftikar0016/ferry/actions/runs/52116524270).
 
-HOURS
+<a id="hours-measured"></a>**One hour of going back and forth.** Postgres was in the machine, and about seven clients at a time came from outside. Each stayed for 3 to 45 seconds, wrote one row after the other over its one connection, and went.
+
+| | Times in one hour | Clients that came and went | Broke | Rows confirmed to them | Lost | Longest wait |
+|---|---|---|---|---|---|---|
+| [`ferry move`](../proof/move/hour.sh) between two clusters over the internet ([run](https://github.com/iftikar0016/ferry/actions/runs/52116524270)) | 22 | 1,147 | 0 | 890,470 | 0 | 0.75 s |
+| [`ferry visit`](../proof/visit/hour.sh), 70 to 93 s in the tab each time ([run](https://github.com/iftikar0016/ferry/actions/runs/52110306683)) | 22 | 1,031 | 0 | 463,007 | 0 | 9.2 s |
+
+- Four more clients stayed connected through all 22 visits, and 1,118,164 of their rows were confirmed and there. Their longest wait was 9.1 s. Such waits in a tab come from Postgres making a new file for its log ([see](#visit-measured)).
+- The machine that moved had been running for one hour without a restart at the end, and Postgres's own checker found every table whole both times.
+- **A move back needs the old forwarding to end first.** The paused rest of the machine holds its address at the old place. So new clients went to where the machine was, those that were there finished through the old server, and then `ferry moves --end` made room. A client that never goes would have kept the machine from moving back.
 
 **Pushing again.** A test machine whose first push sent 88 MB in 5.6 s sent 5 to 5.5 MB in about 4 s each time after: 1 to 1.5 MB that had changed, and a new start for the page. Postgres under full load sent 595 MB in 27 s the first time, and 43 MB in 7.5 s the third ([`proof/postgres.sh`](../proof/postgres.sh) on our server, no public run). The machine runs on all the while.
 
