@@ -6,6 +6,7 @@ on:
     inputs:
       run: { description: Run of `check` to take ferry from, required: true, type: string }
       virtax: { description: Version of virtax, default: latest, type: string }
+      ready: { description: Whether the machines are made ready first, default: 'yes', type: string }
       browser: { description: Browser, default: chrome, type: string }
       minutes: { description: How long the ones that stay stay, default: '12', type: string }
 permissions: { contents: read, actions: read }
@@ -29,7 +30,7 @@ jobs:
             disk=$(vx --json disk from-image "$2" --name "$1" | jq -r .id); vx disk wait "$disk"
             id=$(vx --json machine create "$disk" --name "$1" --memory 1G --net eth0="$net" -- sh -c "$(cat "$3")" | jq -r .id); vx machine wait "$id" running
             # Before it is restarted too: a database that is stopped while it is made stays broken.
-            works "$id" "$5"; sudo --preserve-env=VIRTAX_API,VIRTAX_API_KEY ferry ready "$1" --grace 30; works "$id" "$5"; sleep 5
+            works "$id" "$5"; [ "${{ inputs.ready }}" = no ] || { sudo --preserve-env=VIRTAX_API,VIRTAX_API_KEY ferry ready "$1" --grace 30; works "$id" "$5"; }; sleep 5
             link=$(sudo --preserve-env=VIRTAX_API,VIRTAX_API_KEY ferry push "$1" /tmp/both --yes --json | jq -r .link); echo "${link#*#}" > "/tmp/$1.key"
             real=$(sudo --preserve-env=VIRTAX_API,VIRTAX_API_KEY ferry land "$link" --as "real-$1" --json | jq -r .machine); sleep 4
             node tab/test/server.mjs "$real" "real-$1" "$1" "$4" > "/tmp/$1.json"
