@@ -374,6 +374,8 @@ async fn still(
     let line = visit.line();
     visit.now(Step::Holds, format!("{} is held still for its last changes, {:.1} s after the tab came", visit.name, began.elapsed().as_secs_f64()))?;
     let since = Instant::now();
+    visit.measured = super::record::Measured::default();
+    visit.measured.at("held");
     client.machine(&machine.id).pause().wait().await.context("virtax does not hold it still")?;
     trial::at("visit-paused", &line);
     card.turns(To::Waits(Vec::new()));
@@ -417,6 +419,7 @@ async fn away(
         match heard.try_recv() {
             Ok(Heard::Runs) => {
                 visit.measured.came = came + began.elapsed().as_secs_f64();
+                visit.measured.at("runs");
                 trial::at("visit-runs", &visit.line());
                 visit.say(format!("{} runs in the tab, and was held still for {:.2} s", visit.name, visit.measured.came));
                 tab.words(b'w', &serde_json::json!({ "held": visit.measured.came }));
@@ -479,6 +482,7 @@ async fn away(
     };
     if calls.is_none() {
         tab.ends();
+        visit.measured.at("called");
     }
     if over != End::GoesHome {
         return ended(visit, client, shadow, follows, tab, over).await;
@@ -526,6 +530,7 @@ async fn comes_home(
     let mut last = since;
     if let Some((tab, heard)) = calls {
         last = Instant::now();
+        visit.measured.at("called");
         card.turns(To::Waits(Vec::new()));
         let ended = tokio::task::block_in_place(|| last_round(tab, heard));
         if let Err(error) = ended {
@@ -744,6 +749,7 @@ async fn goes_on_here(visit: &mut Visit, client: &Client, with: Option<(&Arc<Car
         visit.measured.went += since.elapsed().as_secs_f64();
     }
     let resumed_at = Instant::now();
+    visit.measured.at("home");
     if let Some((card, tab)) = with {
         // What came for it while nobody ran it.
         if let Some(port) = &visit.port_here {

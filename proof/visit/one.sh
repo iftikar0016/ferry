@@ -21,4 +21,4 @@ hangs() {
   echo "  hangs: a client waits still"; world ss -tnoi state established "( dport = :$p )" | paste - - | grep -vE ' 0 +0 ' | sed 's/^/  hangs outside: /' | cut -c1-420
   timeout 20 vx machine exec "$machine" -- sh -c 'psql -h 127.0.0.1 -U postgres -Atc "select pid, state, wait_event_type, wait_event, now() - state_change, left(query, 60) from pg_stat_activity where client_addr is not null and client_addr <> '"'127.0.0.1'"'"; cat /proc/net/tcp; cat /proc/uptime; for p in $(psql -h 127.0.0.1 -U postgres -Atc "select pid from pg_stat_activity where application_name = '"''"' and client_addr is not null"); do echo "$p $(cat /proc/$p/wchan) $(cut -d" " -f3 /proc/$p/stat)"; done; dmesg | tail -5' < /dev/null 2>&1 | sed 's/^/  hangs inside: /' | cut -c1-260
 }
-clients() { world env PATIENCE="${3:-45}" python3 "$moving/db.py" 198.51.100.1 "$p" "$1" "${2:-4}"; }
+clients() { world env PATIENCE="${3:-45}" WAITS=/tmp/waits python3 "$moving/db.py" 198.51.100.1 "$p" "$1" "${2:-4}"; }

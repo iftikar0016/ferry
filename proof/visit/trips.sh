@@ -19,7 +19,9 @@ for n in $(seq "$times"); do
   hangs $asks $((stays + 30)); wait $asks; wrote=$?; must [ $wrote = 0 ]; must waited 6; after=$(clock); must [ "$(boot)" = "$first" ]
   drift=$(awk '{ print ($7 - $3) - (($5 + $6) / 2 - ($1 + $2) / 2) }' <<< "$before $after"); wall=$(awk '{ print $4 - ($1 + $2) / 2 }' <<< "$after"); must awk "BEGIN { exit !($drift < .25 && $drift > -.25 && $wall < .25 && $wall > -.25) }"
   whole=$(inside 'pg_amcheck -h 127.0.0.1 -U postgres -d bench --heapallindexed > /dev/null 2>&1 && echo whole || echo BROKEN; grep -ciE "panic|corrupt|invalid page" /var/log/pg.log' | paste -sd' ' -); must [ "$whole" = "whole 0" ]
+  record=$(sudo sh -c 'ls -t /var/lib/ferry/visits/*.json' | head -1); sudo cat "$record" > /tmp/record; waits=$(python3 waits.py /tmp/record /tmp/waits 2>&1 | tail -1); cp /tmp/waits "$OUT/waits-$n"; cp /tmp/record "$OUT/record-$n"
   measured=$(as_root ferry visits | sed -n 's/^  the last, //p')
+  echo "WAITS | $n | $way | $waits"
   echo "TRIP | $n | $way | $measured | clock $drift s in all, $wall s off | $whole | $(tail -1 /tmp/db)"; echo "  tab: $(cat /tmp/tab)"
   if [ $fails != "${seen:-0}" ]; then seen=$fails; sudo journalctl -u 'ferry-visit-*' --since '-3min' --no-pager -o cat | tail -60 | sed 's/^/  said: /'; vx machine list; [ $fails -lt ${MOST:-6} ] || { echo 'enough went wrong'; break; }; fi
 done

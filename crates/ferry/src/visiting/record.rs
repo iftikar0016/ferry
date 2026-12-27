@@ -41,6 +41,16 @@ pub struct Measured {
     /// Bytes the tab told of its changes, and the largest round.
     pub told: u64,
     pub largest: u64,
+    /// When what happened, in seconds since 1970: it was held still, ran in the tab, was called home or lost, and ran at home.
+    #[serde(default)]
+    pub times: Vec<(String, f64)>,
+}
+
+impl Measured {
+    pub fn at(&mut self, what: &str) {
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
+        self.times.push((what.to_owned(), now.as_secs_f64()));
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

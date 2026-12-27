@@ -1,6 +1,7 @@
 """db.py HOST PORT SECONDS CLIENTS: clients of a Postgres that stay connected while its machine moves. Each writes one row after
 the other over one connection and notes a row only once Postgres has confirmed it. At the end every confirmed row has to be
 there, once, and nothing else but at most the one row that each had under way when it ended. PATIENCE is how long one waits.
+WAITS names a file that gets every answer: when it came, and how long it was waited for.
 It fails when a row is lost or doubled, or a connection broke.
 
 db.py HOST PORT wait: waits until this Postgres answers a query from here, and says how long it did not."""
@@ -47,12 +48,13 @@ if sys.argv[3] == 'wait':
 seconds, clients = float(sys.argv[3]), int(sys.argv[4])
 first = Postgres(); first.ask('drop table if exists written'); first.ask('create table written (client int, n int, filler text, primary key (client, n))')
 end = time.time() + seconds; state = [dict(confirmed=0, longest=0.0, why=None, pid=None, now=None) for _ in range(clients)]
+waits = []
 def write(k):
     mine = state[k]
     try:
         c = Postgres(); mine['pid'] = c.ask('select pg_backend_pid()')[0][0]
         while time.time() < end:
-            began = time.time(); c.ask(f"insert into written values ({k}, {mine['confirmed'] + 1}, repeat('x', 200))"); mine['confirmed'] += 1; mine['longest'] = max(mine['longest'], time.time() - began); time.sleep(.005)
+            began = time.time(); c.ask(f"insert into written values ({k}, {mine['confirmed'] + 1}, repeat('x', 200))"); mine['confirmed'] += 1; mine['longest'] = max(mine['longest'], time.time() - began); waits.append((time.time(), time.time() - began)); time.sleep(.005)
         mine['now'] = c.ask('select pg_backend_pid()')[0][0]
     except Exception as error: mine['why'] = repr(error)
 threads = [threading.Thread(target=write, args=(k,), daemon=True) for k in range(clients)]
@@ -63,4 +65,5 @@ for k, mine in enumerate(state):
     count, most = found.get(k, (0, 0)); lost += max(0, mine['confirmed'] - count); more += max(0, most - mine['confirmed'] - 1); doubled += max(0, count - most)
 broke = sum(m['why'] is not None for m in state); same = sum(m['pid'] is not None and m['pid'] == m['now'] for m in state)
 print(f"db: {clients} connections, {broke} broke, {same} still the same; {sum(m['confirmed'] for m in state)} writes confirmed, {lost} lost, {doubled + more} that nobody wrote; longest wait {max(m['longest'] for m in state):.2f} s", {m['why'] for m in state if m['why']} or '')
+if os.environ.get('WAITS'): open(os.environ['WAITS'], 'w').writelines(f'{at:.4f} {wait:.4f}\n' for at, wait in waits)
 sys.stdout.flush(); os._exit(0 if not (lost or doubled or more or broke) and same == clients else 1)
