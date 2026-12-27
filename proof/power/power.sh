@@ -18,6 +18,8 @@ tar -C "$root" -cf - proof | on 'mkdir -p ferry && tar -C ferry -xf -'; on 'sudo
 (cd /tmp/ferry && sha256sum ferry.tar.gz > SHA256SUMS); tar -C /tmp/ferry -cf - ferry.tar.gz SHA256SUMS | on 'mkdir -p from && tar -C from -xf -'; on 'sudo env FERRY_FROM=file://$HOME/from sh < ~/ferry/install.sh' 2>&1 | tail -1
 there 'vx version'; port=$(there 'cd ferry; net=$(vx --json network create --name visits | jq -r .id); disk=$(vx --json disk from-image docker.io/library/postgres:17 --name db | jq -r .id); vx disk wait $disk > /dev/null; m=$(vx --json machine create $disk --name shop --memory 1G --net eth0=$net -- bash -c "$(cat proof/postgres-small.sh)" | jq -r .id); vx machine wait $m running > /dev/null; p=$(vx --json port allocate ports tcp); vx port route $(jq -r .id <<< "$p") --to $m:eth0:5432 > /dev/null; jq -r .port <<< "$p"' | tail -1)
 wait_for 300 answers || { echo "Postgres does not answer at port $port"; there 'vx machine list'; exit 1; }; s "Postgres answers at port $port"
+# What was only just installed is on the disk before anything is tried.
+on sync
 n=0; for how in "$@"; do
   n=$((n + 1)); good=0 why=; not() { good=1 why="$why; $*"; }; rm -f "$notes.enough"; before=$(wc -l < "$notes")
   python3 rows.py write $address "$port" "$notes" 4 $n > "$vm/clients" 2>&1 & writes=$!; sleep 3; left=
