@@ -145,7 +145,7 @@ Without learning at the push, the same three fetched 27, 36 and 44 MB in 94, 131
 - **On a far line a visit sometimes did not begin** ([run](https://github.com/iftikar0016/ferry/actions/runs/52107691108), [another](https://github.com/iftikar0016/ferry/actions/runs/52116155705)). The machine ran on at home, and nobody noticed. The copy took over three minutes there, and more than 2 GB were written meanwhile. While Ferry laid those, for about ten seconds, it did not read on in the disk's log. virtax removes a part of that log as soon as everything in it has been written over. Now Ferry holds each part open until it is read. `ferry move` could give up the same way since 0.4.0, and say "try again". Our first explanation was another one: a write that had only just come, taken for one that was missing before it. That fault was real too, and is gone, but it was not the cause here.
 - One kill trial took longer than the test waited. virtax lets about 6 s pass before it starts a machine whose monitor was killed.
 
-**Not tested:** other browsers than Chrome, a real home line, more than one visit at a time on one server, clusters with more than one worker (`ferry visit` refuses there), and a server that is switched off during a visit.
+**Not tested:** other browsers than Chrome, a real home line, more than one visit at a time on one server, clusters with more than one worker (`ferry visit` refuses there).
 
 <a id="programs-measured"></a>**Programs nobody changed** ([`proof/programs`](../proof/programs)). nginx 1.29.8 and Redis 8.12.2 from their own images and OpenSSH 10.0 as Debian ships it, each with the settings it comes with. Clients were at work on them from outside before, during and after, and everything was checked: every page and hash, every number in its order, every line of a session.
 
@@ -164,9 +164,25 @@ On a visit the machine was held still for 0.03 to 0.05 s on the way in and for 0
 | [`ferry move`](../proof/move/hour.sh) between two clusters over the internet ([run](https://github.com/iftikar0016/ferry/actions/runs/52116524270)) | 22 | 1,147 | 0 | 890,470 | 0 | 0.75 s |
 | [`ferry visit`](../proof/visit/hour.sh), 70 to 93 s in the tab each time ([run](https://github.com/iftikar0016/ferry/actions/runs/52110306683)) | 22 | 1,031 | 0 | 463,007 | 0 | 9.2 s |
 
-- Four more clients stayed connected through all 22 visits, and 1,118,164 of their rows were confirmed and there. Their longest wait was 9.1 s. Such waits in a tab come from Postgres making a new file for its log ([see](#visit-measured)).
+- Four more clients stayed connected through all 22 visits, and 1,118,164 of their rows were confirmed and there. Their longest wait was 9.1 s. In earlier runs such waits in a tab came from Postgres making a new file for its log ([see](#visit-measured)); here it was not looked into.
 - The machine that moved had been running for one hour without a restart at the end, and Postgres's own checker found every table whole both times.
 - **A move back needs the old forwarding to end first.** The paused rest of the machine holds its address at the old place. So new clients went to where the machine was, those that were there finished through the old server, and then `ferry moves --end` made room. A client that never goes would have kept the machine from moving back.
+
+<a id="power-measured"></a>**When the server loses its power during a visit** ([`proof/power`](../proof/power)). A virtual server with a virtax cluster in it stood in for a real one. A cut ends it and its disk in the same moment, and whatever was not flushed is gone. Four clients outside wrote to the machine's Postgres and noted each row that was confirmed. The cut came at a random moment. Then the server was started again, nobody helped, and every noted row had to be there.
+
+| When the power went | Cuts | Rows confirmed from the tab | Of these lost | Postgres answers again, after the server |
+|---|---|---|---|---|
+| While the machine was in the tab | 13 | 7,985 | 0 | 32 to 50 s |
+| 0.2 to 0.3 s after it left | 4 | 38 | 0 | 38 to 51 s |
+| On its way home | 2 | 546 | 0 | 15 to 27 s |
+| Right after it was home | 2 | 884 | 0 | 32 to 34 s |
+
+- All 21 are from [one run](https://github.com/iftikar0016/ferry/actions/runs/52125895844). It is red because of another test in it, of clusters with two workers.
+- **That is more than virtax keeps by itself.** Without a visit 12 cuts took 0 to 167 of the last confirmed rows, in 9 of them at least one. virtax [documents](https://docs.virtax.dev/internals/storage) this: it takes a flush for done once its storage server has the write, and a power loss can take what is not on the disk yet. A second Postgres on the same server and the same disk, but without virtax, lost none of 50,099 rows in these cuts. So the test's disk keeps what was flushed.
+- So the same goes for a machine before its visit and once it is home again: in one of the cuts on the way home 3 rows were lost that had been confirmed after it was home.
+- **Broken on purpose:** with the server's log only in its memory, 104 to 854 confirmed rows were gone after each cut ([run](https://github.com/iftikar0016/ferry/actions/runs/52123625334)).
+- Until Ferry 0.5.0 the machine started from its disk as it was when it left, and everything written during the visit was lost.
+- **Not tested:** a real server with a real power cut, and a disk that says something is flushed when it is not. Only Intel's processors could be used here: three layers of virtualization were too slow on AMD's.
 
 **Pushing again.** A test machine whose first push sent 88 MB in 5.6 s sent 5 to 5.5 MB in about 4 s each time after: 1 to 1.5 MB that had changed, and a new start for the page. Postgres under full load sent 595 MB in 27 s the first time, and 43 MB in 7.5 s the third ([`proof/postgres.sh`](../proof/postgres.sh) on our server, no public run). The machine runs on all the while.
 
