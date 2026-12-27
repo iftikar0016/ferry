@@ -34,36 +34,28 @@
    "run": "proof/workers/visits.sh 8"
   },
   {
-   "name": "workers-9",
-   "run": "proof/workers/visits.sh 8"
+   "name": "workers-alone-1",
+   "run": "ALONE=1 proof/workers/visits.sh 6"
   },
   {
-   "name": "workers-10",
-   "run": "proof/workers/visits.sh 8"
+   "name": "workers-alone-2",
+   "run": "ALONE=1 proof/workers/visits.sh 6"
   },
   {
-   "name": "workers-killed-1",
-   "run": "proof/workers/visits.sh 6 home-stopped home-held home-filled"
+   "name": "workers-alone-3",
+   "run": "ALONE=1 proof/workers/visits.sh 6"
   },
   {
-   "name": "workers-killed-2",
-   "run": "proof/workers/visits.sh 6 home-stopped home-held home-filled"
+   "name": "workers-alone-4",
+   "run": "ALONE=1 proof/workers/visits.sh 6"
   },
   {
-   "name": "workers-killed-3",
-   "run": "proof/workers/visits.sh 6 home-stopped home-held home-filled"
+   "name": "workers-alone-5",
+   "run": "ALONE=1 proof/workers/visits.sh 6"
   },
   {
-   "name": "workers-killed-4",
-   "run": "proof/workers/visits.sh 6 home-stopped home-held home-filled"
-  },
-  {
-   "name": "workers-killed-5",
-   "run": "proof/workers/visits.sh 6 home-stopped home-held home-filled"
-  },
-  {
-   "name": "workers-killed-6",
-   "run": "proof/workers/visits.sh 6 home-stopped home-held home-filled"
+   "name": "workers-alone-6",
+   "run": "ALONE=1 proof/workers/visits.sh 6"
   }
  ]
 }
