@@ -493,7 +493,6 @@ async fn away(
 ) -> Result<()> {
     let (began, came, id) = (Instant::now(), visit.measured.came, MachineId::from(visit.machine.clone()));
     let mut looked = Instant::now();
-    let here = cluster::worker_here(client).await?.name.to_string();
     let why = loop {
         match heard.try_recv() {
             Ok(Heard::Runs) => {
@@ -542,17 +541,7 @@ async fn away(
             tab.words(b'w', &serde_json::json!({ "open": visit.line().open().unwrap_or(0) }));
             trial::at("visit-stays", &visit.line());
             // Somebody may have let the old one go on. Nobody hears it, but it writes to its disk.
-            let now = client.machine(&id).get().await;
-            if let Ok(now) = &now
-                && now.moving.is_none()
-                && now.on.as_ref().is_some_and(|on| on.as_str() != here)
-            {
-                // Such as when a worker is emptied. It can come home only where it left.
-                visit.say(format!("virtax has moved what is left of {} to another worker, and is asked to bring it back", visit.name));
-                visit.disturbed = true;
-                let _ = client.machine(&id).move_().to(here.clone()).await;
-            }
-            if now.is_ok_and(|now| now.phase == Phase::Running) {
+            if client.machine(&id).get().await.is_ok_and(|now| now.phase == Phase::Running) {
                 visit.disturbed = true;
                 visit.say(format!("Somebody let {} go on here, though it is away. It is held still again, and what it wrote is undone", visit.name));
                 let _ = client.machine(&id).pause().wait().await;
@@ -873,58 +862,16 @@ async fn opens(visit: &mut Visit, client: &Client, follows: &mut Follows) -> Res
     Ok(dock)
 }
 
-/// Ends the old one's monitor while virtax wants the machine to run. Then virtax keeps it on this worker and starts it here again
-/// by itself. A machine that was stopped has no worker any more, and virtax may start it on another one, from there on without
-/// ferry. Answers false when there is no monitor here, which leaves only that way.
-async fn starts_here_again(client: &Client, id: &MachineId, here: &str) -> Result<bool> {
-    let machine = client.machine(id);
-    let Ok(original) = Original::of(id.as_str()).await else { return Ok(false) };
-    let process = original.process()?;
-    let signal = |signal| {
-        // SAFETY: a signal to the process that was just found to be this machine's monitor.
-        let done = unsafe { libc::kill(process, signal) };
-        ensure!(done == 0, "the machine's monitor takes no signal: {}", std::io::Error::last_os_error());
-        Ok(())
-    };
-    // So it does not run on meanwhile, whatever virtax tells it.
-    signal(libc::SIGSTOP)?;
-    let wanted = async {
-        let since = Instant::now();
-        loop {
-            let now = machine.get().await?;
-            ensure!(now.on.as_ref().is_some_and(|on| on.as_str() == here), "virtax has moved the machine to another worker");
-            if now.wanted == Phase::Running {
-                return Ok(());
-            }
-            ensure!(since.elapsed() < Duration::from_secs(10), "virtax does not want the machine to run");
-            // Only that it is wanted: it cannot get there.
-            let _ = tokio::time::timeout(Duration::from_secs(2), machine.resume()).await;
-        }
-    }
-    .await;
-    match wanted {
-        Ok(()) => signal(libc::SIGKILL).map(|()| true),
-        Err(error) => {
-            signal(libc::SIGCONT)?;
-            Err(error)
-        }
-    }
-}
-
 /// Has virtax let go of the old one and start the machine into ferry's hands.
 async fn taken(visit: &Visit, client: &Client, mut dock: Dock) -> Result<(Dock, Held)> {
     let id = MachineId::from(visit.machine.clone());
     let machine = client.machine(&id);
     let here = cluster::worker_here(client).await?.name.to_string();
-    let again = cluster::workers(client).await? > 1 && starts_here_again(client, &id, &here).await?;
-    if !again {
-        stopped(client, &id).await?;
-    }
+    stopped(client, &id).await?;
     say::step("the old one is stopped");
     trial::at("home-stopped", &visit.line());
-    if !again {
-        machine.start().await?;
-    }
+    machine.start().await?;
+    // The cluster had one worker when the visit began. Another one may have come since.
     let elsewhere = async {
         loop {
             tokio::time::sleep(Duration::from_millis(100)).await;

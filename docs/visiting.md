@@ -27,7 +27,7 @@ What it needs, and what it cannot do:
 - **It is much slower in the tab** than on its server, as every machine in a tab is ([measured](measured.md#visit-measured)).
 - **The old server has to stay on,** and the line to it has to hold. Everything goes through it.
 - **If that server loses its power during a visit,** the machine starts anew when the server is back, by itself, from its disks as they were at the last round. Whatever a program had flushed to its disk before it confirmed something is there ([measured](measured.md#power-measured)). What was only in the machine's memory is gone, and connections break, as with every power cut. For this the server writes what the machine writes in the tab to its own disk before the answers go out.
-- **Only in a cluster with one worker,** for now. To take the machine home virtax stops it and starts it again, and in a larger cluster it might choose another worker for that. `ferry visit` refuses there.
+- **Only in a cluster with one worker.** To take the machine home virtax has to stop it and start it again. A stopped machine belongs to no worker, and virtax starts it on any that has room. Usually that is the old one, but nothing promises it, and only the old one has the visit. `ferry visit` refuses in a larger cluster. [What we tried](measured.md#workers-measured).
 - The server needs room for a second copy of the machine's memory and disks meanwhile.
 - While a machine is away, virtax shows it as paused, and `vx machine exec` does not reach it.
 - The page is served on this computer alone unless you say `--listen`. What goes over the line is encrypted with the key in the link, but the page itself is not: put it behind a web server with `https` for use over the internet, and say its address with `--at`.

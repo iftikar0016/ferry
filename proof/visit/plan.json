@@ -3,7 +3,11 @@
  "pairs": [
   "tab 3",
   "tab 4",
-  "tab 6 trials"
+  "tab 6 trials",
+  "program nginx 4",
+  "program redis 4",
+  "program openssh 4",
+  "hour 3600"
  ],
  "all": [
   {
@@ -97,6 +101,22 @@
   {
    "name": "broken-clock-stands",
    "run": "proof/visit/broken.sh clock-stands"
+  },
+  {
+   "name": "program-nginx",
+   "run": "proof/programs/visit.sh nginx 8 12"
+  },
+  {
+   "name": "program-redis",
+   "run": "proof/programs/visit.sh redis 8 12"
+  },
+  {
+   "name": "program-openssh",
+   "run": "proof/programs/visit.sh openssh 8 12"
+  },
+  {
+   "name": "hour",
+   "run": "proof/visit/hour.sh 3600"
   }
  ]
 }

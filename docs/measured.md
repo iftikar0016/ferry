@@ -145,7 +145,7 @@ Without learning at the push, the same three fetched 27, 36 and 44 MB in 94, 131
 - **On a far line a visit sometimes did not begin** ([run](https://github.com/iftikar0016/ferry/actions/runs/52107691108), [another](https://github.com/iftikar0016/ferry/actions/runs/52116155705)). The machine ran on at home, and nobody noticed. The copy took over three minutes there, and more than 2 GB were written meanwhile. While Ferry laid those, for about ten seconds, it did not read on in the disk's log. virtax removes a part of that log as soon as everything in it has been written over. Now Ferry holds each part open until it is read. `ferry move` could give up the same way since 0.4.0, and say "try again". Our first explanation was another one: a write that had only just come, taken for one that was missing before it. That fault was real too, and is gone, but it was not the cause here.
 - One kill trial took longer than the test waited. virtax lets about 6 s pass before it starts a machine whose monitor was killed.
 
-**Not tested:** other browsers than Chrome, a real home line, more than one visit at a time on one server, clusters with more than one worker (`ferry visit` refuses there).
+**Not tested:** other browsers than Chrome, a real home line, more than one visit at a time on one server.
 
 <a id="programs-measured"></a>**Programs nobody changed** ([`proof/programs`](../proof/programs)). nginx 1.29.8 and Redis 8.12.2 from their own images and OpenSSH 10.0 as Debian ships it, each with the settings it comes with. Clients were at work on them from outside before, during and after, and everything was checked: every page and hash, every number in its order, every line of a session.
 
@@ -183,6 +183,12 @@ On a visit the machine was held still for 0.03 to 0.05 s on the way in and for 0
 - **Broken on purpose:** with the server's log only in its memory, 104 to 854 confirmed rows were gone after each cut ([run](https://github.com/iftikar0016/ferry/actions/runs/52123625334)).
 - Until Ferry 0.5.0 the machine started from its disk as it was when it left, and everything written during the visit was lost.
 - **Not tested:** a real server with a real power cut, and a disk that says something is flushed when it is not. Only Intel's processors could be used here: three layers of virtualization were too slow on AMD's.
+
+<a id="workers-measured"></a>**Clusters with more than one worker: tried, and refused.** On the way home virtax stops the machine and starts it into Ferry's hands. A stopped machine has no worker. With its own worker full, virtax started it on the other one ([run](https://github.com/iftikar0016/ferry/actions/runs/52112848351)), where nothing of the visit is.
+
+- **A way around it, which we did not keep.** When a machine's monitor ends while virtax wants the machine to run, virtax starts it again on the same worker. So Ferry ended the monitor itself. With clients at work, 22 of 22 visits then came home to their worker on three test clusters, and in 5 of them others had taken its room meanwhile ([run](https://github.com/iftikar0016/ferry/actions/runs/52130423515)).
+- **In the same run 14 of 14 failed on two other clusters:** the machine did not answer, and had to start anew. Both had the same model of processor, on which programs in the machine crashed before any visit as well. We think that is the cause, and have not proven it. In [the run before](https://github.com/iftikar0016/ferry/actions/runs/52126530777), with nine more machines starting on the same worker, most visits cost a client its connection.
+- **Why `ferry visit` refuses:** virtax documents nothing of this, so a new version may change it. And if Ferry itself is killed in the half second in which it holds the empty machine, virtax forgets the worker all the same. The refusal has [a test](../proof/workers/refuses.sh).
 
 **Pushing again.** A test machine whose first push sent 88 MB in 5.6 s sent 5 to 5.5 MB in about 4 s each time after: 1 to 1.5 MB that had changed, and a new start for the page. Postgres under full load sent 595 MB in 27 s the first time, and 43 MB in 7.5 s the third ([`proof/postgres.sh`](../proof/postgres.sh) on our server, no public run). The machine runs on all the while.
 

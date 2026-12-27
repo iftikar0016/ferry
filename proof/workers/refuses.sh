@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# In a cluster with two workers `ferry visit` refuses: virtax promises no worker to a machine that is stopped and started, as it is
+# when it comes home (again.sh shows it). Refusing changes nothing: the machine runs on, and there is no visit.
+set -uo pipefail; cd "$(dirname "$0")"; . ./two.sh; root=$PWD/../..; make_two || exit 1
+(cd /tmp/ferry && sha256sum ferry.tar.gz > SHA256SUMS); tar -C /tmp/ferry -cf - ferry.tar.gz SHA256SUMS | b on 'mkdir -p from && tar -C from -xf -'; tar -C "$root" -cf - install.sh | b on 'mkdir -p ferry && tar -C ferry -xf -'; b on 'sudo env FERRY_FROM=file://$HOME/from sh < ~/ferry/install.sh' 2>&1 | tail -1
+ferry_() { b there "sudo --preserve-env=VIRTAX_API,VIRTAX_API_KEY ferry $*"; }; state() { b there 'vx --json machine list' | jq -c '[.. | objects | select(.name? == "shop")][0] | [.id, .on, .phase, .wanted]'; }; boot() { b there "timeout 20 vx machine exec $machine -- cat /proc/sys/kernel/random/boot_id"; }
+machine=$(b there 'net=$(vx --json network create --name visits | jq -r .id); disk=$(vx --json disk from-image docker.io/library/debian:trixie-slim --name shop | jq -r .id); vx disk wait $disk > /dev/null; m=$(vx --json machine create $disk --name shop --memory 512M --on worker-b --net eth0=$net -- sleep 99999 | jq -r .id); vx machine wait $m running > /dev/null; echo $m' | tail -1)
+sleep 3; before="$(state) $(boot)"; said=$(ferry_ visit shop 2>&1); how=$?; sleep 3; after="$(state) $(boot)"; echo "ferry says: $said"; echo "before: $before"; echo "after:  $after"
+[ $how != 0 ] && [[ $said = *"only from a cluster with one worker"* ]] && [ "$before" = "$after" ] && [[ $before = *worker-b*running* ]] && ferry_ visits | grep -q '^No machine' && echo "OK | it refuses, and the machine runs on" || { echo "WRONG | it does not refuse as it has to"; exit 1; }

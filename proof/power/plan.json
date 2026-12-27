@@ -1,61 +1,105 @@
 {
- "built": "52123625334",
+ "built": "here",
  "all": [
   {
-   "name": "workers-1",
-   "run": "proof/workers/visits.sh 8"
+   "name": "power-1",
+   "run": "proof/power/power.sh away came away away home"
   },
   {
-   "name": "workers-2",
-   "run": "proof/workers/visits.sh 8"
+   "name": "power-2",
+   "run": "proof/power/power.sh left away away came away"
   },
   {
-   "name": "workers-3",
-   "run": "proof/workers/visits.sh 8"
+   "name": "power-3",
+   "run": "proof/power/power.sh away home away away left"
   },
   {
-   "name": "workers-4",
-   "run": "proof/workers/visits.sh 8"
+   "name": "power-4",
+   "run": "proof/power/power.sh away left away home away"
   },
   {
-   "name": "workers-5",
-   "run": "proof/workers/visits.sh 8"
+   "name": "power-5",
+   "run": "proof/power/power.sh away came away away home"
   },
   {
-   "name": "workers-6",
-   "run": "proof/workers/visits.sh 8"
+   "name": "power-6",
+   "run": "proof/power/power.sh left away away came away"
   },
   {
-   "name": "workers-7",
-   "run": "proof/workers/visits.sh 8"
+   "name": "power-7",
+   "run": "proof/power/power.sh away home away away left"
   },
   {
-   "name": "workers-8",
-   "run": "proof/workers/visits.sh 8"
+   "name": "power-8",
+   "run": "proof/power/power.sh away left away home away"
   },
   {
-   "name": "workers-alone-1",
-   "run": "ALONE=1 proof/workers/visits.sh 6"
+   "name": "power-9",
+   "run": "proof/power/power.sh away came away away home"
   },
   {
-   "name": "workers-alone-2",
-   "run": "ALONE=1 proof/workers/visits.sh 6"
+   "name": "power-10",
+   "run": "proof/power/power.sh left away away came away"
   },
   {
-   "name": "workers-alone-3",
-   "run": "ALONE=1 proof/workers/visits.sh 6"
+   "name": "power-11",
+   "run": "proof/power/power.sh away home away away left"
   },
   {
-   "name": "workers-alone-4",
-   "run": "ALONE=1 proof/workers/visits.sh 6"
+   "name": "power-12",
+   "run": "proof/power/power.sh away left away home away"
   },
   {
-   "name": "workers-alone-5",
-   "run": "ALONE=1 proof/workers/visits.sh 6"
+   "name": "alone-1",
+   "run": "proof/power/power.sh alone alone alone alone alone alone"
   },
   {
-   "name": "workers-alone-6",
-   "run": "ALONE=1 proof/workers/visits.sh 6"
+   "name": "alone-2",
+   "run": "proof/power/power.sh alone alone alone alone alone alone"
+  },
+  {
+   "name": "alone-3",
+   "run": "proof/power/power.sh alone alone alone alone alone alone"
+  },
+  {
+   "name": "alone-4",
+   "run": "proof/power/power.sh alone alone alone alone alone alone"
+  },
+  {
+   "name": "alone-5",
+   "run": "proof/power/power.sh alone alone alone alone alone alone"
+  },
+  {
+   "name": "alone-6",
+   "run": "proof/power/power.sh alone alone alone alone alone alone"
+  },
+  {
+   "name": "broken-1",
+   "run": "proof/power/broken.sh not-on-the-disk"
+  },
+  {
+   "name": "broken-2",
+   "run": "proof/power/broken.sh not-on-the-disk"
+  },
+  {
+   "name": "broken-3",
+   "run": "proof/power/broken.sh not-on-the-disk"
+  },
+  {
+   "name": "workers-refuses-1",
+   "run": "proof/workers/refuses.sh"
+  },
+  {
+   "name": "workers-refuses-2",
+   "run": "proof/workers/refuses.sh"
+  },
+  {
+   "name": "workers-refuses-3",
+   "run": "proof/workers/refuses.sh"
+  },
+  {
+   "name": "workers-refuses-4",
+   "run": "proof/workers/refuses.sh"
   }
  ]
 }

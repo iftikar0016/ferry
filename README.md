@@ -105,7 +105,7 @@ The most important limits. [All of them](docs/limits.md), and those of [a move](
 - For another cluster a machine has to be made ready first, which restarts it once.
 - In a tab only machines with one processor run, 30 to 60 times slower than on the server. Copies there have no network to the outside.
 - After a move or during a visit the old server has to stay on: the old connections go through it.
-- Moves and visits take machines with one network card. WORKERS
+- Moves and visits take machines with one network card. A visit needs a cluster with one worker, and `ferry visit` refuses in a larger one ([why](docs/visiting.md)).
 - Ferry runs as root on the worker, on Linux and x86-64 alone.
 
 ## Read more
