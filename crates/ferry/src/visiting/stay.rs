@@ -64,8 +64,22 @@ pub async fn go_on(mut visit: Visit) -> Result<()> {
         given_up(&mut visit, &client).await?;
     }
     if visit.step == Step::Away && !Shadow::is_there(&visit.places().1) {
-        visit.say(format!("This server was started again while {} was away, and what it did there is lost. It starts from its disk, as it was when it left", visit.name));
-        given_up(&mut visit, &client).await?;
+        if visit.ended.is_none() {
+            visit.ended = Some(End::StartsAnew);
+            visit.restarted = true;
+        }
+        if Shadow::has_settled(&visit.places().0) {
+            visit.say(format!("This server was started again while {} was away. It starts anew, from its disks as they were at its last round here", visit.name));
+            // What virtax has of it may have begun to start from the old disk.
+            visit.disturbed = true;
+            visit.keep()?;
+            let shadow = shadow_of(&visit)?;
+            say::step(&format!("{} rounds are in the log", shadow.from_log()?));
+            ended(&mut visit, &client, &shadow, &mut Vec::new(), None).await?;
+        } else {
+            // Nobody had heard anything of it yet.
+            visit.now(Step::Laid, format!("This server was started again when {} had only just left. It starts from its disks", visit.name))?;
+        }
     }
     if visit.step == Step::Away {
         // Its tab lost its line with the ferry that was killed.
@@ -295,6 +309,7 @@ async fn goes(visit: &mut Visit, client: &Client, hub: &Hub, socket: Socket, sec
         let (slow, fast) = visit.places();
         let _ = (std::fs::remove_dir_all(slow), std::fs::remove_dir_all(fast));
         let shadow = Arc::new(shadow_of(visit)?);
+        tokio::task::block_in_place(|| shadow.logs())?;
         tokio::task::block_in_place(|| disks.iter_mut().enumerate().try_for_each(|(number, disk)| laid(&shadow, number, disk)))?;
         for disk in disks {
             disk.close().await?;
@@ -775,7 +790,8 @@ async fn ended(visit: &mut Visit, client: &Client, shadow: &Shadow, follows: &mu
     let line = visit.line();
     line.is_gone(false).and_then(|()| line.forward(false)).ok();
     // From here on its disks are its own again, and nothing of the visit is laid over them any more.
-    visit.now(Step::Laid, format!("{} has switched itself off in the tab, and its disks are as it left them", visit.name))?;
+    let why = if visit.restarted { "was away when this server was started again" } else { "has switched itself off in the tab" };
+    visit.now(Step::Laid, format!("{} {why}, and its disks are as it left them", visit.name))?;
     trial::at("home-laid", &line);
     starts(visit, client).await?;
     if let Some(tab) = tab {
@@ -794,7 +810,8 @@ async fn starts(visit: &mut Visit, client: &Client) -> Result<()> {
     if machine.get().await?.phase == Phase::Stopped {
         machine.start().await?;
     }
-    visit.now(Step::Over, format!("{} started itself anew, and does so here", visit.name))
+    let why = if visit.restarted { "was away when this server was started again. It starts" } else { "started itself" };
+    visit.now(Step::Over, format!("{} {why} anew here, from its disks as it left them", visit.name))
 }
 
 /// Has virtax let go of the machine. That it is stopped is not enough: when ferry was killed while it had the machine, virtax

@@ -1,0 +1,15 @@
+Rule: What a machine writes in the tab is on this server's disk before its answers go out.
+Broken: it is only in the server's memory
+Seen: rows that were confirmed are lost when the power goes
+
+diff --git a/crates/ferry/src/visiting/log.rs b/crates/ferry/src/visiting/log.rs
+--- a/crates/ferry/src/visiting/log.rs
++++ b/crates/ferry/src/visiting/log.rs
+@@ -76,7 +76,6 @@
+         one.extend(says);
+         let file = &self.files[turns.now];
+         file.write_all_at(&one, turns.at)?;
+-        file.sync_data()?;
+         turns.at += one.len() as u64;
+         turns.next += 1;
+         Ok(())

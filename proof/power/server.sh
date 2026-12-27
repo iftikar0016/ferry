@@ -6,7 +6,7 @@ on() { ssh -q -i "$key" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/n
 there() { on ". ~/virtax/env; $*"; }
 # make GIB_OF_MEMORY: the server's disk with Ubuntu, and its line, on which this computer is the world outside
 make_server() {
-  sudo apt-get install -y -qq qemu-system-x86 qemu-utils nbdkit cloud-image-utils > /dev/null 2>&1; sudo chmod a+rw /dev/kvm
+  { sudo apt-get update -qq && sudo apt-get install -y -qq qemu-system-x86 qemu-utils nbdkit cloud-image-utils; } > "$vm/apt" 2>&1 || { tail -5 "$vm/apt"; exit 1; }; sudo chmod a+rw /dev/kvm
   [ -e "$key" ] || ssh-keygen -q -t ed25519 -N '' -f "$key"
   curl -fsSL -o "$vm/ubuntu.img" https://cloud-images.ubuntu.com/releases/26.04/release/ubuntu-26.04-server-cloudimg-amd64.img
   qemu-img convert -O raw "$vm/ubuntu.img" "$vm/disk"; rm "$vm/ubuntu.img"; truncate -s 60G "$vm/disk"

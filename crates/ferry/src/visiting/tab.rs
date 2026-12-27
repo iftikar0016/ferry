@@ -267,6 +267,9 @@ impl Tab {
         }
         ensure!(number == rounds.number + 1, "round {number} came after round {}", rounds.number);
         let came = Instant::now();
+        if number == 1 {
+            shadow.settles()?;
+        }
         shadow.round(changes)?;
         // For whoever looks for why the machine stood still.
         let (gap, laying) = (rounds.last.map_or(Duration::ZERO, |last| came - last), came.elapsed());

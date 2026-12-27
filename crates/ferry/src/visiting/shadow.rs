@@ -4,13 +4,19 @@
 //! was written to the disks on its disk. A round is first written down whole, under another name, and gets its own name in
 //! one step. Only then is it laid, and laying it once more changes nothing. So whatever ends in between, the files are those
 //! of one complete round.
+//!
+//! When the server itself loses its power, its memory is gone. The disks are there: as they were copied, and with every round
+//! whose answers went out ([`Log`]).
 
 use std::fs::File;
 use std::os::fd::AsRawFd as _;
 use std::os::unix::fs::FileExt as _;
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 
 use anyhow::{Context as _, Result, bail, ensure};
+
+use super::log::{self, Log};
 
 pub const PAGE: usize = 4096;
 /// How much of a disk is asked for and given at once.
@@ -29,6 +35,8 @@ struct Layer {
 /// The machine's memory, disks and state.
 pub struct Shadow {
     folder: PathBuf,
+    slow: PathBuf,
+    log: OnceLock<Log>,
     memory: File,
     size: u64,
     disks: Vec<Layer>,
@@ -69,6 +77,20 @@ impl<'a> Reads<'a> {
     }
 }
 
+/// Says that the copy of the disks is on this server's disk for good.
+const SETTLED: &str = "settled";
+
+/// The part of a round that says what was written to disks, as it stands there: disk, block, and what it holds.
+fn disks_in(changes: &[u8]) -> Result<&[u8]> {
+    let mut reads = Reads(changes);
+    for _ in 0..reads.number()? {
+        reads.number()?;
+        reads.stretches(|_, _| Ok(()))?;
+    }
+    let count = reads.number()? as usize;
+    reads.bytes(count.checked_mul(8 + PAGE).context("a round that is too large")?)
+}
+
 impl Shadow {
     /// The shadow of the visit in `folder`, which is made when it is not there, with its memory in `fast`.
     pub fn at(folder: &Path, fast: &Path, memory: u64, disks: &[u64]) -> Result<Self> {
@@ -85,6 +107,8 @@ impl Shadow {
         };
         Ok(Self {
             folder: fast.to_owned(),
+            slow: folder.to_owned(),
+            log: OnceLock::new(),
             memory: opened(&fast.join("memory"), memory)?,
             size: memory,
             disks: disks.iter().enumerate().map(layer).collect::<Result<_>>()?,
@@ -179,10 +203,47 @@ impl Shadow {
         Ok(holds)
     }
 
-    /// Takes one whole round. When this returns, the shadow is what the machine was at its end, whatever happens next.
+    /// Begins to keep what the machine writes in the tab also for when the power goes.
+    pub fn logs(&self) -> Result<()> {
+        ensure!(self.log.set(Log::begins(&self.slow)?).is_ok(), "the log has begun already");
+        Ok(())
+    }
+
+    /// Has the disks as they are now on this server's disk for good, before anybody hears of a round. From then on the machine
+    /// can start from them, and not only from what it left behind.
+    pub fn settles(&self) -> Result<()> {
+        self.disks.iter().try_for_each(|layer| layer.holds.sync_data())?;
+        crate::moving::record::write(&self.slow.join(SETTLED), b"")
+    }
+
+    /// Whether the machine's disks can be made again after this server was started anew.
+    pub fn has_settled(slow: &Path) -> bool {
+        slow.join(SETTLED).exists()
+    }
+
+    /// Makes the disks what they were at the last round that is whole in the log, and answers how many rounds it holds.
+    pub fn from_log(&self) -> Result<u64> {
+        Log::read(&self.slow, |says| {
+            log::blocks(says, PAGE, |disk, block, holds| {
+                let layer = self.disks.get(disk).context("the log writes to a disk that is none")?;
+                let at = block * PAGE as u64;
+                ensure!(at < layer.size, "the log writes past the end of a disk");
+                Ok(layer.holds.write_all_at(&holds[..PAGE.min((layer.size - at) as usize)], at)?)
+            })
+        })
+    }
+
+    /// Takes one whole round. When this returns, the shadow is what the machine was at its end, whatever happens next, and what
+    /// it wrote to its disks outlasts the server's power.
     pub fn round(&self, changes: &[u8]) -> Result<()> {
         // Read through before any of it counts.
         self.each(changes, false)?;
+        let written = disks_in(changes)?;
+        if !written.is_empty()
+            && let Some(log) = self.log.get()
+        {
+            log.keeps(written, || self.disks.iter().map(|layer| Ok(layer.holds.try_clone()?)).collect())?;
+        }
         std::fs::write(self.folder.join("round.making"), changes)?;
         std::fs::rename(self.folder.join("round.making"), self.folder.join("round"))?;
         self.each(changes, true)
@@ -322,6 +383,28 @@ mod tests {
         let mut came = Vec::new();
         shadow.away(0, |at, holds| Ok(came.push((at, holds.len(), holds[0])))).unwrap();
         assert_eq!(came, [(18 * PAGE as u64, PAGE, 2)]);
+    }
+
+    #[test]
+    fn after_a_power_cut_the_disks_are_those_of_the_last_round_that_is_whole() {
+        let folder = tempfile::tempdir().unwrap();
+        let shadow = shadow(folder.path());
+        shadow.logs().unwrap();
+        assert!(!Shadow::has_settled(&folder.path().join("slow")));
+        shadow.settles().unwrap();
+        assert!(Shadow::has_settled(&folder.path().join("slow")));
+        shadow.round(&round(&[(1, 0, &[9; 8])], &[(0, 3, 1), (0, 4, 1)], &[0; 20])).unwrap();
+        shadow.round(&round(&[(1, 0, &[8; 8])], &[], &[0; 20])).unwrap();
+        shadow.round(&round(&[], &[(0, 4, 2), (0, 39, 2)], &[0; 20])).unwrap();
+        // The copy itself had only some of that on the disk, and the server's memory is gone.
+        shadow.write(0, 3 * PAGE as u64, &vec![100; PAGE]).unwrap();
+        shadow.write(0, 39 * PAGE as u64, &vec![102; PAGE]).unwrap();
+        drop(shadow);
+        std::fs::remove_dir_all(folder.path().join("fast")).unwrap();
+        assert!(!Shadow::is_there(&folder.path().join("fast")));
+        let again = Shadow::at(&folder.path().join("slow"), &folder.path().join("fast"), 8 * PAGE as u64, &[40 * PAGE as u64]).unwrap();
+        assert_eq!(again.from_log().unwrap(), 2);
+        assert_eq!([2, 3, 4, 39].map(|block| again.at_block(0, block).unwrap()[0]), [100, 1, 2, 2]);
     }
 
     #[test]

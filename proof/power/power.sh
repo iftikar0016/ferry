@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# A server loses its power while its machine is away in a browser tab: Postgres in it, clients outside that note each row that
+# was confirmed to them. Then the server is started again, and every one of those rows has to be there.
+#   power.sh HOW...      one power cut for each word:
+#     away      at a random moment of the visit, 2 to 20 s after the machine left     left   right after it left
+#     home      on its way home                                                       came   right after it is home
+#     alone     without any visit: that is what virtax by itself keeps
+set -uo pipefail; cd "$(dirname "$0")"; . ./server.sh; root=$PWD/../..; fails=0; notes=$vm/rows; : > "$notes"; export FERRY_STEPS=1
+s() { echo "  $(date +%T) $*"; }
+ferry_() { there "sudo --preserve-env=VIRTAX_API,VIRTAX_API_KEY,FERRY_STEPS ferry $*"; }
+phase() { there "vx --json machine list" 2> /dev/null | jq -r '[.. | objects | select(.name? == "shop") | .phase][0] // "none"' 2> /dev/null; }
+wait_for() { local most=$1; shift; for _ in $(seq "$most"); do "$@" > /dev/null 2>&1 && return; sleep 1; done; return 1; }
+answers() { PGCONNECT_TIMEOUT=3 psql -h $address -p "$port" -U postgres bench -Atc 'select 1' 2> /dev/null | grep -q 1; }
+is() { [ "$(phase)" = "$1" ]; }
+none_away() { ferry_ visits | grep -q '^No machine'; }
+s "a server is made"; make_server; sudo apt-get install -y -qq python3-psycopg2 postgresql-client jq > "$vm/apt" 2>&1 || { tail -5 "$vm/apt"; exit 1; }; power_on || exit 1
+tar -C "$root" -cf - proof | on 'mkdir -p ferry && tar -C ferry -xf -'; on 'sudo apt-get update -qq; sudo apt-get install -y -qq jq > /dev/null 2>&1; cd ferry && proof/cluster.sh latest > /tmp/cluster 2>&1; tail -2 /tmp/cluster'
+(cd /tmp/ferry && sha256sum ferry.tar.gz > SHA256SUMS); tar -C /tmp/ferry -cf - ferry.tar.gz SHA256SUMS | on 'mkdir -p from && tar -C from -xf -'; on 'sudo env FERRY_FROM=file://$HOME/from sh < ~/ferry/install.sh' 2>&1 | tail -1
+there 'vx version'; port=$(there 'cd ferry; net=$(vx --json network create --name visits | jq -r .id); disk=$(vx --json disk from-image docker.io/library/postgres:17 --name db | jq -r .id); vx disk wait $disk > /dev/null; m=$(vx --json machine create $disk --name shop --memory 1G --net eth0=$net -- bash -c "$(cat proof/postgres-small.sh)" | jq -r .id); vx machine wait $m running > /dev/null; p=$(vx --json port allocate ports tcp); vx port route $(jq -r .id <<< "$p") --to $m:eth0:5432 > /dev/null; jq -r .port <<< "$p"' | tail -1)
+wait_for 300 answers || { echo "Postgres does not answer at port $port"; there 'vx machine list'; exit 1; }; s "Postgres answers at port $port"
+n=0; for how in "$@"; do
+  n=$((n + 1)); good=0 why=; not() { good=1 why="$why; $*"; }; rm -f "$notes.enough"; before=$(wc -l < "$notes")
+  python3 rows.py write $address "$port" "$notes" 4 $n > "$vm/clients" 2>&1 & writes=$!; sleep 3; left=
+  if [ $how = alone ]; then sleep $((RANDOM % 15 + 3)); else
+    ssh -q -N -i "$key" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ExitOnForwardFailure=yes -L 7602:127.0.0.1:7602 "me@$address" & line=$!
+    link=$(ferry_ visit shop 2> "$vm/visit"); [ -n "$link" ] || not "no link: $(tail -2 "$vm/visit")"
+    (timeout 200 node "$root/tab/test/visit.mjs" chrome "$link" 999 called > "$vm/tab" 2>&1) & tab=$!
+    for _ in $(seq 1200); do ferry_ visits 2> /dev/null | grep -q 'and was held still' && break; sleep .1; done; left=$(date +%s.%N)
+    case $how in away) sleep $((RANDOM % 18 + 2)).$((RANDOM % 10));; home) sleep 6; ferry_ visits --home shop > /dev/null 2>&1; sleep .$((RANDOM % 9 + 1));;
+      came) sleep 6; ferry_ visits --home shop > /dev/null 2>&1; for _ in $(seq 100); do ferry_ visits | grep -qE 'runs here again|^No machine' && break; done;; esac
+  fi
+  was=$(ferry_ visits 2> /dev/null | head -1 | cut -c1-90); at=$(date +%s.%N); cut_power; kill ${line:-} ${tab:-} 2> /dev/null; pkill -9 chrome; wait $writes; rows=$(($(wc -l < "$notes") - before))
+  inside=$([ -n "$left" ] && awk -v from="$left" -v n=$n '$1 == n && $4 > from' "$notes" | wc -l || echo 0)
+  power_on || { echo "WRONG | $how | the server does not start"; exit 1; }; up=$(date +%s)
+  wait_for 240 is running || not "the machine is $(phase)"; wait_for 180 answers || not "Postgres does not answer"; took=$(($(date +%s) - up)); wait_for 60 none_away || not "the visit is not over"
+  said=$(python3 rows.py check $address "$port" "$notes") || not "rows are lost"
+  whole=$(there 'm=$(vx --json machine list | jq -r "[.. | objects | select(.name? == \"shop\") | .id][0]"); vx machine exec $m -- sh -c "pg_amcheck -h 127.0.0.1 -U postgres -d bench --heapallindexed > /dev/null 2>&1 && echo whole; grep -ciE \"panic|corrupt|invalid page\" /var/log/pg.log"' | paste -sd' ' -); [ "$whole" = "whole 0" ] || not "tables: $whole"
+  [ $how != away ] || [ "$inside" -gt 0 ] || not "nothing was written in the tab"
+  [ "$(there 'ls -d /var/lib/ferry/visits/*/ 2> /dev/null | wc -l')" = 0 ] || not "something is left"
+  [ $good = 0 ] && word=OK || { word=WRONG; fails=$((fails + 1)); }
+  echo "$word | $n | $how | $(awk "BEGIN { printf \"%.1f\", $at - ${left:-$at} }") s after it left | $said | $inside confirmed since it left | answers again $took s after the server | before: $was | tables $whole${why:+ | $why}"
+  on "sudo journalctl -b -u 'ferry-visit-*' --no-pager -o cat | grep -vE 'Consumed|Deactivated'" | tail -${LINES_SAID:-6} | sed 's/^/  said: /' | cut -c1-260
+done
+echo "POWER done, $fails wrong of $n"; [ $fails = 0 ]

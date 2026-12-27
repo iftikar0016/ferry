@@ -94,6 +94,9 @@ pub struct Visit {
     /// a clock that nobody sets.
     #[serde(default)]
     pub left: Option<(u64, u64)>,
+    /// This server was started again while the machine was away. It starts from its disks, as they were at the last round here.
+    #[serde(default)]
+    pub restarted: bool,
     /// What to say to whoever looks.
     pub said: String,
     pub began: u64,

@@ -7,6 +7,7 @@
 mod bare;
 mod card;
 mod elsewhere;
+mod log;
 mod record;
 mod shadow;
 mod shut;
@@ -105,6 +106,7 @@ pub async fn visit(args: Goes) -> Result<()> {
         ended: None,
         disturbed: false,
         left: None,
+        restarted: false,
         said: format!("{} waits for its tab", machine.name),
         began: moving::record::now(),
         measured: Measured::default(),
