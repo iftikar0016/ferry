@@ -169,6 +169,19 @@ fn sent(tab: &Tab, shadow: &Shadow, memory: &Memory, runs: &[(u64, u64)], first:
     Ok(bytes)
 }
 
+/// Copies all of a disk into the shadow, where nothing is yet.
+fn laid(shadow: &Shadow, number: usize, disk: &mut Disk) -> Result<()> {
+    let mut holds = vec![0; PART as usize];
+    for at in (0..disk.size()).step_by(PART as usize) {
+        let some = &mut holds[..(disk.size() - at).min(PART) as usize];
+        disk.read(at, some)?;
+        if some.iter().any(|byte| *byte != 0) {
+            shadow.write(number, at, some)?;
+        }
+    }
+    Ok(())
+}
+
 /// One whole visit: a tab is there.
 async fn goes(visit: &mut Visit, client: &Client, hub: &Hub, socket: Socket, secret: &Key) -> Result<()> {
     let (tab, socket, hears) = tokio::task::block_in_place(|| Tab::meets(socket, secret))?;
@@ -187,39 +200,45 @@ async fn goes(visit: &mut Visit, client: &Client, hub: &Hub, socket: Socket, sec
     let mut dock = Dock::open().await?;
     let mut traces = Traces::new(client);
     let copied = copy(client, &machine, &here, &mut dock, &mut traces, visit.number).await;
-    let follows = copied.and_then(|(_, held)| {
+    let copied = async {
+        let (_, held) = copied?;
         let mut follows = Vec::new();
         for (name, volume) in &original.disks {
             follows.push((name.clone(), Follow::since_the_capture(volume, &layers)?));
         }
-        Ok((held, Aside::begins(follows)?))
-    });
+        // Read along from now on: a copy may take long, and virtax does not keep all of a log for ever.
+        let aside = Aside::begins(follows)?;
+        trial::at("visit-copied", &visit.line());
+        let first = held.state.clone().context("virtax handed the copy over without its state")?;
+        visit.assets = state::read(&first)?.assets;
+        let storage = Storage::here()?;
+        let mut disks = Vec::new();
+        visit.disks.clear();
+        for (name, _) in &original.disks {
+            let volume = held.disks.iter().find(|(disk, _)| disk == name).with_context(|| format!("the copy has no disk {name}"))?;
+            let disk = storage.attach(&volume.1, name).await?;
+            visit.disks.push((name.clone(), disk.size()));
+            disks.push(disk);
+        }
+        visit.memory = memory.size();
+        visit.keep()?;
+        let (slow, fast) = visit.places();
+        let _ = (std::fs::remove_dir_all(slow), std::fs::remove_dir_all(fast));
+        let shadow = Arc::new(shadow_of(visit)?);
+        tokio::task::block_in_place(|| disks.iter_mut().enumerate().try_for_each(|(number, disk)| laid(&shadow, number, disk)))?;
+        for disk in disks {
+            disk.close().await?;
+        }
+        say::step("its disks are copied");
+        Ok::<_, anyhow::Error>((aside, shadow))
+    }
+    .await;
     let removed = traces.remove_machines().await;
     dock.emptied().await;
     drop(dock);
-    let (held, aside) = follows?;
+    let (aside, shadow) = copied?;
     removed?;
-    trial::at("visit-copied", &visit.line());
-    let first = held.state.context("virtax handed the copy over without its state")?;
-    visit.assets = state::read(&first)?.assets;
-    let storage = Storage::here()?;
-    let mut bases = Vec::new();
-    visit.disks.clear();
-    for (name, _) in &original.disks {
-        let volume = held.disks.iter().find(|(disk, _)| disk == name).with_context(|| format!("the copy has no disk {name}"))?;
-        let disk = storage.attach(&volume.1, name).await?;
-        visit.disks.push((name.clone(), disk.size()));
-        bases.push(Arc::new(Mutex::new(Some(disk))));
-    }
-    visit.memory = memory.size();
-    visit.keep()?;
-    let (slow, fast) = visit.places();
-    let _ = (std::fs::remove_dir_all(slow), std::fs::remove_dir_all(fast));
-    let shadow = Arc::new(shadow_of(visit)?);
-    for (number, base) in bases.iter().enumerate() {
-        let base = Arc::clone(base);
-        shadow.base(number, Box::new(move |from, into| locked(&base).as_mut().context("the disk's copy is gone")?.read(from, into)));
-    }
+    traces.remove().await.context("not everything ferry made in the cluster is removed")?;
 
     let line = visit.line();
     let card = Arc::new(Card::open(&line.tunnel())?);
@@ -256,10 +275,7 @@ async fn goes(visit: &mut Visit, client: &Client, hub: &Hub, socket: Socket, sec
     let follows = tokio::task::block_in_place(|| rounds(client, &machine, &tab, &shadow, &memory, aside, &heard))?;
     let follows = still(visit, client, &machine, &original, &tab, &shadow, &memory, follows, &card, began).await;
     let result = match follows {
-        Ok(follows) => {
-            let result = away(visit, client, &tab, &shadow, &card, &heard, follows).await;
-            result
-        }
+        Ok(follows) => away(visit, client, &tab, &shadow, &card, &heard, follows).await,
         Err(error) => {
             tab.ends();
             tab.leaves(&serde_json::json!({ "why": format!("{error:#}"), "home": false }));
@@ -267,13 +283,6 @@ async fn goes(visit: &mut Visit, client: &Client, hub: &Hub, socket: Socket, sec
         }
     };
     *locked(&hub.pieces) = None;
-    for base in bases {
-        let disk = locked(&base).take();
-        if let Some(disk) = disk {
-            let _ = disk.close().await;
-        }
-    }
-    let _ = tidy(client, visit.number).await;
     result
 }
 
