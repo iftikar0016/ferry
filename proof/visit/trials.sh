@@ -37,7 +37,7 @@ for ((t = part - 1; t < ${#trials[@]}; t += of)); do
   for _ in $(seq 1400); do as_root ferry visits > /tmp/now 2>&1; grep -q '^No machine' /tmp/now && break; grep -q 'runs on here' /tmp/now && as_root ferry visits --home shop > /dev/null 2>&1; sleep .05; done
   [[ $trial != *kill* && $trial != *run* ]] || { sleep 1; }; sleep 4; quiet; enough; pkill -9 chrome; kill $tab 2> /dev/null; wait $tab; for _ in $(seq 100); do [ "$(phase shop)" = running ] && break; sleep .1; done
   [ "$(phase shop)" = running ] || not "it is $(phase shop)"; [ ! -e $FERRY_TRIAL ] || not "the step never came"
-  wait $asks || not "clients"; waited 12 || not "a client waited too long"; [ "$(inside 'cat /proc/sys/kernel/random/boot_id')" = "$first" ] || not "it started anew"
+  wait $asks || not "clients"; waited $([ "$trial" = resumed-killed ] && echo 25 || echo 12) || not "a client waited too long"; [ "$(inside 'cat /proc/sys/kernel/random/boot_id')" = "$first" ] || not "it started anew"
   [ "$(inside 'pg_amcheck -h 127.0.0.1 -U postgres -d bench --heapallindexed > /dev/null 2>&1 && echo whole')" = whole ] || not "tables broken"
   sudo nft delete table inet cut 2> /dev/null; grep -q '^No machine' /tmp/now || not "the visit is not over"; ls /dev/shm/ferry-visit-* > /dev/null 2>&1 && not "something is left"; ip -br link | grep -q ferryt && not "a device is left"
   [ $good = 0 ] && word=OK || { word=WRONG; fails=$((fails + 1)); }; echo "$word | $(cut -c1-40 <<< "$trial") | $(sed -n 's/^  the last, //p' /tmp/now) | $(tail -1 /tmp/db)${why:+ | $why}"

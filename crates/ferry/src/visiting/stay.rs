@@ -99,6 +99,9 @@ async fn given_up(visit: &mut Visit, client: &Client) -> Result<()> {
     line.is_gone(false).and_then(|()| line.forward(false)).ok();
     let phase = client.machine(&id).get().await?.phase;
     let said = if phase == Phase::Paused {
+        if let Ok(original) = Original::of(id.as_str()).await {
+            let _ = original.throttle(1.0).await;
+        }
         resumed(client, &id).await;
         format!("{} goes on as it was when it left. What it did in the tab is lost", visit.name)
     } else if phase == Phase::Running {
@@ -155,6 +158,10 @@ async fn stays(visit: &mut Visit, client: &Client, why: &str) -> Result<()> {
     if visit.line().has_way() {
         let _ = visit.line().is_gone(false);
         let _ = visit.line().forward(false);
+    }
+    if let Ok(original) = Original::of(id.as_str()).await {
+        // It may have been slowed down for the copy.
+        let _ = original.throttle(1.0).await;
     }
     if visit.step == Step::Holds {
         resumed(client, &id).await;
@@ -337,7 +344,7 @@ async fn goes(visit: &mut Visit, client: &Client, hub: &Hub, socket: Socket, sec
     let disks: Vec<_> = visit.disks.iter().map(|(name, size)| serde_json::json!({ "name": name, "size": size })).collect();
     tab.words(b'b', &serde_json::json!({ "name": visit.name, "memory": visit.memory, "assets": assets_size, "disks": disks, "session": session }));
 
-    let follows = tokio::task::block_in_place(|| rounds(client, &machine, &tab, &shadow, &memory, aside, &heard, &visit.wish()))?;
+    let follows = tokio::task::block_in_place(|| rounds(client, &machine, &original, &tab, &shadow, &memory, aside, &heard, &visit.wish()))?;
     trial::at("visit-sent", &visit.line());
     let follows = still(visit, client, &machine, &original, &tab, &shadow, &memory, follows, &card, began).await;
     let result = match follows {
@@ -352,10 +359,13 @@ async fn goes(visit: &mut Visit, client: &Client, hub: &Hub, socket: Socket, sec
     result
 }
 
-/// Copies the machine while it runs, until little is left that has changed since.
+/// Copies the machine while it runs, until little is left that has changed since. Where it writes faster than the line carries,
+/// it is slowed down until it goes; `stays` lets it run at full speed again.
+#[allow(clippy::too_many_arguments)]
 fn rounds(
     client: &Client,
     machine: &Machine,
+    original: &Original,
     tab: &Tab,
     shadow: &Shadow,
     memory: &Memory,
@@ -376,7 +386,7 @@ fn rounds(
     tab.laid_but(0)?;
     let (mut follows, mut written) = aside.end()?;
     again(&mut written, &mut |part, write| lay(shadow, part.into(), write))?;
-    let (mut round, mut took) = (1, Duration::from_secs(3600));
+    let (mut round, mut took, mut share, mut in_vain) = (1, Duration::from_secs(3600), 1.0, 0);
     loop {
         round += 1;
         let began = Instant::now();
@@ -389,7 +399,13 @@ fn rounds(
         say::step(&format!("round {round} took {:.3} s", now.as_secs_f64()));
         match after(round, took, now) {
             Next::Last => return Ok(follows),
-            Next::Slower if round > 12 => bail!("{} writes faster than the line to this tab carries", machine.name),
+            Next::Slower if share > 0.1 => {
+                share = f64::max(share * 0.6, 0.1);
+                runtime.block_on(original.throttle(share))?;
+                eprintln!("ferry: {} writes faster than the line carries, and is slowed down to {:.0} % until it goes", machine.name, share * 100.0);
+            }
+            Next::Slower if in_vain == 8 => bail!("{} writes faster than the line to this tab carries, also when it is slowed down", machine.name),
+            Next::Slower => in_vain += 1,
             _ => {}
         }
         took = now;
