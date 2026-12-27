@@ -6,6 +6,7 @@ Ferry turns a running [virtax](https://virtax.dev) machine into a link.
 
 - **Open the link in a browser,** and the machine goes on right there in the tab. Nothing to install, and no server behind it.
 - **Give the link to another virtax cluster,** and the machine goes on there at full speed.
+- **Or move the machine itself to another cluster.** It keeps its address, and whoever is connected to it stays connected ([how](#moving-a-machine-to-another-cluster)).
 
 No program starts again. A counter counts on, a database keeps its clients, an open file stays open. The machine you pushed keeps running and hardly notices: its longest stop was about a tenth of a second.
 
