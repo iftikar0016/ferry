@@ -1,27 +1,18 @@
 {
  "built": "here",
- "pairs": [
-  "program nginx 4",
-  "program redis 4",
-  "program openssh 4",
-  "hour 3600"
- ],
+ "pairs": [],
  "all": [
   {
-   "name": "program-nginx",
-   "run": "proof/programs/visit.sh nginx 8 12"
+   "name": "trips-far-line-1",
+   "run": "COMES=600 WRITES=900 LINE='delay 60ms' proof/visit/trips.sh 4 8 each; df -h / | cat; sudo du -sh /var/lib/virtax/storage /var/lib/virtax/pool.img; sudo journalctl -u virtax-storage --no-pager -o cat | sed 's/\\x1b\\[[0-9;]*m//g' | grep -iE 'dropped|short|room' | tail -20"
   },
   {
-   "name": "program-redis",
-   "run": "proof/programs/visit.sh redis 8 12"
+   "name": "trips-far-line-2",
+   "run": "COMES=600 WRITES=900 LINE='delay 60ms' proof/visit/trips.sh 4 8 each; df -h / | cat; sudo du -sh /var/lib/virtax/storage /var/lib/virtax/pool.img; sudo journalctl -u virtax-storage --no-pager -o cat | sed 's/\\x1b\\[[0-9;]*m//g' | grep -iE 'dropped|short|room' | tail -20"
   },
   {
-   "name": "program-openssh",
-   "run": "proof/programs/visit.sh openssh 8 12"
-  },
-  {
-   "name": "hour",
-   "run": "proof/visit/hour.sh 3600"
+   "name": "trips-far-line-3",
+   "run": "COMES=600 WRITES=900 LINE='delay 60ms' proof/visit/trips.sh 4 8 each; df -h / | cat; sudo du -sh /var/lib/virtax/storage /var/lib/virtax/pool.img; sudo journalctl -u virtax-storage --no-pager -o cat | sed 's/\\x1b\\[[0-9;]*m//g' | grep -iE 'dropped|short|room' | tail -20"
   }
  ]
 }

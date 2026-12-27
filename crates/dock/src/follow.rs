@@ -181,7 +181,7 @@ impl Follow {
             let newer = log.newer(&self.root, &self.disk)?;
             bytes += log.more(&mut take)?;
             // Where a layer that was ended has its end is written down: all up to there has to have been read.
-            ensure!(newer.is_none() || log.ended().is_none_or(|end| log.at >= end), "{GONE}");
+            ensure!(newer.is_none() || log.ended().is_none_or(|end| log.at >= end), "{GONE} ({})", log.stands());
             match newer {
                 Some(newer) => *log = newer,
                 None => return Ok(bytes),
@@ -225,6 +225,24 @@ impl Log {
         let segment = word(&record, 8);
         ensure!(segment > BLOCK && segment.is_multiple_of(BLOCK), "a log in parts of {segment} bytes");
         Ok(Some(Self { number, folder, tag: tag(name), segment, at: BLOCK, sequence: 0, files: BTreeMap::new() }))
+    }
+
+    /// Where the reading stands and what is there, for whoever wants to know why something was gone.
+    fn stands(&self) -> String {
+        let from = fs::read(self.folder.join("layer")).ok().map(|record| word(&record, 24));
+        let mut parts: Vec<u64> = fs::read_dir(&self.folder)
+            .map(|all| all.flatten().filter_map(|entry| entry.file_name().to_str()?.parse().ok()).collect())
+            .unwrap_or_default();
+        parts.sort_unstable();
+        format!(
+            "batch {} at {} in parts of {}; the log begins at {from:?}, ends at {:?}, and has the parts {:?} to {:?}",
+            self.sequence,
+            self.at,
+            self.segment,
+            self.ended(),
+            parts.first(),
+            parts.last()
+        )
     }
 
     /// Where the layer was ended, if it was and that is written down.
@@ -325,7 +343,7 @@ impl Log {
                     batch = self.next()?;
                 }
             }
-            let (at, head, holds) = batch.context(GONE)?;
+            let (at, head, holds) = batch.with_context(|| format!("{GONE} ({})", self.stands()))?;
             let mut from = 0;
             for write in writes(&head) {
                 let (sector, sectors, kind, _) = write?;
