@@ -288,16 +288,20 @@ async fn moves(record: &mut Record, client: &Client) -> Result<()> {
     record.now(Step::Holds, format!("{} is held still for its last changes", machine.name))?;
     trial::at("old-holds", &record.line());
     let held = Instant::now();
+    record.times();
     client.machine(id.as_str()).pause().wait().await.context("virtax does not hold it still")?;
     say::step("it is paused");
+    record.took("paused");
     trial::at("old-paused", &record.line());
     // What comes for it now waits for its new place.
     record.line().gather();
     record.line().forward(true)?;
     let state = original.save().await?;
     say::step("its state is taken");
+    record.took("state taken");
     let last = tokio::task::block_in_place(|| changes(&carriers, round + 1, &memory, &mut follows))?;
     say::step(&format!("its last changes are there: {}", say::size(last)));
+    record.took("last changes laid there");
     trial::at("old-sent", &record.line());
     let mut proof = Vec::new();
     // For tests: it is held still for longer, and both servers compare all of it.
@@ -325,11 +329,14 @@ async fn moves(record: &mut Record, client: &Client) -> Result<()> {
         }
     })?;
     say::step("the new server has all of it");
+    record.took("new server ready");
     // What nobody else has touched since is what the new server has.
     undisturbed(client, &machine, Phase::Paused).await?;
+    record.took("asked virtax whether nobody touched it");
     record.measured = Some(Measured { copied: copied.as_secs_f64(), held: 0.0, before, last, rounds: round + 1 });
     // Once this is written it never runs here again by itself. Only then does the new server hear that it may.
     record.now(Step::Gone, format!("{} is given to the new server", machine.name))?;
+    record.took("written that it is gone");
     trial::at("old-gone", &record.line());
     record.line().is_gone(true)?;
     let runs = tokio::task::block_in_place(|| go(&mut locked(&talk), record.who, &record.line()));
@@ -338,6 +345,7 @@ async fn moves(record: &mut Record, client: &Client) -> Result<()> {
     }
     if let Ok(true) = runs {
         let held = held.elapsed();
+        record.took("told, and it runs there");
         if let Some(measured) = &mut record.measured {
             measured.held = held.as_secs_f64();
         }

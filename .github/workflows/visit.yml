@@ -1,0 +1,42 @@
+# The tests of ferry visit. What runs is written in proof/visit/plan.json: each entry is a name and a command, on a computer of
+# its own that has a virtax cluster. It begins when the branch visit-test is pushed.
+name: visit
+on:
+  push: { branches: [visit-test] }
+  workflow_dispatch:
+permissions: { contents: read, actions: read }
+env: { CARGO_TERM_COLOR: never, GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+jobs:
+  plan:
+    runs-on: ubuntu-26.04
+    outputs: { all: "${{ steps.read.outputs.all }}", built: "${{ steps.read.outputs.built }}" }
+    steps:
+      - uses: actions/checkout@v5
+      - id: read
+        run: echo "all=$(jq -c .all proof/visit/plan.json)" >> "$GITHUB_OUTPUT"; echo "built=$(jq -r .built proof/visit/plan.json)" >> "$GITHUB_OUTPUT"
+  build:
+    needs: plan
+    if: needs.plan.outputs.built == 'here'
+    uses: ./.github/workflows/check.yml
+  one:
+    needs: [plan, build]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
+    strategy: { fail-fast: false, matrix: { one: "${{ fromJSON(needs.plan.outputs.all) }}" } }
+    name: "${{ matrix.one.name }}"
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /usr/share/swift /opt/hostedtoolcache/CodeQL /usr/local/.ghcup /opt/microsoft /opt/google/{cloud,earth}* 2> /dev/null || true
+          grep -m1 'model name' /proc/cpuinfo; uname -r; proof/move/lay.sh; CARD=out0 ADDR=198.51.100.1 proof/cluster.sh latest 2>&1 | tail -3; . ~/virtax/env; vx cluster version || true
+      - run: |
+          built=${{ needs.plan.outputs.built }}; mkdir -p /tmp/ferry /tmp/out
+          if [ "$built" = released ]; then curl -fsSL https://github.com/$GH_REPO/releases/latest/download/install.sh | sudo sh
+          else gh run download "$([ "$built" = here ] && echo ${{ github.run_id }} || echo "$built")" -n ferry -D /tmp/ferry && cd /tmp/ferry && sha256sum ferry.tar.gz > SHA256SUMS && sudo env FERRY_FROM=file:///tmp/ferry sh "$GITHUB_WORKSPACE/install.sh"; fi
+      - run: . ~/virtax/env; export OUT=/tmp/out; ${{ matrix.one.run }}
+      - if: always()
+        run: sudo journalctl -u 'virtax-*' -n 400 --no-pager -o cat | sed 's/\x1b\[[0-9;]*m//g' | grep -E ' WARN | ERROR ' | cut -c1-300 | tail -15; sudo dmesg | tail -5; sudo chown -R "$USER" /tmp/out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "out-${{ matrix.one.name }}", path: /tmp/out, retention-days: 5, if-no-files-found: ignore }

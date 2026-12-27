@@ -140,9 +140,11 @@ async fn visit(record: &mut Record, listener: &TcpListener, mut sends: Sends, mu
             }
             (Old::Go { .. }, Step::Ready | Step::Go | Step::Runs | Step::Over) => {
                 if record.step == Step::Ready {
+                    record.took("waited for the word");
                     trial::at("new-told", &record.line());
                     // Written before anything runs: a ferry that is killed from here on lets the machine go on all the same.
                     record.now(Step::Go, format!("{} is this server's now", record.name))?;
+                    record.took("written that it is this server's");
                 }
                 if record.step == Step::Go {
                     runs(record).await?;
@@ -176,6 +178,7 @@ async fn visit(record: &mut Record, listener: &TcpListener, mut sends: Sends, mu
 async fn runs(record: &mut Record) -> Result<()> {
     let client = cluster::connect().await?;
     let id = MachineId::from(record.machine.clone().context("no machine was made for it")?);
+    record.took("reached virtax");
     // What it sends belongs to what began at its old place, unless it begins here.
     super::keep_way(record);
     let _ = record.line().forward(true);
@@ -193,6 +196,7 @@ async fn runs(record: &mut Record) -> Result<()> {
         }
         tokio::time::sleep(Duration::from_millis(300)).await;
     }
+    record.took("virtax let it go on");
     trial::at("new-resumed", &record.line());
     record.now(Step::Runs, format!("{} runs here", record.name))?;
     trial::at("new-runs", &record.line());
@@ -267,6 +271,7 @@ async fn receive(
             (Ok(last), Ok(())) => last,
             (_, Err(error)) | (Err(error), Ok(())) => return Err(error),
         };
+        record.times();
         trial::at("new-came", &record.line());
         let place = Arc::into_inner(place).context("somebody still lays pages")?;
         let proof = proof.as_slice();
@@ -285,13 +290,14 @@ async fn receive(
             for disk in place.disks {
                 disk.into_inner().map_err(|_| anyhow!("a thread that wrote the disk died"))?.close().await?;
             }
-            dock.settle(&held, state::without(&state, &empty)?, assets.as_ref()).await
+            let closed = Instant::now();
+            dock.settle(&held, state::without(&state, &empty)?, assets.as_ref()).await.map(|()| closed)
         };
         // The old server holds the machine still meanwhile, and gives up when it hears nothing.
         tokio::pin!(settling);
         loop {
             tokio::select! {
-                settled = &mut settling => break settled?,
+                settled = &mut settling => break record.took_until("disks closed", settled?),
                 () = tokio::time::sleep(ALIVE) => sends.say(&New::Alive)?,
             }
         }
@@ -302,8 +308,10 @@ async fn receive(
         Ok(id) => {
             traces.keep_machine(&id);
             drop(dock);
+            record.took("in virtax's own monitor");
             trial::at("new-settled", &record.line());
             record.now(Step::Ready, format!("{name} is here, held still"))?;
+            record.took("written that it is here");
             trial::at("new-ready", &record.line());
             Ok(())
         }

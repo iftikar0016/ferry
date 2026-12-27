@@ -8,7 +8,7 @@ use std::io::Write as _;
 use std::net::{Ipv4Addr, SocketAddr};
 use std::os::unix::fs::{DirBuilderExt as _, OpenOptionsExt as _};
 use std::path::{Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context as _, Result, bail};
 use ferry_way::{Ends, Line, Side};
@@ -84,6 +84,12 @@ pub struct Record {
     pub said: String,
     pub began: u64,
     pub measured: Option<Measured>,
+    /// How long each step of the handover took here, in seconds and in their order.
+    #[serde(default)]
+    pub steps: Vec<(String, f64)>,
+    /// When the last of them ended.
+    #[serde(skip)]
+    pub since: Option<Instant>,
 }
 
 fn folder() -> PathBuf {
@@ -149,6 +155,30 @@ impl Record {
         let line = format!("{}\n", self.said);
         let to = std::fs::OpenOptions::new().append(true).create(true).mode(0o600).open(self.words());
         let _ = to.and_then(|mut file| file.write_all(line.as_bytes()));
+    }
+
+    /// The handover begins: from here on every step is timed.
+    pub fn times(&mut self) {
+        (self.steps, self.since) = (Vec::new(), Some(Instant::now()));
+    }
+
+    /// A step of the handover is done. What was not begun here, because ferry was killed since, is not timed.
+    pub fn took(&mut self, step: &str) {
+        if self.since.is_some() {
+            self.took_until(step, Instant::now());
+        }
+    }
+
+    /// The same for a step that was done at `then`.
+    pub fn took_until(&mut self, step: &str, then: Instant) {
+        if let Some(since) = self.since.replace(then) {
+            self.steps.push((step.to_owned(), (then - since).as_secs_f64()));
+        }
+    }
+
+    /// The steps in words, such as "paused 0.010".
+    pub fn times_said(&self) -> String {
+        self.steps.iter().map(|(step, took)| format!("{step} {took:.3}")).collect::<Vec<_>>().join(", ")
     }
 
     /// Whether there is nothing more to do.
@@ -275,6 +305,8 @@ pub fn sample(number: u32, step: Step) -> Record {
         said: String::new(),
         began: 0,
         measured: None,
+        steps: Vec::new(),
+        since: None,
     }
 }
 

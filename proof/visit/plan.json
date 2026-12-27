@@ -1,0 +1,29 @@
+{
+ "built": "released",
+ "all": [
+  {
+   "name": "unready-1",
+   "run": "proof/visit/unready.sh node postgres"
+  },
+  {
+   "name": "unready-2",
+   "run": "proof/visit/unready.sh node postgres"
+  },
+  {
+   "name": "unready-3",
+   "run": "proof/visit/unready.sh node postgres"
+  },
+  {
+   "name": "unready-4",
+   "run": "proof/visit/unready.sh node postgres"
+  },
+  {
+   "name": "unready-5",
+   "run": "proof/visit/unready.sh node postgres"
+  },
+  {
+   "name": "unready-6",
+   "run": "proof/visit/unready.sh node postgres"
+  }
+ ]
+}

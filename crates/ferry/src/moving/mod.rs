@@ -196,6 +196,8 @@ pub async fn receive(args: Receive) -> Result<()> {
         said: String::new(),
         began: record::now(),
         measured: None,
+        steps: Vec::new(),
+        since: None,
     };
     record.keep()?;
     begin(&record)?;
@@ -252,6 +254,8 @@ pub async fn move_(args: Move) -> Result<()> {
         said: String::new(),
         began: record::now(),
         measured: None,
+        steps: Vec::new(),
+        since: None,
     };
     record.keep()?;
     begin(&record)?;
@@ -457,6 +461,9 @@ pub async fn moves(args: Moves) -> Result<()> {
                     measured.held
                 );
             }
+        }
+        if !record.steps.is_empty() {
+            println!("  the handover here, in seconds: {}", record.times_said());
         }
     }
     if none {
