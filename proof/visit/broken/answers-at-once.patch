@@ -1,0 +1,40 @@
+Rule: An answer goes out only once everything changed before it is safe here.
+Broken: it goes out half a second before
+Seen: writes that were confirmed are lost when the browser is killed
+
+diff --git a/crates/ferry/src/visiting/tab.rs b/crates/ferry/src/visiting/tab.rs
+index eacb6db..e8143b8 100644
+--- a/crates/ferry/src/visiting/tab.rs
++++ b/crates/ferry/src/visiting/tab.rs
+@@ -58,6 +58,7 @@ pub struct Rounds {
+     pub largest: u64,
+     /// What has changed since the machine's place at home was filled.
+     pub since: Option<(BTreeSet<u32>, BTreeSet<(u32, u32)>)>,
++    late: std::collections::VecDeque<(Instant, Vec<u8>)>,
+ }
+ 
+ /// The tab, as this server sees it.
+@@ -102,7 +103,7 @@ impl Tab {
+                 }
+             }
+         });
+-        let rounds = Rounds { open: false, number: 0, told: 0, largest: 0, since: None };
++        let rounds = Rounds { open: false, number: 0, told: 0, largest: 0, since: None, late: Default::default() };
+         let tab = Self {
+             says: Mutex::new(Some((says, give))),
+             key,
+@@ -211,7 +212,13 @@ impl Tab {
+             return Ok(None);
+         }
+         ensure!(number == rounds.number + 1, "round {number} came after round {}", rounds.number);
+-        shadow.round(changes)?;
++        // The changes are laid half a second later, and the answers go out now.
++        rounds.late.push_back((Instant::now(), changes.to_vec()));
++        while rounds.late.front().is_some_and(|(came, _)| number == 1 || message[4] != 0 || came.elapsed() > Duration::from_millis(500)) {
++            if let Some((_, changes)) = rounds.late.pop_front() {
++                shadow.round(&changes)?;
++            }
++        }
+         if number == 1 {
+             // Nobody has heard anything of it yet, and the one that is held still here is as good.
+             let tried = processor::try_on(&state::read(&shadow.state()?)?)?;

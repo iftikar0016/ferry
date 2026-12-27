@@ -1,0 +1,16 @@
+Rule: What comes for the machine goes after it into the tab.
+Broken: it is not passed on
+Seen: every connection of a client breaks
+
+diff --git a/crates/ferry/src/visiting/stay.rs b/crates/ferry/src/visiting/stay.rs
+index 53d9842..8a2dc34 100644
+--- a/crates/ferry/src/visiting/stay.rs
++++ b/crates/ferry/src/visiting/stay.rs
+@@ -375,7 +375,6 @@ async fn still(
+     client.machine(&machine.id).pause().wait().await.context("virtax does not hold it still")?;
+     trial::at("visit-paused", &line);
+     card.turns(To::Waits(Vec::new()));
+-    line.forward(true)?;
+     let state = original.save().await?;
+     tokio::task::block_in_place(|| -> Result<()> {
+         sent(tab, shadow, memory, &memory.written()?, false)?;

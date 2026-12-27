@@ -1,0 +1,17 @@
+Rule: Every page the machine writes in the tab goes home.
+Broken: one page in twenty is left out
+Seen: the machine that comes home is broken
+
+diff --git a/tab/machine/memory.cc b/tab/machine/memory.cc
+index 38f48e1..5b303c2 100644
+--- a/tab/machine/memory.cc
++++ b/tab/machine/memory.cc
+@@ -179,7 +179,7 @@ std::vector<u8> Changes::round(const State &came) {
+   for (size_t i = 0; i < pages_.size(); i++) {
+     const u8 *was = before_.data() + i * PAGE, *now = ram.memory->here(u64(pages_[i]) * PAGE);
+     noted_[pages_[i]] = false;
+-    if (!memcmp(was, now, PAGE)) continue;
++    if (!memcmp(was, now, PAGE) || pages_[i] % 20 == 7) continue;
+     put<u32>(made, pages_[i]);
+     differs(made, was, now, PAGE);
+     count++;

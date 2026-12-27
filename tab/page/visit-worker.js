@@ -145,7 +145,7 @@ const does = {
     wake();
   },
   /// The server has this round.
-  k(bytes) { kept = new DataView(bytes.buffer, bytes.byteOffset).getUint32(0, true); if (runs) tells(); },
+  k(bytes) { kept = new DataView(bytes.buffer, bytes.byteOffset).getUint32(0, true); if (runs) tells(rested); },
   /// It is called home.
   h() { if (runs) { runs = false; clearTimeout(rests); round(1); say("leaves"); } },
   w(bytes) { say("words", JSON.parse(decoder.decode(bytes))); },
@@ -161,7 +161,7 @@ function tells(idle = false) {
 }
 
 const turn = new MessageChannel();
-let rests = 0, busy = 0, turning = false;
+let rests = 0, busy = 0, turning = false, rested = false;
 const soon = () => { if (!turning) { turning = true; turn.port2.postMessage(0); } };
 turn.port1.onmessage = () => { turning = false; loop(); };
 const wake = () => { if (runs) { clearTimeout(rests); soon(); } };
@@ -172,7 +172,8 @@ function loop() {
     const since = performance.now(), rest = machine._ferry_run(SLICE);
     busy += performance.now() - since;
     if (rest < 0) { runs = false; round(machine._ferry_anew() ? 3 : 2); return say("off"); }
-    tells(rest > 0);
+    rested = rest > 0;
+    tells(rested);
     if (rest > 1) rests = setTimeout(loop, Math.min(rest, LATEST));
     else soon();
   } catch (error) { fails(error); }
