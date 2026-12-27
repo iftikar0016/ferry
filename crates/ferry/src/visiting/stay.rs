@@ -589,6 +589,26 @@ async fn ended(visit: &mut Visit, client: &Client, shadow: &Shadow, follows: Fol
     visit.now(Step::Over, said)
 }
 
+/// Has virtax let go of the machine. That it is stopped is not enough: when ferry was killed while it had the machine, virtax
+/// still wants it to run, and would start it from its disk a few seconds later.
+async fn stopped(client: &Client, id: &MachineId) -> Result<()> {
+    let machine = client.machine(id);
+    let since = Instant::now();
+    loop {
+        let now = machine.get().await?;
+        if now.phase == Phase::Stopped && now.wanted == Phase::Stopped {
+            return Ok(());
+        }
+        let done = machine.stop().force().wait().await;
+        if let Err(error) = done
+            && since.elapsed() > Duration::from_secs(20)
+        {
+            return Err(error).context("virtax does not let go of the old one");
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+}
+
 /// Has virtax let go of the old one and start the machine into ferry's hands.
 async fn taken(visit: &Visit, client: &Client, shadow: &Shadow, mut follows: Follows) -> Result<(Dock, Held)> {
     let id = MachineId::from(visit.machine.clone());
@@ -599,9 +619,7 @@ async fn taken(visit: &Visit, client: &Client, shadow: &Shadow, mut follows: Fol
         Written::Zeros(at, size) => shadow.undo(part, at, size),
     })?;
     drop(follows);
-    if machine.get().await?.phase != Phase::Stopped {
-        machine.stop().force().wait().await.context("virtax does not let go of the old one")?;
-    }
+    stopped(client, &id).await?;
     say::step("the old one is stopped");
     trial::at("home-stopped", &visit.line());
     let mut dock = Dock::open().await?;
