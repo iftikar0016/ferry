@@ -72,11 +72,14 @@ pub fn monitor(beside: &Path, like: i32) -> Result<PathBuf> {
             Ok(())
         });
     }
-    let child = command.spawn().context("virtax's monitor does not start")?;
+    let mut child = command.spawn().context("virtax's monitor does not start")?;
+    let pid = child.id();
+    // The worker takes it for gone only once somebody has asked how it ended.
+    std::thread::spawn(move || child.wait());
     // Among the worker's own monitors, so that it lives and ends as they do and not with this terminal.
     let group = fs::read_to_string(format!("/proc/{like}/cgroup")).unwrap_or_default();
     if let Some(path) = group.lines().find_map(|line| line.strip_prefix("0::")) {
-        let _ = fs::write(format!("/sys/fs/cgroup{path}/cgroup.procs"), child.id().to_string());
+        let _ = fs::write(format!("/sys/fs/cgroup{path}/cgroup.procs"), pid.to_string());
     }
     for _ in 0..500 {
         if std::os::unix::net::UnixStream::connect(&socket).is_ok() {

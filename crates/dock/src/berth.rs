@@ -5,13 +5,16 @@
 //!
 //! When a worker wants a monitor gone it asks the kernel which process listens on the socket, and ends *that process*.
 //! So ferry's sockets are listened on by a process of their own, the [`post`], which does nothing else and may be
-//! ended at any time.
+//! ended at any time. The worker lets the machine go only when that process is gone, and one that has ended is still there
+//! until its parent, ferry, has asked how it ended. So ferry asks at once, whatever else it does.
 
 use std::io::Read as _;
 use std::os::fd::{AsRawFd as _, OwnedFd};
 use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
 
 use anyhow::{Context as _, Result, ensure};
 use nix::sys::signal::{Signal, kill};
@@ -30,7 +33,7 @@ pub struct Berth {
     pub path: PathBuf,
     /// Where the monitor's own socket is meanwhile.
     pub aside: PathBuf,
-    post: Child,
+    post: Arc<Mutex<Child>>,
     left: bool,
 }
 
@@ -47,6 +50,24 @@ pub fn post() -> ! {
             libc::pause();
         }
     }
+}
+
+fn held(post: &Mutex<Child>) -> MutexGuard<'_, Child> {
+    post.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Asks from now on whether `post` has ended, until it has.
+fn waited_for(post: Child) -> Arc<Mutex<Child>> {
+    let post = Arc::new(Mutex::new(post));
+    std::thread::spawn({
+        let post = Arc::clone(&post);
+        move || {
+            while matches!(held(&post).try_wait(), Ok(None)) {
+                std::thread::sleep(Duration::from_millis(5));
+            }
+        }
+    });
+    post
 }
 
 impl Berth {
@@ -78,7 +99,7 @@ impl Berth {
         std::fs::rename(&making, path)?;
         let listener = UnixListener::from(fd);
         listener.set_nonblocking(true)?;
-        Ok((Self { path: path.to_owned(), aside, post, left: false }, listener))
+        Ok((Self { path: path.to_owned(), aside, post: waited_for(post), left: false }, listener))
     }
 
     /// Puts the monitor's own socket back under its path.
@@ -112,15 +133,16 @@ impl Berth {
 
     /// Whether the worker has ended the process that listens here.
     pub fn is_ended(&mut self) -> bool {
-        matches!(self.post.try_wait(), Ok(Some(_)))
+        matches!(held(&self.post).try_wait(), Ok(Some(_)))
     }
 }
 
 impl Drop for Berth {
     fn drop(&mut self) {
         self.give_back();
-        let _ = self.post.kill();
-        let _ = self.post.wait();
+        let mut post = held(&self.post);
+        let _ = post.kill();
+        let _ = post.wait();
     }
 }
 
@@ -160,4 +182,29 @@ pub fn mend(folder: &Path) -> Result<()> {
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// As virtax's worker finds out whether a monitor it has ended is gone.
+    fn gone(pid: Pid) -> bool {
+        kill(pid, None) == Err(nix::errno::Errno::ESRCH)
+    }
+
+    #[test]
+    fn a_process_that_the_worker_ends_is_gone_at_once() {
+        let post = waited_for(Command::new("sleep").arg("60").spawn().unwrap());
+        let pid = Pid::from_raw(held(&post).id() as i32);
+        assert!(!gone(pid));
+        kill(pid, Signal::SIGKILL).unwrap();
+        for _ in 0..200 {
+            if gone(pid) {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        panic!("it is still there");
+    }
 }
