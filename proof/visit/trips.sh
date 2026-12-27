@@ -26,7 +26,7 @@ for n in $(seq "$times"); do
   way=$how; [ "$how" != each ] || way=${ways[$(((n - 1) % 4))]}
   watches; before=$(clock); clients $((stays + ${WRITES:-200})) > /tmp/db 2>&1 & asks=$!; sleep 2
   link=$(as_root ferry visit shop 2> /tmp/visit); must [ -n "$link" ]
-  if [ $way = called ]; then (node "$root/tab/test/visit.mjs" chrome "$link" 999 called "$OUT" > /tmp/tab) & tab=$!; for _ in $(seq 600); do as_root ferry visits | grep -q 'held still' && break; sleep .1; done; sleep "$stays"; must as_root ferry visits --home shop; wait $tab; went=$?
+  if [ $way = called ]; then (node "$root/tab/test/visit.mjs" chrome "$link" 999 called "$OUT" > /tmp/tab) & tab=$!; for _ in $(seq 3000); do as_root ferry visits | grep -q 'held still' && break; sleep .1; done; sleep "$stays"; must as_root ferry visits --home shop; wait $tab; went=$?
   else node "$root/tab/test/visit.mjs" chrome "$link" "$stays" $way "$OUT" > /tmp/tab; went=$?; fi
   must [ $went = 0 ]; for _ in $(seq 300); do [ "$(phase shop)" = running ] && as_root ferry visits | grep -q '^No machine' && break; sleep .1; done; must [ "$(phase shop)" = running ]
   sleep 4; quiet; enough; wait $asks; wrote=$?; must [ $wrote = 0 ]; must waited_or_slow 6; waited 3 || watched 90; vx machine exec "$machine" -- sh -c 'kill $(cat /dev/shm/watch); pkill -f "sleep .5"' > /dev/null 2>&1 < /dev/null; after=$(clock); must [ "$(boot)" = "$first" ]

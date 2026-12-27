@@ -1,7 +1,20 @@
 Rule: The machine's time goes on with it.
-Broken: its processor and its clock come home with the count they left with
+Broken: its processor and its clock come home with the count they left with, and the server does not put it right
 Seen: what its processor has counted, and its kernel's log, lack the whole visit
 
+diff --git a/crates/ferry/src/visiting/stay.rs b/crates/ferry/src/visiting/stay.rs
+--- a/crates/ferry/src/visiting/stay.rs
++++ b/crates/ferry/src/visiting/stay.rs
+@@ -596,7 +596,8 @@
+         Some((count, at)) => state::behind(&state::read(state)?, count, since_start().saturating_sub(Duration::from_nanos(at)) + until),
+         None => Duration::ZERO,
+     };
+-    state::later(state, age.max(behind))
++    let _ = behind;
++    state::later(state, age)
+ }
+ 
+ /// Whether virtax can take the machine back in this state, and the registers that are left out for that.
 diff --git a/tab/machine/processor.cc b/tab/machine/processor.cc
 --- a/tab/machine/processor.cc
 +++ b/tab/machine/processor.cc

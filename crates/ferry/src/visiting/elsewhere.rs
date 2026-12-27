@@ -10,13 +10,13 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use anyhow::{Context as _, Result, anyhow, bail, ensure};
-use ferry_dock::{assets_file, state};
+use ferry_dock::assets_file;
 use virtax::{Client, Phase};
 
 use super::card::{Card, To, into_port};
 use super::record::{Step, Visit};
 use super::shadow::{PAGE, Shadow};
-use super::stay::last_round;
+use super::stay::{last_round, on_time};
 use super::tab::{End, Heard, Tab, locked};
 use crate::moving::old::{Carriers, Heart, Next, Piece, Source, given, go, next, offered, pieces, ran, undisturbed};
 use crate::moving::record::{Measured, Record, Step as Moving};
@@ -262,7 +262,7 @@ async fn sent(
     let last = tokio::task::block_in_place(|| carriers.round(round + 1, &changed(&now), &**shadow, &mut [], None))?;
     record.took("last changes laid there");
     drop(heart);
-    let state = state::later(&shadow.state()?, shadow.age()? + HANDING)?;
+    let state = on_time(visit, shadow, &shadow.state()?, HANDING)?;
     tokio::task::block_in_place(|| {
         let (sends, reads) = &mut *locked(&talk);
         sends.say(&Old::Last { proof: Vec::new() })?;

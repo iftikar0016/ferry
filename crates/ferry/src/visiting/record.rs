@@ -90,6 +90,10 @@ pub struct Visit {
     /// Somebody let the old one go on here while the machine was away, and it may have written to its disks.
     #[serde(default)]
     pub disturbed: bool,
+    /// What the machine's processor had counted when it left, and when that was: in nanoseconds since this server was started,
+    /// a clock that nobody sets.
+    #[serde(default)]
+    pub left: Option<(u64, u64)>,
     /// What to say to whoever looks.
     pub said: String,
     pub began: u64,

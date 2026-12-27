@@ -435,7 +435,9 @@ async fn still(
     line.forward(true)?;
     let state = original.save().await?;
     // The time it has missed when it goes on is counted from here, and not from when virtax was asked: until it was held it ran.
-    let (saved, asked) = (state::saved_at(&state::read(&state)?), Instant::now());
+    let seen = state::read(&state)?;
+    let (saved, asked) = (state::saved_at(&seen), Instant::now());
+    visit.left = state::counted(&seen).map(|count| (count, (since_start() - saved.and_then(|at| at.elapsed().ok()).unwrap_or_default()).as_nanos() as u64));
     tokio::task::block_in_place(|| -> Result<()> {
         sent(tab, shadow, memory, &memory.written()?)?;
         follow(&mut follows, |part, write| lay(shadow, part, write))
@@ -578,6 +580,25 @@ async fn home(
     goes_on_here(visit, client, tab.map(|tab| (card, tab))).await
 }
 
+/// How long this server has been on.
+fn since_start() -> Duration {
+    let mut now = libc::timespec { tv_sec: 0, tv_nsec: 0 };
+    // SAFETY: a plain system call that writes the time there.
+    unsafe { libc::clock_gettime(libc::CLOCK_BOOTTIME, &raw mut now) };
+    Duration::new(now.tv_sec.unsigned_abs(), now.tv_nsec as u32)
+}
+
+/// The machine's state as it has to be when it goes on in so long. Nobody ran it since its last round, and what it did in the
+/// tab came late by as long as it was on the line. How long it was away in all, this server knows itself. Its time never goes back.
+pub fn on_time(visit: &Visit, shadow: &Shadow, state: &[u8], until: Duration) -> Result<Vec<u8>> {
+    let age = shadow.age()? + until;
+    let behind = match visit.left {
+        Some((count, at)) => state::behind(&state::read(state)?, count, since_start().saturating_sub(Duration::from_nanos(at)) + until),
+        None => Duration::ZERO,
+    };
+    state::later(state, age.max(behind))
+}
+
 /// Whether virtax can take the machine back in this state, and the registers that are left out for that.
 fn fits(state: &[u8]) -> Result<Vec<(u32, u64)>> {
     match processor::try_on(&state::read(state)?) {
@@ -671,7 +692,7 @@ async fn comes_home(
     place.close().await?;
     let assets = (!visit.assets.is_empty()).then(|| (visit.assets.clone(), assets_file(&visit.assets)));
     // Nobody ran it meanwhile, and the world's time went on.
-    let state = state::later(&state::without(&state, &empty)?, shadow.age()? + SETTLING)?;
+    let state = on_time(visit, shadow, &state::without(&state, &empty)?, SETTLING)?;
     dock.settle(&held, state, assets.as_ref()).await?;
     drop(dock);
     say::step("virtax has it");

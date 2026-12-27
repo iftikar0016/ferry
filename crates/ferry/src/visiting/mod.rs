@@ -104,6 +104,7 @@ pub async fn visit(args: Goes) -> Result<()> {
         goes_to: None,
         ended: None,
         disturbed: false,
+        left: None,
         said: format!("{} waits for its tab", machine.name),
         began: moving::record::now(),
         measured: Measured::default(),

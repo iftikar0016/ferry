@@ -81,6 +81,22 @@ pub fn later(bytes: &[u8], by: std::time::Duration) -> Result<Vec<u8>> {
     Ok([head, &body[..]].concat())
 }
 
+/// What its first processor has counted.
+#[must_use]
+pub fn counted(state: &State) -> Option<u64> {
+    state.processors.first()?.msrs.iter().find(|msr| msr.index == TSC).map(|msr| msr.data)
+}
+
+/// How much time its first processor has not counted, when it stood at `count` that long ago. Nothing when it has counted more.
+#[must_use]
+pub fn behind(state: &State, count: u64, ago: std::time::Duration) -> std::time::Duration {
+    let (Some(now), Some(khz)) = (counted(state), state.processors.first().map(|one| u64::from(one.tsc_khz)).filter(|khz| *khz > 0)) else {
+        return std::time::Duration::ZERO;
+    };
+    let went = u128::from(now.saturating_sub(count)) * 1_000_000 / u128::from(khz);
+    ago.saturating_sub(std::time::Duration::from_nanos(u64::try_from(went).unwrap_or(u64::MAX)))
+}
+
 /// When the state was saved, by the server's own clock. The kernel notes it beside the clock it shows the machine
 /// (`kvm_clock_data`), and says with a flag whether it did.
 #[must_use]
@@ -166,6 +182,19 @@ mod tests {
         };
         assert_eq!(with(14), Some(std::time::UNIX_EPOCH + std::time::Duration::from_millis(1500)));
         assert_eq!((with(2), saved_at(&State::default())), (None, None));
+    }
+
+    #[test]
+    fn a_processor_that_has_counted_less_than_went_by_is_behind() {
+        let seconds = std::time::Duration::from_secs;
+        let of = |data| State {
+            processors: vec![Processor { msrs: vec![Msr { index: 0x10, data }], tsc_khz: 1_000, ..Processor::default() }],
+            ..State::default()
+        };
+        assert_eq!(behind(&of(9_000_000), 2_000_000, seconds(10)), seconds(3));
+        assert_eq!(behind(&of(9_000_000), 2_000_000, seconds(6)), seconds(0));
+        assert_eq!(behind(&of(1), 2_000_000, seconds(6)), seconds(6));
+        assert_eq!(behind(&State::default(), 0, seconds(6)), seconds(0));
     }
 
     #[test]
