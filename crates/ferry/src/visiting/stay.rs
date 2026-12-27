@@ -23,7 +23,7 @@ use virtax::{Client, Machine, MachineId, Phase};
 use super::card::{Card, To, into_port};
 use super::record::{Step, Visit};
 use super::shadow::{PAGE, Shadow};
-use super::tab::{Heard, Tab, locked, next};
+use super::tab::{End, Heard, Tab, locked, next};
 use super::web::{Hub, Socket, serve};
 use crate::cluster::{self, Traces};
 use crate::moving::old::{Aside, Follows, Next, again, copy, next as after, undisturbed};
@@ -189,6 +189,7 @@ async fn goes(visit: &mut Visit, client: &Client, hub: &Hub, socket: Socket, sec
     let machine = client.machine(&id).get().await?;
     let here = cluster::worker_here(client).await?;
     visit.now(Step::Copies, format!("A tab is there, and {} is copied to it while it runs", visit.name))?;
+    trial::at("visit-came", &visit.line());
     let began = Instant::now();
     let original = Original::of(id.as_str()).await?;
     let memory = Memory::of(&format!("virtax-{id}"))?;
@@ -273,6 +274,7 @@ async fn goes(visit: &mut Visit, client: &Client, hub: &Hub, socket: Socket, sec
     tab.words(b'b', &serde_json::json!({ "name": visit.name, "memory": visit.memory, "assets": assets_size, "disks": disks, "session": session }));
 
     let follows = tokio::task::block_in_place(|| rounds(client, &machine, &tab, &shadow, &memory, aside, &heard))?;
+    trial::at("visit-sent", &visit.line());
     let follows = still(visit, client, &machine, &original, &tab, &shadow, &memory, follows, &card, began).await;
     let result = match follows {
         Ok(follows) => away(visit, client, &tab, &shadow, &card, &heard, follows).await,
@@ -381,7 +383,7 @@ async fn away(
     follows: Follows,
 ) -> Result<()> {
     let (began, came, id) = (Instant::now(), visit.measured.came, MachineId::from(visit.machine.clone()));
-    let mut looked = Instant::now();
+    let (mut looked, mut over) = (Instant::now(), End::GoesHome);
     let why = loop {
         match heard.try_recv() {
             Ok(Heard::Runs) => {
@@ -391,7 +393,10 @@ async fn away(
                 tab.words(b'w', &serde_json::json!({ "held": visit.measured.came }));
             }
             Ok(Heard::Home) => break Ok(Some("somebody there sent it home")),
-            Ok(Heard::Last(_)) => break Ok(None),
+            Ok(Heard::Last(end)) => {
+                over = end;
+                break Ok(None);
+            }
             Ok(Heard::Gone(why)) => break Err(why),
             Err(TryRecvError::Disconnected) => break Err("the tab is gone".to_owned()),
             Err(TryRecvError::Empty) => tokio::time::sleep(Duration::from_millis(2)).await,
@@ -428,6 +433,9 @@ async fn away(
     if calls.is_none() {
         tab.ends();
     }
+    if over != End::GoesHome {
+        return ended(visit, client, shadow, follows, tab, over).await;
+    }
     comes_home(visit, client, shadow, card, calls, follows).await?;
     let (told, largest, number) = { let rounds = locked(&tab.rounds); (rounds.told, rounds.largest, rounds.number) };
     (visit.measured.told, visit.measured.largest, visit.measured.rounds) = (told, largest, number);
@@ -442,28 +450,10 @@ async fn comes_home(
     shadow: &Arc<Shadow>,
     card: &Arc<Card>,
     calls: Option<(&Arc<Tab>, &Receiver<Heard>)>,
-    mut follows: Follows,
+    follows: Follows,
 ) -> Result<()> {
-    let id = MachineId::from(visit.machine.clone());
     let since = Instant::now();
-    let machine = client.machine(&id);
-    if machine.get().await?.phase != Phase::Stopped {
-        machine.stop().force().wait().await.context("virtax does not let go of the old one")?;
-    }
-    say::step("the old one is stopped");
-    trial::at("home-stopped", &visit.line());
-    // What somebody let the old one write here while it was away.
-    follow(&mut follows, |part, write| match write {
-        Written::Bytes(at, holds) => shadow.undo(part, at, holds.len() as u64),
-        Written::Zeros(at, size) => shadow.undo(part, at, size),
-    })?;
-    let mut dock = Dock::open().await?;
-    machine.start().await?;
-    let held = dock.expect(id.as_str()).await?;
-    trial::at("home-held", &visit.line());
-    cluster::running(client, &id, Duration::from_secs(60)).await?;
-    machine.pause().wait().await.context("virtax does not hold the empty machine still")?;
-    say::step("ferry has its place");
+    let (dock, held) = taken(visit, client, shadow, follows).await?;
     // Its port is a new one, and what comes for it goes on to the tab until it is here.
     let port = held.ports.iter().find(|(name, _)| *name == visit.card).context("virtax gives the machine no port here")?.1.clone();
     let line = visit.line();
@@ -500,6 +490,7 @@ async fn comes_home(
             visit.say(format!("{} goes on from the last whole round its tab told: {error:#}", visit.name));
         }
         say::step("its last round is here");
+        trial::at("home-last", &line);
         let changed = locked(&tab.rounds).since.take().unwrap_or_default();
         tokio::task::block_in_place(|| place.follow(shadow, &changed.0, &changed.1))?;
     } else {
@@ -519,6 +510,52 @@ async fn comes_home(
     visit.measured.went = last.elapsed().as_secs_f64();
     trial::at("home-home", &line);
     Ok(())
+}
+
+/// The machine has switched itself off in the tab. What it wrote goes to its disks, and virtax does the rest as ever.
+async fn ended(visit: &mut Visit, client: &Client, shadow: &Shadow, follows: Follows, tab: &Tab, end: End) -> Result<()> {
+    let id = MachineId::from(visit.machine.clone());
+    let (dock, held) = taken(visit, client, shadow, follows).await?;
+    let mut place = place(&held, visit).await?;
+    tokio::task::block_in_place(|| place.fill(shadow))?;
+    place.close().await?;
+    let machine = client.machine(&id);
+    machine.stop().force().wait().await.context("virtax does not let go of the machine")?;
+    drop(dock);
+    let line = visit.line();
+    line.is_gone(false).and_then(|()| line.forward(false)).ok();
+    let said = if end == End::StartsAnew {
+        machine.start().await?;
+        format!("{} started itself anew, and does so here", visit.name)
+    } else {
+        format!("{} has switched itself off, and is stopped here", visit.name)
+    };
+    tokio::task::block_in_place(|| tab.leaves(&serde_json::json!({ "why": said, "home": true })));
+    visit.now(Step::Over, said)
+}
+
+/// Has virtax let go of the old one and start the machine into ferry's hands.
+async fn taken(visit: &Visit, client: &Client, shadow: &Shadow, mut follows: Follows) -> Result<(Dock, Held)> {
+    let id = MachineId::from(visit.machine.clone());
+    let machine = client.machine(&id);
+    if machine.get().await?.phase != Phase::Stopped {
+        machine.stop().force().wait().await.context("virtax does not let go of the old one")?;
+    }
+    say::step("the old one is stopped");
+    trial::at("home-stopped", &visit.line());
+    // What somebody let the old one write here while it was away.
+    follow(&mut follows, |part, write| match write {
+        Written::Bytes(at, holds) => shadow.undo(part, at, holds.len() as u64),
+        Written::Zeros(at, size) => shadow.undo(part, at, size),
+    })?;
+    let mut dock = Dock::open().await?;
+    machine.start().await?;
+    let held = dock.expect(id.as_str()).await?;
+    trial::at("home-held", &visit.line());
+    cluster::running(client, &id, Duration::from_secs(60)).await?;
+    machine.pause().wait().await.context("virtax does not hold the empty machine still")?;
+    say::step("ferry has its place");
+    Ok((dock, held))
 }
 
 /// The machine's place at home while ferry has it.
@@ -601,6 +638,5 @@ async fn goes_on_here(visit: &mut Visit, client: &Client, with: Option<(&Arc<Car
         tokio::task::block_in_place(|| tab.leaves(&serde_json::json!({ "why": "it went home", "home": true, "held": held })));
     }
     visit.now(Step::Over, format!("{} runs here again, and was held still for {:.2} s on its way home", visit.name, visit.measured.went))?;
-    trial::at("home-over", &line);
     Ok(())
 }

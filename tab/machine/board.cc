@@ -11,7 +11,7 @@
 
 namespace ferry {
 
-bool powered_off = false;
+bool powered_off = false, starts_anew = false;
 
 namespace {
 
@@ -743,7 +743,7 @@ void port_write(u16 port, u32 value, u32 size) {
   bool off = port == 0x600 && (value & 0x20) && (value >> 2 & 7) == 5, again = (port == 0x602 && value == 1) || (port == 0x64 && value == 0xfe);
   if (off || again) {
     note(off ? "the machine switches itself off" : "the machine restarts itself", port, value);
-    powered_off = true;
+    powered_off = true, starts_anew = again;
     leave();
   }
 }

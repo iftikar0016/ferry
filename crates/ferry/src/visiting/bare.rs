@@ -79,7 +79,7 @@ fn a_visit_without_virtax() {
     let since = std::time::Instant::now();
     loop {
         match next(&heard, Duration::from_millis(20)) {
-            Ok(Heard::Last(off)) => break println!("the last round came, off: {off}, {:.3} s", since.elapsed().as_secs_f64()),
+            Ok(Heard::Last(off)) => break println!("the last round came, {off:?}, {:.3} s", since.elapsed().as_secs_f64()),
             Ok(Heard::Gone(why)) => break println!("gone: {why}"),
             Ok(Heard::Home) => { calls = true; tab.say(b'h', &[]); }
             _ => {}

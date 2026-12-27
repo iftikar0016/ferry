@@ -26,13 +26,21 @@ pub fn locked<T>(of: &Mutex<T>) -> MutexGuard<'_, T> {
     of.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+/// Why the machine does not run in the tab any more.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum End {
+    GoesHome,
+    SwitchedOff,
+    StartsAnew,
+}
+
 /// What the tab has done, for whoever waits for it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Heard {
     /// The first round is here: the machine runs there.
     Runs,
-    /// The last round is here, and it runs there no more. It has switched itself off where that is true.
-    Last(bool),
+    /// The last round is here, and it runs there no more.
+    Last(End),
     /// Somebody there wants it to go home.
     Home,
     Gone(String),
@@ -216,8 +224,9 @@ impl Tab {
         }
         self.say(b'k', &[&number.to_le_bytes()]);
         Ok(match how {
-            Some(1) => Some(Heard::Last(false)),
-            Some(2) => Some(Heard::Last(true)),
+            Some(1) => Some(Heard::Last(End::GoesHome)),
+            Some(2) => Some(Heard::Last(End::SwitchedOff)),
+            Some(3) => Some(Heard::Last(End::StartsAnew)),
             _ if number == 1 => Some(Heard::Runs),
             _ => None,
         })

@@ -1,7 +1,8 @@
 //! For tests: what goes wrong at a step, on purpose.
 //!
 //! Where FERRY_TRIAL names a file, and that file says `STEP kill` or `STEP cut SECONDS`, the service of a move is killed when
-//! it comes to that step, or its line carries nothing for so long. It happens once: the file is removed first. Without
+//! it comes to that step, or its line carries nothing for so long. `STEP run COMMAND` has a shell do something else then, such as
+//! end the browser a machine is in. It happens once: the file is removed first. Without
 //! the variable nothing here does anything.
 
 use std::process::Command;
@@ -16,9 +17,9 @@ pub const NEW: [&str; 9] =
     ["new-offered", "new-made", "new-placed", "new-came", "new-settled", "new-ready", "new-told", "new-resumed", "new-runs"];
 
 /// The steps of a visit, in their order.
-pub const VISIT: [&str; 13] = [
-    "visit-copied", "visit-paused", "visit-away", "visit-runs", "visit-stays", "home-stopped", "home-held", "home-filled", "home-settled",
-    "home-home", "home-resumed", "home-over", "home-last",
+pub const VISIT: [&str; 14] = [
+    "visit-came", "visit-copied", "visit-sent", "visit-paused", "visit-away", "visit-runs", "visit-stays", "home-stopped", "home-held",
+    "home-filled", "home-last", "home-settled", "home-home", "home-resumed",
 ];
 
 /// The move has come to `step`.
@@ -31,6 +32,10 @@ pub fn at(step: &str, line: &Line) {
         return;
     }
     eprintln!("trial: {}", said.trim());
+    if let Some((_, command)) = said.trim().split_once(" run ") {
+        let _ = Command::new("sh").args(["-c", command]).status();
+        return;
+    }
     match (words.next(), words.next().and_then(|seconds| seconds.parse().ok())) {
         // SAFETY: a signal to this process itself.
         (Some("kill"), _) => unsafe {

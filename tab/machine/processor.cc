@@ -195,7 +195,7 @@ int bx_pc_system_c::Reset(unsigned) {
   char words[120];
   snprintf(words, sizeof words, "the machine resets itself after a fault it cannot handle, at %llx", (unsigned long long)BX_CPU(0)->prev_rip);
   host_note(words);
-  ferry::powered_off = true;
+  ferry::powered_off = ferry::starts_anew = true;
   ferry::leave();
   return 0;
 }

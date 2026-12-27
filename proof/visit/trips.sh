@@ -21,7 +21,7 @@ for n in $(seq "$times"); do
   whole=$(inside 'pg_amcheck -h 127.0.0.1 -U postgres -d bench --heapallindexed > /dev/null 2>&1 && echo whole || echo BROKEN; grep -ciE "panic|corrupt|invalid page" /var/log/pg.log' | paste -sd' ' -); must [ "$whole" = "whole 0" ]
   measured=$(as_root ferry visits | sed -n 's/^  the last, //p')
   echo "TRIP | $n | $way | $measured | clock $drift s in all, $wall s off | $whole | $(tail -1 /tmp/db)"; echo "  tab: $(cat /tmp/tab)"
-  if [ $fails != "${seen:-0}" ]; then seen=$fails; sudo journalctl -u 'ferry-visit-*' --since '-3min' --no-pager -o cat | tail -60 | sed 's/^/  said: /'; vx machine list; fi
+  if [ $fails != "${seen:-0}" ]; then seen=$fails; sudo journalctl -u 'ferry-visit-*' --since '-3min' --no-pager -o cat | tail -60 | sed 's/^/  said: /'; vx machine list; [ $fails -lt ${MOST:-6} ] || { echo 'enough went wrong'; break; }; fi
 done
 sudo journalctl -u 'ferry-visit-*' --no-pager -o cat | tail -34 | sed 's/^/  the last: /'
 echo "TRIPS done, $fails wrong"; [ $fails = 0 ]

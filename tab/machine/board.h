@@ -165,6 +165,7 @@ u64 instructions();
 /// Ends the run under way.
 void leave();
 
-extern bool powered_off;
+/// Whether the machine has switched itself off, and whether it wants to start anew then.
+extern bool powered_off, starts_anew;
 
 }  // namespace ferry

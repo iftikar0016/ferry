@@ -80,6 +80,8 @@ EMSCRIPTEN_KEEPALIVE const u8 *ferry_round() {
   return told.data();
 }
 EMSCRIPTEN_KEEPALIVE u32 ferry_told() { return u32(told.size()); }
+/// Once it is switched off: whether it wants to start anew.
+EMSCRIPTEN_KEEPALIVE bool ferry_anew() { return starts_anew; }
 /// Whether anything but the processor has changed since.
 EMSCRIPTEN_KEEPALIVE bool ferry_changed() { return changes.any(); }
 

@@ -89,7 +89,8 @@ function piece(part, at, into) {
   }
 }
 
-/** Tells the server what has changed. `how` is 1 for the last round before it goes home, 2 when it has switched itself off. */
+/** Tells the server what has changed. `how` is 1 for the last round before it goes home, 2 when it has switched itself off, 3 when it
+ *  wants to start anew. */
 function round(how = 0) {
   const at = machine._ferry_round(), changes = machine.HEAPU8.subarray(at, at + machine._ferry_told());
   number++;
@@ -170,7 +171,7 @@ function loop() {
   try {
     const since = performance.now(), rest = machine._ferry_run(SLICE);
     busy += performance.now() - since;
-    if (rest < 0) { runs = false; round(2); return say("off"); }
+    if (rest < 0) { runs = false; round(machine._ferry_anew() ? 3 : 2); return say("off"); }
     tells(rest > 0);
     if (rest > 1) rests = setTimeout(loop, Math.min(rest, LATEST));
     else soon();
