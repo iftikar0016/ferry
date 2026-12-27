@@ -12,4 +12,8 @@ which() { vx --json machine list | jq -r "[.. | objects | select(.name? == \"$1\
 gone() { [ "$(phase "$1")" = none ] || { local m; m=$(which "$1"); vx machine stop "$m" --force --wait > /dev/null 2>&1; vx machine remove "$m" --disks all > /dev/null 2>&1; }; }
 receives() { free; rm -f /tmp/code; (ferry receive --at 192.0.2.1 --from "$other" --port 41642 > /tmp/code 2> /tmp/receive) & for _ in $(seq 100); do [ -s /tmp/code ] && break; sleep .1; done; tell "$1" "$(sed "s/.*'\(.*\)'/\1/" /tmp/code)"; }
 words() { sudo journalctl -u 'ferry-move-*' --since "-${1}" --no-pager -o cat | grep -vE 'Started|Starting|Consumed|Deactivated|IFLA' | tail -"$2" | sed "s/^/$role | /"; }
+world() { sudo ip netns exec world "$@"; }
+# A port that virtax has routed listens a moment later: nobody outside may begin before. Inside, everything is ready by then.
+opens() { local n=0 began; began=$(date +%s%N); until world timeout 2 bash -c "echo > /dev/tcp/198.51.100.1/$1" 2> /dev/null; do n=$((n + 1)); [ $n -lt 600 ] || { echo "port | $1 never opened"; return 1; }; sleep .05; done; [ $n = 0 ] || echo "port | opened only after $((($(date +%s%N) - began) / 1000000)) ms and $n tries"; }
+ready() { for _ in $(seq 400); do vx machine exec "$1" -- test -e /dev/shm/ready 2> /dev/null && return; sleep .5; done; echo "Postgres never came up in $1"; vx machine exec "$1" -- tail -5 /var/log/pg.log; return 1; }
 public() { local i; i=$(vx --json port allocate ports tcp); vx port route "$(id <<< "$i")" --to "$1:eth0:$2" > /dev/null; jq -r .port <<< "$i"; }

@@ -1,0 +1,29 @@
+# One part of the test of ferry move (move.yml), on two computers that find a path to each other.
+name: move-part
+on: { workflow_call: { inputs: { what: { type: string, required: true } } } }
+permissions: { contents: read, actions: read }
+jobs:
+  first:
+    uses: ./.github/workflows/move-pair.yml
+    with: { what: "${{ inputs.what }}", pair: 1 }
+  second:
+    needs: first
+    if: needs.first.outputs.lost == 'yes'
+    uses: ./.github/workflows/move-pair.yml
+    with: { what: "${{ inputs.what }}", pair: 2 }
+  third:
+    needs: second
+    if: needs.second.outputs.lost == 'yes'
+    uses: ./.github/workflows/move-pair.yml
+    with: { what: "${{ inputs.what }}", pair: 3 }
+  fourth:
+    needs: third
+    if: needs.third.outputs.lost == 'yes'
+    uses: ./.github/workflows/move-pair.yml
+    with: { what: "${{ inputs.what }}", pair: 4 }
+  found:
+    needs: [first, second, third, fourth]
+    if: needs.fourth.outputs.lost == 'yes'
+    runs-on: ubuntu-26.04
+    steps:
+      - run: echo "four pairs of computers in a row found no path to each other, so this part was not tested"; exit 1
