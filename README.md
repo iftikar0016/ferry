@@ -7,6 +7,7 @@ Ferry turns a running [virtax](https://virtax.dev) machine into a link.
 - **Open the link in a browser,** and the machine goes on right there in the tab. Nothing to install, and no server behind it.
 - **Give the link to another virtax cluster,** and the machine goes on there at full speed.
 - **Or move the machine itself to another cluster.** It keeps its address, and whoever is connected to it stays connected ([how](#moving-a-machine-to-another-cluster)).
+- **Or let the machine itself visit a browser tab.** For a while the live server runs there, its users stay connected, and then it comes home ([how](#a-visit-to-a-browser-tab)).
 
 No program starts again. A counter counts on, a database keeps its clients, an open file stays open. The machine you pushed keeps running and hardly notices: its longest stop was about a tenth of a second.
 
@@ -36,7 +37,7 @@ curl -fsSL https://github.com/iftikar0016/ferry/releases/latest/download/install
 export VIRTAX_API=10.0.0.1 VIRTAX_API_KEY=your-key
 ```
 
-**3. Make the machine ready to travel.** This restarts it once, with a processor that nearly every server has.
+**3. Make the machine ready to travel.** This restarts it once, with a processor that nearly every server has. For a link that is only opened in browsers you can leave this out.
 
 ```
 ferry ready shop
@@ -116,6 +117,37 @@ What it needs, and what it cannot do:
 - What goes through the old server waits while that is off, and breaks if it stays off. After a restart Ferry takes the forwarding up again by itself, and virtax brings the old machine back paused, so leave it so.
 - While Ferry copies it, virtax's own move of the same machine would take changes from it. Ferry notices, and the machine stays where it is.
 
+## A visit to a browser tab
+
+`ferry visit` sends no copy. The live machine itself goes into a browser tab, while people are connected to it, runs there for a while, and comes home.
+
+```
+ferry visit shop
+```
+
+It prints a link. Whoever opens it has the machine in their browser. The button on the page sends it home, and so does closing the tab, or `ferry visits --home shop` on the server.
+
+What happens then:
+
+1. **It is copied into the tab while it runs,** its memory first, and then what it changed meanwhile. It is held still only for the last changes.
+2. **Its server passes on what the world sends it.** The connections, the address and the public ports stay as they are. The answers come from the tab.
+3. **The tab tells its server everything the machine changes,** in rounds, many times a second. The server holds each answer back until it has the whole round before it. So nobody outside ever hears of something that only the tab knows.
+4. **It comes home** while it still runs in the tab, and is held still only for the last round. If the tab is closed, crashes or loses its line, the server goes on from the last whole round.
+
+**There are never two of it.** Everything the machine says goes through its server. Once that has decided to go on by itself, it lets nothing out that still comes from the tab.
+
+**Straight on to another cluster:** while the machine is in the tab, `ferry move shop '…'` takes it from there to the server that said `ferry receive`.
+
+What it needs, and what it cannot do:
+
+- **Machines with one processor and one network card.** They need not be made ready, except to go on to another cluster.
+- **It is much slower in the tab** than on its server, as every machine in a tab is.
+- **The old server has to stay on,** and the line to it has to hold. Everything goes through it. If the server itself is switched off during a visit, the machine starts from its disk as it was when it left.
+- The server needs room for a second copy of the machine's memory and disks meanwhile.
+- While a machine is away, virtax shows it as paused, and `vx machine exec` does not reach it.
+- The page is served on this computer alone unless you say `--listen`. What goes over the line is encrypted with the key in the link, but the page itself is not: put it behind a web server with `https` for use over the internet, and say its address with `--at`.
+- Public ports that come in through another server of the cluster than the machine's own are not tested.
+
 ## A link gives everything away
 
 Whoever has the link has the machine: its memory and its disks, with every password and key in them. Ferry says so and asks before it makes one.
@@ -124,7 +156,7 @@ The files themselves are encrypted. The key is only in the link, after the `#`, 
 
 ## What it cannot do
 
-- **The machine has to be made ready first**, which restarts it once. Without that it goes on only where the processor is much like its own.
+- **For another cluster the machine has to be made ready first**, which restarts it once. Without that it goes on only where the processor is much like its own. A browser tab takes it as it is.
 - **In a tab, only machines with one processor run.** They have no network to the outside, and they are 30 to 60 times slower than on the server: four small jobs that took 0.09 to 0.26 s there took 3.4 to 10 s in the tab. A shell, a small web server and a database answer well. Building a large program does not.
 - **The tab needs a browser from the last few years:** Chrome or Edge 112, Firefox 121, Safari 18.2, or newer.
 - **Its rules for what it may send to the outside come along** since 0.3.7. A link made before does not have them: `land` says so and asks, or needs `--yes`.
@@ -303,6 +335,8 @@ A test that never fails proves little. So we broke 23 rules that keep a machine 
 
 **Moving a machine.** virtax's kernel module notes which pages a machine writes; virtax's own moves ask it for them, and so does Ferry. For the disks there is no such list, but virtax's storage server writes every disk as a log: each batch of writes is a numbered record with checksums, added at the end. Ferry takes one capture as the base, then reads along in that log while the machine runs, and needs only its last lines when the machine is held still. The new place is an ordinary machine of the other cluster, paused. Ferry fills it and gives it to virtax's own monitor with the state of the processors, still paused, so letting it go on is an ordinary "resume". The packets are sent on by small programs in the kernel that go before virtax's own at the machine's two ports, through a Geneve tunnel inside a WireGuard line. All of that is the kernel's and stays when Ferry ends.
 
+**A visit.** The software processor asks before the first write to each page after every round. So the tab knows what has changed, keeps what stood there before, and sends only the words that differ, with the state of the processor and the devices as virtax itself would save it. The server writes a round down whole before it lays it, and laying it twice changes nothing. To take the machine back it has virtax stop the old one and start it anew, takes it over as it does for a landing, fills it, and gives it to virtax's own monitor, held still. Two things there took us long to find. For a moment nothing at the server has the machine's address, and the server's own network would answer that nobody is there. And virtax forgets the connections of an address that was free for a moment: Ferry notes them before and gives them back.
+
 **Only what changed.** Memory and disks are cut into pieces of 64 KiB, named by a keyed hash. The next push under the same link finds the pieces that are there and sends the others.
 
 ## What we found in virtax
@@ -318,6 +352,8 @@ We suspected two more things and could not prove them, so they are no findings: 
 - **Systems in a browser:** [JSLinux](https://bellard.org/jslinux/) and [v86](https://github.com/copy/v86) run whole computers in a page, v86 also from a state it saved itself. [container2wasm](https://github.com/container2wasm/container2wasm) turns ordinary containers into WebAssembly, with Bochs as the processor as well, and starts them there. Ferry does not start a system: it takes up one that was running under a hypervisor, with its memory, and with that hypervisor's devices in the middle of their work.
 - **One face for many processors:** `ferry ready` does what VMware's Enhanced vMotion Compatibility (EVC) does for a cluster, and Firecracker's CPU templates for its machines: it shows a machine only what all servers have. Ferry does it from outside, for virtax's own monitor.
 - **Moving a machine to another place with its disks and its open connections** is not new: Bradford and others did it on Xen in 2007 ([Live wide-area migration of virtual machines including local persistent state](https://doi.org/10.1145/1254810.1254834)), also by copying while it runs and with a tunnel from the old host for the old connections. virtax itself moves machines between the workers of one cluster. `ferry move` does it between two virtax clusters that know nothing of each other, from outside, without changing virtax.
+- **Switching a running system between a hypervisor and an emulator** was done in 2006: Ho and others moved one back and forth between Xen and QEMU on one computer, to follow data from the network through it ([Practical taint-based protection using demand emulation](https://doi.org/10.1145/1218063.1217939), EuroSys). `ferry visit` does it between a server and a browser on another computer, with the machine's connections going on.
+- **Holding answers back until a checkpoint is safe** is how [Remus](https://www.usenix.org/legacy/event/nsdi08/tech/full_papers/cully/cully_html/index.html) of 2008 keeps a second server ready to take over. A visit uses the same rule, so that a closed tab loses nothing.
 - **Running before the memory has arrived** is known as post-copy, and moving a machine's whole state over a network goes back at least to Internet Suspend/Resume of 2002. `ferry land --early` does it between two virtax clusters.
 
 ## Build it
