@@ -23,7 +23,9 @@ All of it was run, on real clusters, most of it on GitHub's public computers. [A
 - **Links:** 228 running machines, 60 of them Postgres under full load, landed whole in 14 other clusters, between Intel and AMD. One more did not answer the test. In a browser, 138 of 138 commands gave the same answers as on the server.
 - **Moves:** in [one whole run](https://github.com/iftikar0016/ferry/actions/runs/52050533201) the machine was held still for 0.16 s when it only talked to its clients, and for 0.41 to 0.67 s with Postgres at full work (the middle ones; the worst was 1.64 s). None of 512 connections broke, and no confirmed write was lost.
 - **Visits:** 139 of 139 came home ([whole run](https://github.com/iftikar0016/ferry/actions/runs/52095327020), [80 more](https://github.com/iftikar0016/ferry/actions/runs/52097638125)). The machine was held still for about 0.05 s on the way in and 0.11 s on the way home, 0.9 s when the tab was simply closed. None of 556 connections broke, and none of 3.1 million confirmed writes was lost.
-MORE
+- **Programs nobody changed:** nginx, Redis and OpenSSH went through 24 visits and 12 moves with clients at work on them. None of 228 clients broke ([more](docs/measured.md#programs-measured)).
+- **One hour of going back and forth:** 22 moves in one hour, and 22 visits in another. 2,178 clients came and went, none was cut off, and none of 1.35 million confirmed rows was lost ([more](docs/measured.md#hours-measured)).
+- **When the server loses its power during a visit:** in 21 cuts not one row was lost that had been confirmed from the tab ([more](docs/measured.md#power-measured)).
 - **Things go wrong on purpose:** we killed Ferry or the browser, or cut the line, at every step of a move and a visit. Each time exactly one machine went on.
 
 ## Try it on your own cluster
