@@ -131,8 +131,11 @@ void Ram::write(u64 address, const void *from, u32 size) {
   }
 }
 
-void Changes::begin() {
+void Changes::begin(const State &came) {
   on_ = true;
+  // With the twelve bytes of its head.
+  state_.assign(came.raw.at - 12, came.raw.at + came.raw.size);
+  state_.resize((state_.size() + PAGE - 1) / PAGE * PAGE);
   noted_.assign(ram.memory->size() / PAGE, false);
   processors_ask_again();
 }

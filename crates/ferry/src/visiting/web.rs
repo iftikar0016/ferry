@@ -4,7 +4,8 @@
 use std::io::{BufRead as _, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::PathBuf;
-use std::sync::mpsc::Sender;
+use std::sync::mpsc::SyncSender;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
@@ -13,8 +14,9 @@ use base64::Engine as _;
 use base64::prelude::BASE64_STANDARD;
 use sha1::{Digest as _, Sha1};
 
-/// The largest message of a tab: a round in which much was written.
-const MOST: u64 = 256 << 20;
+/// How many connections are answered at once, and how many tabs may wait for a line.
+const AT_ONCE: usize = 64;
+pub const WAITING: usize = 4;
 
 /// Answers the sealed piece of a part, for the visit that is called this.
 type Pieces = Arc<dyn Fn(u32, u32) -> Result<Vec<u8>> + Send + Sync>;
@@ -24,20 +26,27 @@ pub struct Hub {
     /// Where the page's files are.
     pub page: PathBuf,
     /// Who opens a line goes there.
-    pub lines: Sender<Socket>,
+    pub lines: SyncSender<Socket>,
     pub pieces: Mutex<Option<(String, Pieces)>>,
 }
 
 /// Answers whoever comes, each in a thread of its own.
 pub fn serve(listener: TcpListener, hub: Arc<Hub>) {
+    let now = Arc::new(AtomicUsize::new(0));
     std::thread::spawn(move || {
         for stream in listener.incoming().flatten() {
-            let hub = Arc::clone(&hub);
+            // Whoever comes when it is full is not answered: a visit under way needs this server's files and threads.
+            if now.load(Ordering::Acquire) >= AT_ONCE {
+                continue;
+            }
+            now.fetch_add(1, Ordering::AcqRel);
+            let (hub, now) = (Arc::clone(&hub), Arc::clone(&now));
             std::thread::spawn(move || {
                 let _ = stream.set_nodelay(true);
-                let _ = stream.set_read_timeout(Some(Duration::from_secs(60)));
+                let _ = stream.set_read_timeout(Some(Duration::from_secs(10)));
                 let _ = stream.set_write_timeout(Some(Duration::from_secs(20)));
                 let _ = talk(stream, &hub);
+                now.fetch_sub(1, Ordering::AcqRel);
             });
         }
     });
@@ -65,7 +74,7 @@ fn talk(stream: TcpStream, hub: &Hub) -> Result<()> {
         if let ("GET", "/line", Some(key)) = (method, path, &key) {
             let answer = BASE64_STANDARD.encode(Sha1::digest(format!("{key}258EAFA5-E914-47DA-95CA-C5AB0DC85B11")));
             write!(lines.get_mut(), "HTTP/1.1 101 Switching Protocols\r\nupgrade: websocket\r\nconnection: Upgrade\r\nsec-websocket-accept: {answer}\r\n\r\n")?;
-            let _ = hub.lines.send(Socket { reads: lines });
+            let _ = hub.lines.try_send(Socket { reads: lines });
             return Ok(());
         }
         let found = if method == "GET" { file(path, hub) } else { None };
@@ -123,8 +132,13 @@ impl Socket {
         Ok(self.reads.get_ref().set_read_timeout(Some(patience))?)
     }
 
-    /// The next message; none when the tab has closed the line.
-    pub fn next(&mut self) -> Result<Option<Vec<u8>>> {
+    /// Another hold of the same line, to end it from elsewhere.
+    pub fn line(&self) -> Result<TcpStream> {
+        Ok(self.reads.get_ref().try_clone()?)
+    }
+
+    /// The next message, of at most `most` bytes; none when the tab has closed the line.
+    pub fn next(&mut self, most: u64) -> Result<Option<Vec<u8>>> {
         let mut message = Vec::new();
         loop {
             let mut head = [0; 2];
@@ -144,7 +158,7 @@ impl Socket {
                 }
                 size => size.into(),
             };
-            ensure!(message.len() as u64 + size <= MOST, "a message of {size} bytes");
+            ensure!((message.len() as u64).checked_add(size).is_some_and(|all| all <= most), "a message of {size} bytes");
             let mut mask = [0; 4];
             self.reads.read_exact(&mut mask)?;
             let from = message.len();
@@ -197,7 +211,7 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         std::fs::write(folder.path().join("visit.html"), "page").unwrap();
         std::fs::write(folder.path().join("key"), "secret").unwrap();
-        let (lines, came) = std::sync::mpsc::channel();
+        let (lines, came) = std::sync::mpsc::sync_channel(WAITING);
         let pieces: Pieces = Arc::new(|part, at| Ok(vec![part as u8, at as u8]));
         let hub = Hub { page: folder.path().to_owned(), lines, pieces: Mutex::new(Some(("abc".to_owned(), pieces))) };
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
@@ -243,8 +257,8 @@ mod tests {
             made
         };
         tab.write_all(&[frame(0x02, &[7; 70_000]), frame(0x89, b"there?"), frame(0x80, &[8; 3]), frame(0x82, b"")].concat()).unwrap();
-        assert_eq!(here.next().unwrap().unwrap(), [vec![7; 70_000], vec![8; 3]].concat());
-        assert_eq!(here.next().unwrap().unwrap(), b"");
+        assert_eq!(here.next(70_009).unwrap().unwrap(), [vec![7; 70_000], vec![8; 3]].concat());
+        assert_eq!(here.next(0).unwrap().unwrap(), b"");
         for size in [0, 125, 126, 65_535, 65_536] {
             here.sends().unwrap().say(&vec![9; size]).unwrap();
             let mut came = vec![0; size + if size > 65_535 { 10 } else if size > 125 { 4 } else { 2 }];
@@ -252,6 +266,21 @@ mod tests {
             assert_eq!(came.iter().filter(|byte| **byte == 9).count(), size);
         }
         tab.write_all(&frame(0x88, b"")).unwrap();
-        assert!(here.next().unwrap().is_none());
+        assert!(here.next(0).unwrap().is_none());
+    }
+
+    #[test]
+    fn a_message_says_how_long_it_is_and_gets_no_room_for_more() {
+        for (first, second) in [(None, 100u64), (Some(1u8), u64::MAX), (Some(1), 99)] {
+            let (at, came, _folder) = begins();
+            let mut tab = TcpStream::connect(at).unwrap();
+            write!(tab, "GET /line HTTP/1.1\r\nSec-WebSocket-Key: x\r\n\r\n").unwrap();
+            let mut here = came.recv().unwrap();
+            if let Some(byte) = first {
+                tab.write_all(&[0x02, 0x81, 0, 0, 0, 0, byte]).unwrap();
+            }
+            tab.write_all(&[&[0x82, 0xff][..], &second.to_be_bytes(), &[0; 4]].concat()).unwrap();
+            assert!(here.next(99).is_err());
+        }
     }
 }

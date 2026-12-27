@@ -95,7 +95,7 @@ EMSCRIPTEN_KEEPALIVE bool ferry_start() {
   for (size_t i = 2; i < parts.size(); i++) disks.emplace_back(names[i], std::move(parts[i]));
   processors_restore(state);
   // Before the devices, which answer at once what was asked of them before.
-  if (visits) changes.begin();
+  if (visits) changes.begin(state);
   board_restore(state);
   return true;
 }

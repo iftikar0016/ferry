@@ -3,10 +3,9 @@ Broken: it goes out half a second before
 Seen: writes that were confirmed are lost when the browser is killed
 
 diff --git a/crates/ferry/src/visiting/tab.rs b/crates/ferry/src/visiting/tab.rs
-index eacb6db..e8143b8 100644
 --- a/crates/ferry/src/visiting/tab.rs
 +++ b/crates/ferry/src/visiting/tab.rs
-@@ -58,6 +58,7 @@ pub struct Rounds {
+@@ -60,6 +60,7 @@
      pub largest: u64,
      /// What has changed since the machine's place at home was filled.
      pub since: Option<(BTreeSet<u32>, BTreeSet<(u32, u32)>)>,
@@ -14,7 +13,7 @@ index eacb6db..e8143b8 100644
  }
  
  /// The tab, as this server sees it.
-@@ -102,7 +103,7 @@ impl Tab {
+@@ -116,7 +117,7 @@
                  }
              }
          });
@@ -23,7 +22,7 @@ index eacb6db..e8143b8 100644
          let tab = Self {
              says: Mutex::new(Some((says, give))),
              key,
-@@ -211,7 +212,13 @@ impl Tab {
+@@ -231,7 +232,13 @@
              return Ok(None);
          }
          ensure!(number == rounds.number + 1, "round {number} came after round {}", rounds.number);
@@ -37,4 +36,4 @@ index eacb6db..e8143b8 100644
 +        }
          if number == 1 {
              // Nobody has heard anything of it yet, and the one that is held still here is as good.
-             let tried = processor::try_on(&state::read(&shadow.state()?)?)?;
+             let there = state::read(&shadow.state()?)?;

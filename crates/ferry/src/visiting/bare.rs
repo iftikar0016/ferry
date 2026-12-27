@@ -14,7 +14,7 @@ fn a_visit_without_virtax() {
     let var = |name: &str| std::env::var(name).unwrap();
     let from = PathBuf::from(var("VISIT_FROM"));
     let stays: f64 = var("VISIT_STAYS").parse().unwrap();
-    let (lines, came) = std::sync::mpsc::channel();
+    let (lines, came) = std::sync::mpsc::sync_channel(web::WAITING);
     let hub = std::sync::Arc::new(web::Hub { page: var("VISIT_PAGE").into(), lines, pieces: std::sync::Mutex::new(None) });
     web::serve(std::net::TcpListener::bind("0.0.0.0:7602").unwrap(), std::sync::Arc::clone(&hub));
     let key = Key::new([5; 32]);

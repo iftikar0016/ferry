@@ -16,7 +16,8 @@ postgres() {
 # waited SECONDS: whether no client waited longer than that for an answer
 waited() { awk -v most="$1" 'match($0, /longest wait [0-9.]+/) { ok = substr($0, RSTART + 13, RLENGTH - 13) + 0 < most } END { exit !ok }' /tmp/db; }
 # quiet: says what clients wait for that got no answer for a second, if there are any
-quiet() { [ -z "$(world ss -tnoiH state established "( dport = :$p )" | paste - - | grep -oE 'lastrcv:[0-9]{4,}')" ] || hangs 1 0; }
+# The connection that made the table is done, and waits for nothing.
+quiet() { [ "$(world ss -tnoiH state established "( dport = :$p )" | paste - - | grep -cE 'lastrcv:[0-9]{4,}')" -le 1 ] || hangs 1 0; }
 # hangs PID SECONDS: waits for the clients, and says what they wait for when that takes longer than it should
 hangs() {
   for _ in $(seq "$2"); do kill -0 "$1" 2> /dev/null || return 0; sleep 1; done

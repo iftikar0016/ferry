@@ -100,6 +100,11 @@ impl Shadow {
         Ok(self.memory.write_all_at(holds, from)?)
     }
 
+    /// Whether all of it is there. What lies in the server's memory is not, after the server was started again.
+    pub fn is_there(folder: &Path) -> bool {
+        folder.join("state").exists() && folder.join("memory").exists()
+    }
+
     pub fn state(&self) -> Result<Vec<u8>> {
         std::fs::read(self.folder.join("state")).context("the machine's state is gone")
     }
@@ -136,15 +141,6 @@ impl Shadow {
             libc::fallocate(layer.holds.as_raw_fd(), libc::FALLOC_FL_PUNCH_HOLE | libc::FALLOC_FL_KEEP_SIZE, from as i64, size as i64)
         };
         ensure!(done == 0, "zeros are not laid: {}", std::io::Error::last_os_error());
-        Ok(())
-    }
-
-    /// Somebody wrote there on the machine's own disk while the machine was away. It has to get back what it had.
-    pub fn undo(&self, disk: usize, from: u64, size: u64) -> Result<()> {
-        let layer = self.disks.get(disk).context("there is no such disk")?;
-        for number in from / PAGE as u64..(from + size).min(layer.size).div_ceil(PAGE as u64) {
-            layer.is.write_all_at(&[AWAY], number)?;
-        }
         Ok(())
     }
 
@@ -329,7 +325,7 @@ mod tests {
     }
 
     #[test]
-    fn zeros_reach_as_far_as_they_were_written_and_a_stranger_s_writes_are_undone() {
+    fn zeros_reach_as_far_as_they_were_written() {
         let folder = tempfile::tempdir().unwrap();
         let shadow = shadow(folder.path());
         shadow.write(0, 0, &[9; 4 * PAGE]).unwrap();
@@ -338,10 +334,6 @@ mod tests {
         let piece = shadow.piece(0, 0).unwrap();
         assert_eq!((piece[511], piece[512], piece[PAGE], piece[2 * PAGE + 511], piece[2 * PAGE + 512], piece[4 * PAGE]), (9, 0, 0, 0, 9, 100));
         assert_eq!(shadow.piece(0, 2).unwrap()[7 * PAGE - 1..7 * PAGE + 1], [102, 0]);
-        shadow.undo(0, 4 * PAGE as u64 + 1, 1).unwrap();
-        let mut came = Vec::new();
-        shadow.away(0, |at, holds| Ok(came.push((at, holds.len(), holds[0])))).unwrap();
-        assert_eq!(came, [(4 * PAGE as u64, PAGE, 100)]);
     }
 
     #[test]

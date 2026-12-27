@@ -10,7 +10,7 @@ use anyhow::{Context as _, Result, bail, ensure};
 use ferry_bill::Key;
 use ferry_bill::channel::{Channel, FRESH};
 use ferry_dock::{processor, state};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use super::LOST;
 use super::card::Card;
@@ -22,13 +22,15 @@ const MOST: usize = 256 << 20;
 /// How much may be on its way to the tab before more of the machine is sent, and before frames for it are lost.
 const WINDOW: u64 = 16 << 20;
 const FRAMES: u64 = 8 << 20;
+/// How long a tab may take for one part of the machine.
+const STANDS: Duration = Duration::from_secs(30);
 
 pub fn locked<T>(of: &Mutex<T>) -> MutexGuard<'_, T> {
     of.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// Why the machine does not run in the tab any more.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum End {
     GoesHome,
     SwitchedOff,
@@ -78,14 +80,26 @@ impl Tab {
     /// Opens the line with whoever came, if they have the link's key. Answers what the tab does from then on.
     pub fn meets(mut socket: Socket, secret: &Key) -> Result<(Arc<Self>, Socket, Channel)> {
         socket.patience(LOST)?;
-        let theirs = socket.next()?.context("nobody is there")?;
+        // Nobody holds the visit up who has not shown the key in time.
+        let (line, shown) = (socket.line()?, Arc::new(AtomicBool::new(false)));
+        std::thread::spawn({
+            let shown = Arc::clone(&shown);
+            move || {
+                std::thread::sleep(LOST);
+                if !shown.load(Ordering::Acquire) {
+                    let _ = line.shutdown(std::net::Shutdown::Both);
+                }
+            }
+        });
+        let theirs = socket.next(FRESH as u64)?.context("nobody is there")?;
         let theirs: [u8; FRESH] = theirs.try_into().ok().context("this is not the page of a visit")?;
         let mut ours = [0; FRESH];
         std::io::Read::read_exact(&mut std::fs::File::open("/dev/urandom")?, &mut ours)?;
         let mut sends = socket.sends()?;
         sends.say(&ours)?;
         let mut hears = Channel::new(secret, ours, theirs, true);
-        let hello = hears.open(&socket.next()?.context("nobody is there")?, 1000).context("somebody came without the link's key")?;
+        let hello = hears.open(&socket.next(2000)?.context("nobody is there")?, 1000).context("somebody came without the link's key")?;
+        shown.store(true, Ordering::Release);
         ensure!(hello.first() == Some(&b'h'), "this is not the page of a visit");
         let says = Channel::new(secret, ours, theirs, true);
         let key = says.key().clone();
@@ -159,7 +173,13 @@ impl Tab {
 
     /// Waits until the tab has laid all parts of the machine but so many.
     pub fn laid_but(&self, left: u64) -> Result<()> {
+        let (mut laid, mut since) = (0, Instant::now());
         while self.parts.load(Ordering::Acquire) > self.laid.load(Ordering::Acquire) + left {
+            let now = self.laid.load(Ordering::Acquire);
+            if now != laid {
+                (laid, since) = (now, Instant::now());
+            }
+            ensure!(since.elapsed() < STANDS, "the tab does not take the machine");
             ensure!(!self.ended.load(Ordering::Acquire), "the tab is gone");
             std::thread::sleep(Duration::from_millis(1));
         }
@@ -173,7 +193,7 @@ impl Tab {
         let tab = Arc::clone(self);
         std::thread::spawn(move || {
             let why = loop {
-                let message = match socket.next() {
+                let message = match socket.next(MOST as u64) {
                     Ok(Some(sealed)) => match hears.open(&sealed, MOST) {
                         Ok(message) => message,
                         Err(error) => break error.to_string(),
@@ -214,10 +234,15 @@ impl Tab {
         shadow.round(changes)?;
         if number == 1 {
             // Nobody has heard anything of it yet, and the one that is held still here is as good.
-            let tried = processor::try_on(&state::read(&shadow.state()?)?)?;
-            if !tried.refused.is_empty() {
-                rounds.open = false;
-                return Ok(Some(Heard::Refused(tried.refused.join(", "))));
+            let there = state::read(&shadow.state()?)?;
+            match processor::try_on(&there) {
+                Ok(tried) if tried.refused.is_empty() => {}
+                Ok(tried) => {
+                    rounds.open = false;
+                    return Ok(Some(Heard::Refused(tried.refused.join(", "))));
+                }
+                // That it cannot be tried says nothing of the machine.
+                Err(error) => eprintln!("ferry: the machine's state is not tried: {error:#}"),
             }
         }
         rounds.number = number;

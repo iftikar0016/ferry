@@ -74,6 +74,9 @@ struct Copy {
       if (at == MAP_FAILED) host_failed("no memory for the copy");
       parts.push_back(static_cast<u8 *>(at)), sizes.push_back(file.size);
     }
+    File came = opened(folder + "/state");
+    state.resize(came.size);
+    if (pread(came.fd, state.data(), state.size(), 0) != ssize_t(state.size())) host_failed("there is no state");
   }
   void lay(const std::vector<u8> &round) {
     size_t at = 0;
@@ -161,7 +164,7 @@ int main(int count, char **words) {
   }
   processors_restore(state);
   // Before the devices, which answer at once what was asked of them before.
-  if (rounds > 0) changes.begin();
+  if (rounds > 0) changes.begin(state);
   board_restore(state);
 
   std::unique_ptr<Copy> copy;

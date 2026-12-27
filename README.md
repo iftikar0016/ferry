@@ -143,10 +143,11 @@ What it needs, and what it cannot do:
 - **Machines with one processor and one network card.** They need not be made ready, except to go on to another cluster.
 - **It is much slower in the tab** than on its server, as every machine in a tab is.
 - **The old server has to stay on,** and the line to it has to hold. Everything goes through it. If the server itself is switched off during a visit, the machine starts from its disk as it was when it left.
+- **Only in a cluster with one worker,** for now. To take the machine home virtax stops it and starts it again, and in a larger cluster it might choose another worker for that. `ferry visit` refuses there.
 - The server needs room for a second copy of the machine's memory and disks meanwhile.
 - While a machine is away, virtax shows it as paused, and `vx machine exec` does not reach it.
 - The page is served on this computer alone unless you say `--listen`. What goes over the line is encrypted with the key in the link, but the page itself is not: put it behind a web server with `https` for use over the internet, and say its address with `--at`.
-- Public ports that come in through another server of the cluster than the machine's own are not tested.
+- Should the machine ever not come home, `ferry visits` says why. `ferry visits --give-up shop` then lets it go on without what it did in the tab.
 
 ## A link gives everything away
 

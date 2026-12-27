@@ -226,6 +226,11 @@ impl Line {
         self.take_away_devices();
     }
 
+    /// Takes the programs away from the machine's port, and leaves the line itself.
+    pub fn leave(&self) {
+        let _ = std::fs::remove_dir_all(self.pins());
+    }
+
     /// Whether the machine's packets have a way here.
     #[must_use]
     pub fn has_way(&self) -> bool {

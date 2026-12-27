@@ -3,7 +3,9 @@
 //   node visit.mjs BROWSER LINK SECONDS HOW [FOLDER]
 //
 // HOW is `home` (the page's button), `called` (somebody at the server calls it; this only waits), `close` (the browser is
-// closed), or `reload`. It says what the page measured, as JSON; pictures go into FOLDER.
+// closed), or `reload`; `off` and `anew` have the machine switch itself off or restart, after it has written a row to its
+// database, and `stands` has the browser stand still for three seconds before it sends the machine home. It says what the page measured, as JSON; pictures go into FOLDER.
+import { execFileSync } from "node:child_process";
 import { drive, wait } from "./driver.mjs";
 
 const [browser, link, seconds, how, folder] = process.argv.slice(2), said = { how };
@@ -32,10 +34,17 @@ try {
   }
   const middle = (of) => rows.map(of).sort((a, b) => a - b)[rows.length >> 1] ?? 0, most = (of) => Math.max(0, ...rows.map(of));
   Object.assign(said, { speed: Math.round(middle((r) => r.speed)), works: +middle((r) => r.works).toFixed(2), line: Math.round(middle((r) => r.line) / 1024), lineMost: Math.round(most((r) => r.line) / 1024), rounds: rows.at(-1)?.rounds, largest: most((r) => r.largest), pieces: rows.at(-1)?.told });
-  if (how === "close") { await close(); }
+  if (how === "off" || how === "anew") {
+    const wrote = await asks(["psql", "-h", "127.0.0.1", "-U", "postgres", "bench", "-c", "create table if not exists visited (at timestamptz); insert into visited values (now())"]);
+    if (wrote.how !== 0) throw new Error(`the row is not written: ${JSON.stringify(wrote)}`);
+    asks(["perl", "-e", `syscall(169, 0xfee1dead, 672274793, ${how === "off" ? "0x4321fedc" : "0x01234567"})`]).catch(() => {});
+    await until("end of the machine", `return visit.state === "home" && visit.why`, 60);
+    said.ended = await run("return visit.why");
+  } else if (how === "close") { await close(); }
   else if (how === "reload") { await run("location.reload()"); }
   else {
-    if (how === "home") await run(`document.getElementById("home").click()`);
+    if (how === "stands") { execFileSync("pkill", ["-STOP", "chrome"]); await wait(3000); execFileSync("pkill", ["-CONT", "chrome"]); await wait(1000); }
+    if (how === "home" || how === "stands") await run(`document.getElementById("home").click()`);
     await until("machine at home", `if (visit.state === "over") throw new Error(visit.why + " " + visit.where); return visit.state === "home"`, 60);
     said.held = await run("return visit.held");
     if (folder) await picture(`${folder}/home.png`);

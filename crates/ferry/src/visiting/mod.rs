@@ -27,6 +27,8 @@ use record::{Measured, Step, Visit};
 
 /// How long a tab may say nothing until it is taken for lost.
 const LOST: Duration = Duration::from_secs(5);
+/// The wish that the machine goes on without what it did in the tab.
+const GIVE_UP: &[u8] = b"give up";
 /// The argument that makes ferry the service of one visit.
 pub const SERVICE: &str = "__visit";
 
@@ -49,6 +51,10 @@ pub struct Visits {
     /// Calls a machine home. One that has not left yet stays
     #[arg(long, value_name = "MACHINE")]
     home: Option<String>,
+    /// Lets a machine that cannot come home go on without what it did in the tab: as it was when it left, or from its disk.
+    /// Writes that were confirmed meanwhile are lost
+    #[arg(long, value_name = "MACHINE")]
+    give_up: Option<String>,
 }
 
 fn unit(number: u32) -> String {
@@ -71,6 +77,8 @@ pub async fn visit(args: Goes) -> Result<()> {
     let state = ferry_dock::processor::here()?;
     ensure!(state.vendor == "GenuineIntel" || state.vendor == "AuthenticAMD", "this server's processor is made by nobody the tab knows");
     ensure!(machine.shape.cpus == 1, "a machine on a visit has one processor, and {} has {}", machine.name, machine.shape.cpus);
+    // To take it home virtax stops the machine and starts it, and may choose another worker for that.
+    ensure!(cluster::workers(&client).await? == 1, "for now a machine visits a tab only from a cluster with one worker, and this one has more");
     let _alone = moving::record::alone()?;
     ensure!(!Visit::all()?.iter().any(|one| one.step != Step::Over && one.machine == machine.id.as_str()), "{} is on a visit already: see `ferry visits`", machine.name);
     ensure!(moving::under_way()?.is_none_or(|name| name != machine.name), "{} moves: see `ferry moves`", machine.name);
@@ -94,6 +102,8 @@ pub async fn visit(args: Goes) -> Result<()> {
         carried: None,
         range: None,
         goes_to: None,
+        ended: None,
+        disturbed: false,
         said: format!("{} waits for its tab", machine.name),
         began: moving::record::now(),
         measured: Measured::default(),
@@ -190,9 +200,9 @@ pub fn under_way() -> Result<Option<String>> {
 }
 
 pub async fn visits(args: Visits) -> Result<()> {
-    if let Some(by) = &args.home {
+    if let Some(by) = args.home.as_ref().or(args.give_up.as_ref()) {
         let visit = Visit::meant(by)?;
-        moving::record::write(&visit.wish(), b"home")?;
+        moving::record::write(&visit.wish(), if args.give_up.is_some() { GIVE_UP } else { b"home" })?;
         for _ in 0..1200 {
             let now = Visit::read(visit.number)?;
             if now.step == Step::Over {

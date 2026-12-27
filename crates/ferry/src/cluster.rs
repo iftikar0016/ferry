@@ -16,6 +16,12 @@ pub async fn connect() -> Result<Client> {
         .context("cannot reach the cluster's API: set VIRTAX_API to its address and VIRTAX_API_KEY to a key")
 }
 
+/// How many workers the cluster has.
+pub async fn workers(client: &Client) -> Result<usize> {
+    let nodes = client.nodes().await.context("the cluster does not say its workers")?;
+    Ok(nodes.members.iter().filter(|member| matches!(member, Member::Worker(_))).count())
+}
+
 /// The worker this computer is.
 pub async fn worker_here(client: &Client) -> Result<Worker> {
     let nodes = client.nodes().await.context("the cluster does not say its workers")?;

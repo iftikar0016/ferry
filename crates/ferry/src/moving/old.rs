@@ -424,7 +424,7 @@ pub(crate) fn go(talk: &mut (Sends, Reads), who: u64, line: &ferry_way::Line) ->
 /// Says that the machine is given away until the new server has heard it, however long that takes. Meanwhile it runs
 /// nowhere or there, and never here. Answers why it goes on here after all: it never ran there and never will, or somebody
 /// who knows has said so.
-async fn given(record: &mut Record) -> Result<Option<String>> {
+pub(crate) async fn given(record: &mut Record) -> Result<Option<String>> {
     let mut quiet = Instant::now();
     // After a restart of the server the way may not be there yet. To be heard comes first.
     super::keep_way(record);

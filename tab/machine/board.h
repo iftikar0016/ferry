@@ -54,8 +54,8 @@ extern void (*page_alone)(u32 part, u32 page, u8 *into);
 /// tab end. Of a page of memory only the words that differ are told, so what stood there before is kept until then.
 class Changes {
  public:
-  /// Begins. Until then nothing is noted.
-  void begin();
+  /// Begins with a machine that came as `came`, which is what the server has of it. Until then nothing is noted.
+  void begin(const State &came);
   bool on() const { return on_; }
   /// This page of memory is about to be written, or this block of a disk was.
   void memory(u32 page, const u8 *holds) {

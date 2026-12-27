@@ -7,6 +7,7 @@ use anyhow::{Context as _, Result, bail};
 use ferry_way::{Line, Side};
 use serde::{Deserialize, Serialize};
 
+use super::tab::End;
 use crate::moving::record::write;
 
 const VISITS: &str = "/var/lib/ferry/visits";
@@ -27,6 +28,9 @@ pub enum Step {
     Away,
     /// It is virtax's again, held still, as it was at the last whole round.
     Home,
+    /// It has switched itself off in the tab. What it wrote is on its disks here, and nothing is left to do but to start it
+    /// anew, if it wanted that.
+    Laid,
     /// It runs here, and nothing is left of the visit.
     Over,
 }
@@ -80,6 +84,12 @@ pub struct Visit {
     /// The move that takes it from the tab to another cluster.
     #[serde(default)]
     pub goes_to: Option<u32>,
+    /// How the machine ended in the tab, when it did so by itself.
+    #[serde(default)]
+    pub ended: Option<End>,
+    /// Somebody let the old one go on here while the machine was away, and it may have written to its disks.
+    #[serde(default)]
+    pub disturbed: bool,
     /// What to say to whoever looks.
     pub said: String,
     pub began: u64,

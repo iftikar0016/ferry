@@ -9,7 +9,7 @@ use std::sync::mpsc::Receiver;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use anyhow::{Context as _, Result, bail, ensure};
+use anyhow::{Context as _, Result, anyhow, bail, ensure};
 use ferry_dock::{assets_file, state};
 use virtax::{Client, Phase};
 
@@ -17,8 +17,8 @@ use super::card::{Card, To, into_port};
 use super::record::{Step, Visit};
 use super::shadow::{PAGE, Shadow};
 use super::stay::last_round;
-use super::tab::{Heard, Tab, locked};
-use crate::moving::old::{Carriers, Heart, Next, Piece, Source, go, next, offered, pieces, ran, undisturbed};
+use super::tab::{End, Heard, Tab, locked};
+use crate::moving::old::{Carriers, Heart, Next, Piece, Source, given, go, next, offered, pieces, ran, undisturbed};
 use crate::moving::record::{Measured, Record, Step as Moving};
 use crate::moving::wire::{self, Kind, New, Offer, Old};
 use crate::moving::{Invitation, begin, from_environment, random, trial};
@@ -60,8 +60,10 @@ fn changed(all: &Changed) -> Vec<Piece> {
     memory.chain(blocks).collect()
 }
 
-/// Takes the machine from the tab to the server that `to` invites it to. An error leaves it where it is: in the tab as long as
-/// that has not been told to stop, and else at its last whole round here.
+/// Takes the machine from the tab to the server that `to` invites it to. Answers why it did not go there, or nothing when it
+/// did. As long as it is not given away it stays where it is: in the tab if that has not been told to stop, and else at its last
+/// whole round here. After that only the new server, or somebody who knows, can say where it is: an error then ends ferry, and
+/// the next one goes on with that very question.
 pub async fn goes(
     visit: &mut Visit,
     client: &Client,
@@ -70,9 +72,14 @@ pub async fn goes(
     card: &Arc<Card>,
     heard: &Receiver<Heard>,
     (to, port): (&str, Option<u16>),
-) -> Result<()> {
-    let Invitation { number, at, new, old } = Invitation::from_str(to).map_err(anyhow::Error::msg)?;
-    ensure!(Record::read(number).is_err(), "this was used before: say `ferry receive` on the new server again");
+) -> Result<Option<anyhow::Error>> {
+    let Invitation { number, at, new, old } = match Invitation::from_str(to) {
+        Ok(invitation) => invitation,
+        Err(why) => return Ok(Some(anyhow!(why))),
+    };
+    if Record::read(number).is_ok() {
+        return Ok(Some(anyhow!("this was used before: say `ferry receive` on the new server again")));
+    }
     let machine = client.machine(visit.machine.as_str()).get().await?;
     let mut record = Record {
         number,
@@ -98,23 +105,65 @@ pub async fn goes(
         steps: Vec::new(),
         since: None,
     };
+    record.keep()?;
     visit.goes_to = Some(number);
     visit.keep()?;
-    record.keep()?;
     let done = sent(visit, client, &machine, &mut record, tab, shadow, card, heard).await;
-    if done.is_err() && !matches!(record.step, Moving::Gone | Moving::Runs) {
-        // It hears that nothing comes, for as long as it takes.
-        let why = done.as_ref().err().map_or_else(String::new, |error| format!("{error:#}"));
-        record.now(Moving::Stays, format!("{} did not go there: {why}", record.name))?;
-        begin(&record)?;
-        visit.line().is_gone(true)?;
-        visit.goes_to = None;
-        visit.keep()?;
-        return done;
+    match (done, record.step) {
+        (Err(error), Moving::Copies | Moving::Holds) => {
+            stayed(visit, &mut record, &format!("{error:#}"))?;
+            Ok(Some(error))
+        }
+        (done, _) => {
+            if let Err(error) = done {
+                eprintln!("ferry: {error:#}");
+            }
+            gone(visit, &mut record).await
+        }
     }
-    // From here on the move goes on by itself, also when ferry is killed.
-    begin(&record)?;
-    visit.now(Step::Over, format!("{} went from the tab to another cluster: see `ferry moves`", visit.name))
+}
+
+/// The same question for a ferry that comes after one that was killed.
+pub async fn goes_on(visit: &mut Visit, number: u32) -> Result<()> {
+    let Ok(mut record) = Record::read(number) else {
+        visit.goes_to = None;
+        return visit.keep();
+    };
+    if matches!(record.step, Moving::Copies | Moving::Holds) {
+        stayed(visit, &mut record, "ferry was ended here")
+    } else if record.step == Moving::Stays {
+        visit.goes_to = None;
+        visit.keep()
+    } else {
+        gone(visit, &mut record).await.map(drop)
+    }
+}
+
+/// It did not go there. The new server hears that, for as long as it takes, and the visit has the machine's port again.
+fn stayed(visit: &mut Visit, record: &mut Record, why: &str) -> Result<()> {
+    record.line().leave();
+    if visit.line().has_way() {
+        visit.line().is_gone(true)?;
+    }
+    record.now(Moving::Stays, format!("{} did not go there: {why}", record.name))?;
+    begin(record)?;
+    visit.goes_to = None;
+    visit.keep()
+}
+
+/// It is given away. Until the new server says that it runs there, everything of the visit is kept: should somebody take the
+/// machine back, it goes on here as it was at the end of the visit, and not as virtax holds it.
+async fn gone(visit: &mut Visit, record: &mut Record) -> Result<Option<anyhow::Error>> {
+    if record.step == Moving::Gone
+        && let Some(why) = given(record).await?
+    {
+        stayed(visit, record, &why)?;
+        return Ok(Some(anyhow!(why)));
+    }
+    // From here on its old server only sends on what still comes for it, and the move's own service sees to that.
+    begin(record)?;
+    visit.now(Step::Over, format!("{} went from the tab to another cluster: see `ferry moves`", visit.name))?;
+    Ok(None)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -168,8 +217,14 @@ async fn sent(
         let since = Instant::now();
         let now = locked(&tab.rounds).since.replace(Changed::default()).unwrap_or_default();
         before += tokio::task::block_in_place(|| carriers.round(round, &changed(&now), &**shadow, &mut [], None))?;
-        if let Ok(Heard::Gone(why)) = heard.try_recv() {
-            bail!(why);
+        match heard.try_recv() {
+            Ok(Heard::Gone(why)) => bail!(why),
+            Ok(Heard::Last(end)) => {
+                tab.ends();
+                visit.ended = Some(end);
+                bail!("it has switched itself off");
+            }
+            _ => {}
         }
         undisturbed(client, machine, Phase::Paused).await?;
         ensure!(!heart.is_lost(), "the new server does not answer any more");
@@ -185,11 +240,22 @@ async fn sent(
     record.now(Moving::Holds, format!("{} is held still for its last changes", visit.name))?;
     let held = Instant::now();
     record.times();
+    // What comes for it from now on waits at the line to its new place.
     card.turns(To::Waits(Vec::new()));
+    line.gather();
+    line.forward(true)?;
     let ended = tokio::task::block_in_place(|| last_round(tab, heard));
     record.took("last round of the tab");
-    if let Err(error) = ended {
-        visit.say(format!("{} goes on from the last whole round its tab told: {error:#}", visit.name));
+    match ended {
+        Ok(End::GoesHome) => {}
+        Ok(end) => {
+            visit.ended = Some(end);
+            bail!("it has switched itself off");
+        }
+        Err(error) => {
+            shadow.mend()?;
+            visit.say(format!("{} goes on from the last whole round its tab told: {error:#}", visit.name));
+        }
     }
     trial::at("else-last", &line);
     let now = locked(&tab.rounds).since.take().unwrap_or_default();
@@ -219,8 +285,10 @@ async fn sent(
     record.now(Moving::Gone, format!("{} is given to the new server", visit.name))?;
     record.took("written that it is gone");
     trial::at("else-gone", &line);
-    line.forward(true)?;
     let runs = tokio::task::block_in_place(|| go(&mut locked(&talk), record.who, &line));
+    if runs.is_err() {
+        line.let_go();
+    }
     if let Ok(true) = runs {
         record.took("told, and it runs there");
         if let Some(measured) = &mut record.measured {
