@@ -6,12 +6,18 @@
 //! A capture ends the newest layer and begins another, which is called after the disk and that moment. So what is written
 //! after a capture is all in the layer that begins with it, and in those that later captures begin. A layer that nobody has
 //! written to is not replaced by a capture: then all of it was written after.
+//!
+//! A log is made of parts. virtax removes one as soon as everything in it has been written over, and with a database that writes
+//! the same places again and again that takes seconds. So each part is opened as soon as it is there: what is open can be read
+//! to its end, also when it was removed since, however long the reading was held up.
 
 use std::collections::{BTreeMap, HashSet};
 use std::fs::{self, File};
 use std::io::ErrorKind;
 use std::os::unix::fs::FileExt as _;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use anyhow::{Context as _, Result, bail, ensure};
@@ -38,8 +44,73 @@ pub enum Written<'a> {
     Zeros(u64, u64),
 }
 
+/// How often new parts of a log are looked for.
+const LOOKS: Duration = Duration::from_millis(50);
+
+/// The parts of a disk's logs that were not read yet, each open.
+struct Held {
+    root: PathBuf,
+    disk: String,
+    /// By when the layer was made, and by the part's number.
+    files: Mutex<BTreeMap<(u128, u64), File>>,
+    /// Everything before this has been read.
+    from: Mutex<(u128, u64)>,
+    over: AtomicBool,
+}
+
+impl Held {
+    fn begins(root: &Path, disk: &str, number: u128) -> Arc<Self> {
+        let held = Arc::new(Self {
+            root: root.to_owned(),
+            disk: disk.to_owned(),
+            files: Mutex::default(),
+            from: Mutex::new((number, 0)),
+            over: AtomicBool::new(false),
+        });
+        held.look();
+        std::thread::spawn({
+            let held = Arc::clone(&held);
+            move || {
+                while !held.over.load(Ordering::Acquire) {
+                    std::thread::sleep(LOOKS);
+                    held.look();
+                }
+            }
+        });
+        held
+    }
+
+    /// Opens what is new. What cannot be opened is looked for again the next time, and missed only when it is read.
+    fn look(&self) {
+        let from = *self.from.lock().unwrap_or_else(PoisonError::into_inner);
+        for number in layers(&folders(&self.root).unwrap_or_default(), &self.disk).into_iter().filter(|number| *number >= from.0) {
+            let folder = self.root.join(escaped(&format!("{}.{number:x}", self.disk)));
+            let parts = fs::read_dir(&folder).into_iter().flatten().flatten();
+            for part in parts.filter_map(|entry| entry.file_name().to_str()?.parse::<u64>().ok()) {
+                let mut files = self.files.lock().unwrap_or_else(PoisonError::into_inner);
+                if (number, part) >= from
+                    && !files.contains_key(&(number, part))
+                    && let Ok(file) = File::open(folder.join(part.to_string()))
+                {
+                    files.insert((number, part), file);
+                }
+            }
+        }
+    }
+
+    fn part(&self, number: u128, part: u64) -> Option<File> {
+        self.files.lock().unwrap_or_else(PoisonError::into_inner).get(&(number, part))?.try_clone().ok()
+    }
+
+    fn has_read(&self, number: u128, part: u64) {
+        *self.from.lock().unwrap_or_else(PoisonError::into_inner) = (number, part);
+        self.files.lock().unwrap_or_else(PoisonError::into_inner).retain(|which, _| *which >= (number, part));
+    }
+}
+
 /// Follows one disk.
 pub struct Follow {
+    held: Option<Arc<Held>>,
     root: PathBuf,
     disk: String,
     log: Option<Log>,
@@ -82,6 +153,7 @@ struct Log {
     at: u64,
     sequence: u64,
     files: BTreeMap<u64, File>,
+    held: Option<Arc<Held>>,
 }
 
 fn word(block: &[u8], at: usize) -> u64 {
@@ -124,6 +196,14 @@ fn layers<'a>(names: impl IntoIterator<Item = &'a String>, disk: &str) -> Vec<u1
     numbers
 }
 
+impl Drop for Follow {
+    fn drop(&mut self) {
+        if let Some(held) = &self.held {
+            held.over.store(true, Ordering::Release);
+        }
+    }
+}
+
 impl Follow {
     /// Follows `disk` from the first capture after `before` was looked at: what [`Follow::more`] gives is everything that is
     /// written after that capture, and nothing that was written earlier. The capture has to be done.
@@ -137,15 +217,16 @@ impl Follow {
         // The first that is new, or else the last that was there: nobody had written to it when the capture came.
         let number = new.first().copied().or_else(|| layers(&names, disk).pop());
         let mut nameless = Vec::new();
+        let held = number.map(|number| Held::begins(&before.root, disk, number));
         let log = match number {
             Some(number) => {
                 let name = format!("{disk}.{number:x}");
-                Some(Log::open(&before.root, &name, number)?.context("the disk's log is not there yet")?)
+                Some(Log::open(&before.root, &name, number, held.clone())?.context("the disk's log is not there yet")?)
             }
             None => {
                 for name in names.iter().filter(|name| name.starts_with("lyr_")) {
                     let ended = before.root.join(name).join("frozen").exists();
-                    if let Some(mut log) = Log::open(&before.root, name, 0)?
+                    if let Some(mut log) = Log::open(&before.root, name, 0, None)?
                         && !ended
                         && log.batch(BLOCK)?.is_none()
                     {
@@ -156,7 +237,7 @@ impl Follow {
                 None
             }
         };
-        Ok(Self { root: before.root.clone(), disk: disk.to_owned(), log, nameless })
+        Ok(Self { held, root: before.root.clone(), disk: disk.to_owned(), log, nameless })
     }
 
     /// Hands everything that was written since the last call to `take`, and answers how many bytes that was. Once the
@@ -182,6 +263,9 @@ impl Follow {
             bytes += log.more(&mut take)?;
             // Where a layer that was ended has its end is written down: all up to there has to have been read.
             ensure!(newer.is_none() || log.ended().is_none_or(|end| log.at >= end), "{GONE} ({})", log.stands());
+            if let Some(held) = &self.held {
+                held.has_read(log.number, log.at / log.segment);
+            }
             match newer {
                 Some(newer) => *log = newer,
                 None => return Ok(bytes),
@@ -195,7 +279,7 @@ impl Log {
     fn newer(&self, root: &Path, disk: &str) -> Result<Option<Self>> {
         let written = |numbers: &[u128]| -> Result<Option<Self>> {
             for number in numbers {
-                if let Some(mut log) = Self::open(root, &format!("{disk}.{number:x}"), *number)?
+                if let Some(mut log) = Self::open(root, &format!("{disk}.{number:x}"), *number, self.held.clone())?
                     && log.batch(BLOCK)?.is_some()
                 {
                     return Ok(Some(log));
@@ -212,7 +296,7 @@ impl Log {
     }
 
     /// The log of the layer `name`, made at `number`; none when the storage server is still making it.
-    fn open(root: &Path, name: &str, number: u128) -> Result<Option<Self>> {
+    fn open(root: &Path, name: &str, number: u128, held: Option<Arc<Held>>) -> Result<Option<Self>> {
         let folder = root.join(escaped(name));
         let record = match fs::read(folder.join("layer")) {
             Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
@@ -224,7 +308,7 @@ impl Log {
         );
         let segment = word(&record, 8);
         ensure!(segment > BLOCK && segment.is_multiple_of(BLOCK), "a log in parts of {segment} bytes");
-        Ok(Some(Self { number, folder, tag: tag(name), segment, at: BLOCK, sequence: 0, files: BTreeMap::new() }))
+        Ok(Some(Self { number, folder, tag: tag(name), segment, at: BLOCK, sequence: 0, files: BTreeMap::new(), held }))
     }
 
     /// Where the reading stands and what is there, for whoever wants to know why something was gone.
@@ -270,7 +354,11 @@ impl Log {
     fn read(&mut self, at: u64, into: &mut [u8]) -> Result<bool> {
         let part = at / self.segment;
         if !self.files.contains_key(&part) {
-            match File::open(self.folder.join(part.to_string())) {
+            let there = match self.held.as_ref().and_then(|held| held.part(self.number, part)) {
+                Some(file) => Ok(file),
+                None => File::open(self.folder.join(part.to_string())),
+            };
+            match there {
                 Ok(file) => {
                     // An older part is not needed any more.
                     self.files.retain(|older, _| older + 1 >= part);
@@ -503,6 +591,35 @@ mod tests {
         kept.batch(20, BLOCK, 0, &[Written::Bytes(0, &[5; 512])]);
         assert_eq!(read(&mut follow, &mut disk), 32768 + 512);
         assert_eq!((disk[0], disk[512]), (5, 4));
+    }
+
+    #[test]
+    fn a_part_that_is_removed_before_it_was_read_is_read_all_the_same() {
+        let kept = Kept::new("removed");
+        let mut follow = captured(&kept, &[2]);
+        let (mut disk, mut at) = (vec![0; 65536], BLOCK);
+        for sequence in 0..12 {
+            // Three of them fill a part of the log.
+            if sequence % 3 == 0 && sequence > 0 {
+                at = at.div_ceil(SEGMENT) * SEGMENT + BLOCK;
+            }
+            at = kept.batch(2, at, sequence, &[Written::Bytes(sequence * 4096, &[sequence as u8 + 1; 16384])]);
+        }
+        follow.held.as_ref().unwrap().look();
+        for part in 0..3 {
+            fs::remove_file(kept.layer(2).join(part.to_string())).unwrap();
+        }
+        assert_eq!(read(&mut follow, &mut disk), 12 * 16384);
+        assert_eq!([0, 4, 11, 14].map(|block| disk[block * 4096]), [1, 5, 12, 12]);
+        assert!(follow.held.as_ref().unwrap().files.lock().unwrap().is_empty(), "what was read is not kept open");
+        // One that was removed before anybody saw it is missed.
+        at = kept.batch(2, at.div_ceil(SEGMENT) * SEGMENT + BLOCK, 12, &[Written::Bytes(0, &[1; 32768])]);
+        follow.held.as_ref().unwrap().over.store(true, Ordering::Release);
+        std::thread::sleep(3 * LOOKS);
+        follow.held.as_ref().unwrap().files.lock().unwrap().clear();
+        kept.batch(2, at.div_ceil(SEGMENT) * SEGMENT + BLOCK, 13, &[Written::Bytes(0, &[1; 512])]);
+        fs::remove_file(kept.layer(2).join("4")).unwrap();
+        assert!(follow.more(|_| Ok(())).unwrap_err().to_string().contains("was gone before it was read"));
     }
 
     #[test]
