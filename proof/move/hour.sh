@@ -12,7 +12,7 @@ if [ $role = old ]; then
   ferry ready shop --grace 3 > /dev/null 2>&1; ready "$machine"; p=$(public "$machine" 5432); world python3 db.py 198.51.100.1 "$p" wait
   vx machine exec "$machine" -- psql -q -h 127.0.0.1 -U postgres bench -c 'create table came (who uuid, n int, filler text, primary key (who, n))' < /dev/null; echo "$p" > /tmp/port; first=$(boot); tell first "$first"
 else first=$(heard $it first); fi
-began=$(date +%s); here=$role
+began=$(date +%s); here=old
 while :; do
   k=$((k + 1))
   if [ $here = $role ]; then
