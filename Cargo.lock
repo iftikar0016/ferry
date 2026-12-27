@@ -661,6 +661,7 @@ dependencies = [
  "tonic-prost-build",
  "tower",
  "vhost",
+ "virtax",
  "vmm-sys-util",
 ]
 

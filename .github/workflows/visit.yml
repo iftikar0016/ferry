@@ -33,7 +33,7 @@ jobs:
       - run: |
           built=${{ needs.plan.outputs.built }}; mkdir -p /tmp/ferry /tmp/out
           if [ "$built" = released ]; then curl -fsSL https://github.com/$GH_REPO/releases/latest/download/install.sh | sudo sh
-          else gh run download "$([ "$built" = here ] && echo ${{ github.run_id }} || echo "$built")" -n ferry -D /tmp/ferry && cd /tmp/ferry && sha256sum ferry.tar.gz > SHA256SUMS && sudo env FERRY_FROM=file:///tmp/ferry sh "$GITHUB_WORKSPACE/install.sh"; gh run download "$([ "$built" = here ] && echo ${{ github.run_id }} || echo "$built")" -n machine -D /tmp/ferry && chmod +x /tmp/ferry/machine; fi
+          else gh run download "$([ "$built" = here ] && echo ${{ github.run_id }} || echo "$built")" -n ferry -D /tmp/ferry && cd /tmp/ferry && sha256sum ferry.tar.gz > SHA256SUMS && sudo env FERRY_FROM=file:///tmp/ferry sh "$GITHUB_WORKSPACE/install.sh"; gh run download "$([ "$built" = here ] && echo ${{ github.run_id }} || echo "$built")" -n machine -D /tmp/ferry && chmod +x /tmp/ferry/machine /tmp/ferry/lab; fi
       - run: . ~/virtax/env; export OUT=/tmp/out; ${{ matrix.one.run }}
       - if: always()
         run: sudo journalctl -u 'virtax-*' -n 400 --no-pager -o cat | sed 's/\x1b\[[0-9;]*m//g' | grep -E ' WARN | ERROR ' | cut -c1-300 | tail -15; sudo dmesg | tail -5; sudo chown -R "$USER" /tmp/out

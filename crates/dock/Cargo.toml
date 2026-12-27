@@ -30,6 +30,9 @@ tower.workspace = true
 vhost.workspace = true
 vmm-sys-util.workspace = true
 
+[dev-dependencies]
+virtax.workspace = true
+
 [build-dependencies]
 protox.workspace = true
 tonic-prost-build.workspace = true
