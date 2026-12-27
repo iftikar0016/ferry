@@ -1,29 +1,33 @@
 {
  "built": "here",
+ "pairs": [
+  "tab 3",
+  "tab 3 b"
+ ],
  "all": [
   {
-   "name": "trips-1",
-   "run": "proof/visit/trips.sh 8 8 each"
+   "name": "trials-1",
+   "run": "proof/visit/trials.sh 1 6"
   },
   {
-   "name": "trips-2",
-   "run": "proof/visit/trips.sh 8 8 each"
+   "name": "trials-2",
+   "run": "proof/visit/trials.sh 2 6"
   },
   {
-   "name": "broken-no-packets",
-   "run": "proof/visit/broken.sh no-packets"
+   "name": "trials-3",
+   "run": "proof/visit/trials.sh 3 6"
   },
   {
-   "name": "broken-pages-left-out",
-   "run": "proof/visit/broken.sh pages-left-out"
+   "name": "trials-4",
+   "run": "proof/visit/trials.sh 4 6"
   },
   {
-   "name": "broken-answers-at-once",
-   "run": "proof/visit/broken.sh answers-at-once"
+   "name": "trials-5",
+   "run": "proof/visit/trials.sh 5 6"
   },
   {
-   "name": "broken-clock-stands",
-   "run": "proof/visit/broken.sh clock-stands"
+   "name": "trials-6",
+   "run": "proof/visit/trials.sh 6 6"
   }
  ]
 }
