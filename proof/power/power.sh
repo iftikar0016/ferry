@@ -42,15 +42,17 @@ n=0; for how in "$@"; do
   inside=$([ -n "$left" ] && awk -v from="$left" -v n=$n '$1 == n && $4 > from' "$notes" | wc -l || echo 0)
   power_on || { echo "WRONG | $how | the server does not start"; exit 1; }; up=$(date +%s)
   wait_for 240 is running || not "the machine is $(phase)"; wait_for 180 answers || not "Postgres does not answer"; took=$(($(date +%s) - up)); wait_for 60 none_away || not "the visit is not over"
-  said=$(python3 rows.py check $address "$port" "$notes") || not "rows are lost"
+  # When it was home: ferry's own note of it, or when it wrote down for good that it is, right before the machine ran on.
+  home=; case $how in home|came) home=$(on "sudo sh -c 'f=\$(ls -t /var/lib/ferry/visits/*.json | head -1); cat \$f; stat -c %.3Y \$f'" | jq -rs '. as [$v, $at] | if ($v.step | ascii_downcase) == "home" or ($v.step | ascii_downcase) == "over" then ([$v.measured.times[]? | select(.[0] == "home") | .[1]][0] // $at) else empty end'); esac
+  said=$(python3 rows.py check $address "$port" "$notes" "$left" "$home"); [ $? != 1 ] || not "rows are lost"
   # Its own setup makes some tables anew after each start. Only then is it looked through.
   wait_for 120 there 'vx machine exec $(vx --json machine list | jq -r "[.. | objects | select(.name? == \"shop\") | .id][0]") -- test -e /dev/shm/ready' || not "it is not ready"
-  [ $how != alone ] || said="$said. Without virtax: $(python3 rows.py check $address $plain "$notes.plain")"
+  [ $how != alone ] || { said="$said. Without virtax: $(python3 rows.py check $address $plain "$notes.plain")" || not "this disk loses what was flushed: the test says nothing"; }
   whole=$(there 'm=$(vx --json machine list | jq -r "[.. | objects | select(.name? == \"shop\") | .id][0]"); vx machine exec $m -- sh -c "pg_amcheck -h 127.0.0.1 -U postgres -d bench --heapallindexed > /dev/null 2>&1 && echo whole; grep -ciE \"panic|corrupt|invalid page\" /var/log/pg.log"' | paste -sd' ' -); [ "$whole" = "whole 0" ] || not "tables: $whole"
   [ $how != away ] || [ "$inside" -gt 0 ] || not "nothing was written in the tab"
   [ "$(there 'ls -d /var/lib/ferry/visits/*/ 2> /dev/null | wc -l')" = 0 ] || not "something is left"
   [ $good = 0 ] && word=OK || { word=WRONG; fails=$((fails + 1)); }
-  echo "$word | $n | $how | $(awk "BEGIN { printf \"%.1f\", $at - ${left:-$at} }") s after it left | $said | $inside confirmed since it left | answers again $took s after the server | before: $was | tables $whole${why:+ | $why}"
+  echo "$word | $n | $how | $(awk "BEGIN { printf \"%.1f\", $at - ${left:-$at} }") s after it left | $said | answers again $took s after the server | before: $was | tables $whole${why:+ | $why}"
   on "sudo journalctl -b -u 'ferry-visit-*' --no-pager -o cat | grep -vE 'Consumed|Deactivated'" | tail -${LINES_SAID:-6} | sed 's/^/  said: /' | cut -c1-260
 done
 echo "POWER done, $fails wrong of $n"; [ $fails = 0 ]

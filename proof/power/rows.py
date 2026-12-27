@@ -1,6 +1,7 @@
 """rows.py write HOST PORT FILE CLIENTS ROUND: clients of a Postgres that write one row after the other, each safe on the disk before
 it is confirmed, and note every confirmed one in FILE. They end when the server is gone, or when FILE.enough is there.
-rows.py check HOST PORT FILE: every row that was ever noted there has to be in the database. Says how many, and how many are not."""
+rows.py check HOST PORT FILE [LEFT [HOME]]: which of the rows that were noted there are not in the database. LEFT and HOME are when the
+machine went into the tab and came home. Ends with 1 when a row is lost that a visit answers for, with 2 when only others are."""
 import os, sys, threading, time
 import psycopg2
 
@@ -10,12 +11,17 @@ def connect(patience=5):
     c.autocommit = True
     return c
 if what == 'check':
-    noted = [tuple(map(int, line.split()[:3])) for line in open(path)]
+    # Rows of earlier rounds that were found lost then are not counted again.
+    left, home = (float(x or 0) for x in (sys.argv[5:] + ['', ''])[:2]); seen = path + '.lost'
+    known = {tuple(map(int, line.split())) for line in open(seen)} if os.path.exists(seen) else set()
+    noted = {tuple(map(int, line.split()[:3])): float(line.split()[3]) for line in open(path)}
     c = connect().cursor(); c.execute('select round, client, n from kept'); there = set(c.fetchall())
-    lost = [row for row in noted if row not in there]
-    more = len(there) - len(set(noted) & there); last = max((r for r, _, _ in noted), default=0)
-    print(f"{len(noted)} rows were confirmed, {sum(r == last for r, _, _ in noted)} of them in this round; {len(lost)} are lost{': ' + str(lost[:3]) if lost else ''}; {more} more are there")
-    sys.exit(bool(lost))
+    lost = {row: at for row, at in noted.items() if row not in there and row not in known}; open(seen, 'a').writelines('%d %d %d\n' % row for row in lost)
+    last = max((r for r, _, _ in noted), default=0); tab = [row for row, at in noted.items() if row[0] == last and left and at > left and not (home and at > home)]
+    # Once a row was confirmed from the tab, it and all before it are safe. What virtax had alone, before or after, is its own.
+    safe = {row for row, at in lost.items() if tab and not (home and at > home)}
+    print(f"{sum(r == last for r, _, _ in noted)} rows confirmed, {len(tab)} of them from the tab; lost of what the visit answers for: {len(safe)}{' ' + str(sorted(safe)[:3]) if safe else ''}, of what virtax had alone: {len(lost) - len(safe)}; {len(there - set(noted))} more are there")
+    sys.exit(1 if safe else 2 if lost else 0)
 clients, number = int(sys.argv[5]), int(sys.argv[6])
 connect().cursor().execute('create table if not exists kept (round int, client int, n int, filler text, primary key (round, client, n))')
 out, lock = open(path, 'a', buffering=1), threading.Lock()

@@ -694,6 +694,10 @@ async fn comes_home(
     let mut place = place(&held, visit).await?;
     tokio::task::block_in_place(|| place.fill(shadow, visit.disturbed))?;
     say::step("its place is filled");
+    // virtax takes a flush for done once its storage server has the write, and a power cut may take that. What was confirmed on
+    // the visit was safe, and stays so: it is on the disk before ferry gives its own copy up. Most of it now, while the machine
+    // still runs in the tab, and the little that is left when it is held still.
+    tokio::task::block_in_place(written_out);
     trial::at("home-filled", &line);
     let mut last = since;
     if let Some((tab, heard)) = calls {
@@ -721,6 +725,8 @@ async fn comes_home(
     let state = shadow.state()?;
     let empty = fits(&state)?;
     place.close().await?;
+    tokio::task::block_in_place(written_out);
+    say::step("its disks are safe");
     let assets = (!visit.assets.is_empty()).then(|| (visit.assets.clone(), assets_file(&visit.assets)));
     // Nobody ran it meanwhile, and the world's time went on.
     let state = on_time(visit, shadow, &state::without(&state, &empty)?, SETTLING)?;
@@ -796,6 +802,7 @@ async fn ended(visit: &mut Visit, client: &Client, shadow: &Shadow, follows: &mu
     tokio::task::block_in_place(|| place.fill(shadow, visit.disturbed))?;
     trial::at("home-filled", &visit.line());
     place.close().await?;
+    tokio::task::block_in_place(written_out);
     stopped(client, &id).await?;
     drop(dock);
     let line = visit.line();
