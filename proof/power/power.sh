@@ -21,7 +21,8 @@ there 'vx version'; port=$(there 'cd ferry; net=$(vx --json network create --nam
 wait_for ${FIRST:-300} answers || { echo "Postgres does not answer at port $port"; there 'vx machine list; m=$(vx --json machine list | jq -r "[.. | objects | select(.phase?) | .id][0]"); vx machine exec $m -- sh -c "tail -5 /var/log/pg.log; ls /dev/shm; cat /proc/uptime"; vx --json port list'; on "ip -br addr; timeout 5 bash -c 'exec 3<> /dev/tcp/$address/$port' && echo 'open from the server itself'; sudo timeout 8 tcpdump -ni any port $port -c 20 & sleep 1; wait" & sleep 3; answers; ip -br addr; ip route; sudo iptables -S FORWARD | head; wait; exit 1; }; s "Postgres answers at port $port"
 # What was only just installed is on the disk before anything is tried, in the machine as well: Postgres's image writes who may
 # connect into a file and does not flush it. A power cut soon after takes that away, with ferry or without.
-there 'vx machine exec $(vx --json machine list | jq -r "[.. | objects | select(.name? == \"shop\") | .id][0]") -- sync'; on sync
+there 'vx machine exec $(vx --json machine list | jq -r "[.. | objects | select(.name? == \"shop\") | .id][0]") -- sync'; on 'echo -e "kernel.sysrq=1\nkernel.printk=8 4 1 7" | sudo tee /etc/sysctl.d/99-says.conf > /dev/null; sync'
+echo "  crashes in the machine before anything is tried: $(there 'vx machine exec $(vx --json machine list | jq -r "[.. | objects | select(.name? == \"shop\") | .id][0]") -- sh -c "dmesg | grep -cE \"segfault|general protection|invalid opcode|BUG|Oops\""' | tail -1)"
 plain=; if [[ " $* " = *" alone "* ]]; then
   on 'sudo apt-get install -y -qq postgresql > /dev/null 2>&1; d=$(ls -d /etc/postgresql/*/main); echo "listen_addresses = '"'*'"'" | sudo tee -a $d/postgresql.conf > /dev/null; echo "host all all 198.51.100.0/24 trust" | sudo tee -a $d/pg_hba.conf > /dev/null; sudo systemctl restart postgresql; sudo -u postgres createdb bench; sync'
   plain=5432; [ "$(psql -h $address -p $plain -U postgres bench -Atc 'show fsync' 2>&1)" = on ] || { echo "the plain Postgres is not there"; exit 1; }; : > "$notes.plain"
@@ -53,6 +54,7 @@ n=0; for how in "$@"; do
   [ "$(there 'ls -d /var/lib/ferry/visits/*/ 2> /dev/null | wc -l')" = 0 ] || not "something is left"
   [ $good = 0 ] && word=OK || { word=WRONG; fails=$((fails + 1)); }
   echo "$word | $n | $how | $(awk "BEGIN { printf \"%.1f\", $at - ${left:-$at} }") s after it left | $said | answers again $took s after the server | before: $was | tables $whole${why:+ | $why}"
+  [ $how != away ] || [ "$inside" -gt 0 ] || tail -25 "$vm/tab" | cut -c1-300 | sed "s/^/  the tab: /"
   [ -z "${steps:-}" ] || sed 's/^/  before the cut: /' <<< "$steps"; steps=; sed 's/^/  clients: /' "$vm/clients" | sort | uniq -c | head -3
   on "sudo journalctl -b -u 'ferry-visit-*' --no-pager -o cat | grep -vE 'Consumed|Deactivated'" | tail -${LINES_SAID:-6} | sed 's/^/  said: /' | cut -c1-260
 done

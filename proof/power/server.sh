@@ -21,11 +21,28 @@ make_server() {
   sudo ip tuntap add $card mode tap user "$USER"; sudo ip link set $card master out0 up
 }
 power_on() {
+  # The kernel lets go of the line a moment after the program that had it is gone. Started too soon, the new one ends at once.
+  for _ in $(seq 100); do [ "$(cat "/sys/class/net/$card/carrier" 2> /dev/null)" = 1 ] || break; sleep .1; done
   rm -f "$vm/nbd" "$vm"/*.pid; nbdkit -U "$vm/nbd" -P "$vm/nbdkit.pid" --filter=cache file "$vm/disk" cache=writeback
-  qemu-system-x86_64 -enable-kvm -cpu host -smp 3 -m "${MEMORY:-9G}" -display none -serial "file:$vm/console" -pidfile "$vm/qemu.pid" -daemonize \
+  for _ in $(seq 20); do qemu-system-x86_64 -enable-kvm -cpu host -smp 3 -m "${MEMORY:-9G}" -display none -serial "file:$vm/console" -pidfile "$vm/qemu.pid" -monitor "unix:$vm/monitor,server=on,wait=off" -daemonize \
     -drive "file=nbd:unix:$vm/nbd,format=raw,if=virtio,cache=none" -drive "file=$vm/seed,format=raw,if=virtio" -device virtio-rng-pci \
-    -netdev tap,id=line,ifname=$card,script=no,downscript=no -device virtio-net-pci,netdev=line,csum=off,guest_csum=off,gso=off,host_tso4=off,host_tso6=off,host_ecn=off,host_ufo=off,guest_tso4=off,guest_tso6=off,guest_ecn=off,guest_ufo=off,mac=52:54:00:00:00:0${address##*.}
-  for _ in $(seq 90); do on true && return; sleep 1; done; echo "the server does not come up"; tail -20 "$vm/console"; return 1
+    -netdev tap,id=line,ifname=$card,script=no,downscript=no -device virtio-net-pci,netdev=line,csum=off,guest_csum=off,gso=off,host_tso4=off,host_tso6=off,host_ecn=off,host_ufo=off,guest_tso4=off,guest_tso6=off,guest_ecn=off,guest_ufo=off,mac=52:54:00:00:00:0${address##*.} 2> "$vm/qemu.says" && break; sleep .5; done; [ -e "$vm/qemu.pid" ] || { echo "the virtual server is not started: $(cat "$vm/qemu.says")"; return 1; }
+  for _ in $(seq 90); do on true && return; sleep 1; done; echo "the server does not come up"; what_it_does; return 1
+}
+ask() { python3 -c 'import socket,sys,time
+s=socket.socket(socket.AF_UNIX); s.connect(sys.argv[1]); s.settimeout(2)
+for word in sys.argv[2:]:
+    s.sendall(word.encode()+b"\n"); time.sleep(1)
+    try: print(s.recv(1<<20).decode(errors="replace"))
+    except TimeoutError: pass' "$vm/monitor" "$@"; }
+# What a server does that says nothing: whether it answers at all, where its processors are, what its kernel says, and, started
+# once more, what it had written down before.
+what_it_does() {
+  echo "--- ping"; ping -c 3 -W 2 "$address" | tail -3; echo "--- its processors here"; top -b -H -n 1 -p "$(cat "$vm/qemu.pid")" | tail -n +7 | head -8; dmesg 2> /dev/null | tail -5; sudo dmesg | tail -5
+  echo "--- its state"; ask 'info status' 'info registers -a' 'info registers -a' | grep -aE 'status|CPU#|RIP|HLT' | cut -c1-160; local size; size=$(stat -c %s "$vm/console"); ask 'sendkey alt-sysrq-l' 'sendkey alt-sysrq-w' 'sendkey alt-sysrq-m' > /dev/null; sleep 5
+  echo "--- its console before"; head -c "$size" "$vm/console" | tail -25 | cut -c1-200; echo "--- what its kernel says when asked"; tail -c +"$size" "$vm/console" | cut -c1-200 | head -150
+  sleep 20; kill -9 "$(cat "$vm/qemu.pid")"; sleep 1; kill "$(cat "$vm/nbdkit.pid")"; while pgrep -f "nbdkit -U $vm/" > /dev/null; do sleep .1; done; cp "$vm/console" "$vm/console.before"
+  [ -z "${ONCE:-}" ] || return; ONCE=1 power_on || return; echo "--- the start before, as it wrote it down"; on "sudo journalctl -b -1 --no-pager -o short-monotonic | grep -vE 'snapd|cloud-init|audit' | tail -120" | cut -c1-260
 }
 # Its card leaves nothing to the other end, such as a checksum, as a card with a cable does not.
 # Both at the same moment, with what they hold in their memory.
