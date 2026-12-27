@@ -35,7 +35,7 @@ for n in $(seq "$times"); do
     echo "MOVES | $kind | $cpu to $there | $(ping -c 5 -i .2 10.99.0.2 | sed -n 's/.*= [0-9.]*\/\([0-9.]*\)\/.*/\1/p') ms apart | held still for ${held:-?} s | $(grep -oE '[0-9]+ broke|longest wait [0-9.]+ s' /tmp/talked | paste -sd' ' -) | $([ $kind != load ] || tail -1 /tmp/db)"
     ferry moves --end $name > /dev/null 2>&1; keep; tell ended$n; gone $name; heard 10.99.0.2 cleaned$n > /dev/null
   else
-    receives code$n; heard 10.99.0.1 over$n > /dev/null; m=$(which $name); echo "guest and host: $(timeout 20 vx machine exec "$m" -- date +%s.%N | cut -c1-14) $(date +%s.%N | cut -c1-14)"
+    receives code$n; heard 10.99.0.1 over$n > /dev/null; ferry moves | sed -n "s/^  the handover here/THERE | $name/p"; m=$(which $name); echo "guest and host: $(timeout 20 vx machine exec "$m" -- date +%s.%N | cut -c1-14) $(date +%s.%N | cut -c1-14)"
     [ $kind != load ] || vx machine exec "$m" -- bash -c "$(cat ../check-postgres.sh)" 2>&1 | sed 's/^/db inside: /' | tee /tmp/inside
     [ $kind != load ] || { for w in 'sums agree' 'clients at work: 8' 'tables and indexes whole' 'bad words in the log: 0'; do must grep -q "$w" /tmp/inside; done; }
     [ -z "${proved:-}" ] || must [ "$(sudo sh -c "grep -l 'proved: the memory and 1 disk came byte for byte' /var/lib/ferry/moves/*.log" | wc -l)" = "$n" ]
