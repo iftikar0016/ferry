@@ -1,6 +1,6 @@
 # ferry move between two clusters on two computers, with a real line over the internet between them (proof/move/move.sh).
 name: move
-on: { workflow_dispatch: null, push: { branches: [move-test] } }
+on: { workflow_dispatch: }
 permissions: { contents: read, actions: read }
 env: { CARGO_TERM_COLOR: never }
 jobs:

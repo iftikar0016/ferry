@@ -21,8 +21,9 @@ end = time.time() + 900; there = None
 while time.time() < end and not there:
     s.sendto(b'\0', ('8.8.8.8', 9)) # keeps the translation alive
     seen('stun.l.google.com:19302')
-    r = subprocess.run(['gh', 'run', 'download', run, '-n', f'meet-{other}', '-D', f'/tmp/meet-{other}'], capture_output=True, text=True)
-    if r.returncode == 0: there = json.load(open(f'/tmp/meet-{other}/{other}.json'))
+    # A call that hangs is asked again: it must not cost the whole test.
+    r = subprocess.run(['timeout', '30', 'gh', 'run', 'download', run, '-n', f'meet-{other}', '-D', f'/tmp/meet-{other}'], capture_output=True, text=True)
+    if os.path.exists(f'/tmp/meet-{other}/{other}.json') and r.returncode == 0: there = json.load(open(f'/tmp/meet-{other}/{other}.json'))
     else: time.sleep(4)
 if not there: sys.exit('the other never came')
 to = tuple(there['at']); print('the other is seen as', to, flush=True); got = False; s.settimeout(.2); end = time.time() + 90; since = None
