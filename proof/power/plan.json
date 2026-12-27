@@ -1,1 +1,13 @@
-{"built":"none","all":[{"name":"again","run":"proof/workers/again.sh"}]}
+{
+ "built": "none",
+ "all": [
+  {
+   "name": "again",
+   "run": "proof/workers/again.sh"
+  },
+  {
+   "name": "alone",
+   "run": "FIRST=150 proof/power/power.sh alone alone"
+  }
+ ]
+}

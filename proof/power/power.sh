@@ -14,10 +14,10 @@ answers() { PGCONNECT_TIMEOUT=3 psql -h $address -p "$port" -U postgres bench -A
 is() { [ "$(phase)" = "$1" ]; }
 none_away() { ferry_ visits | grep -q '^No machine'; }
 s "a server is made"; make_server; sudo apt-get install -y -qq python3-psycopg2 postgresql-client jq > "$vm/apt" 2>&1 || { tail -5 "$vm/apt"; exit 1; }; power_on || exit 1
-tar -C "$root" -cf - proof | on 'mkdir -p ferry && tar -C ferry -xf -'; on 'sudo apt-get update -qq; sudo apt-get install -y -qq jq > /dev/null 2>&1; cd ferry && proof/cluster.sh latest > /tmp/cluster 2>&1; tail -2 /tmp/cluster'
+tar -C "$root" -cf - proof install.sh | on 'mkdir -p ferry && tar -C ferry -xf -'; on 'sudo apt-get update -qq; sudo apt-get install -y -qq jq > /dev/null 2>&1; cd ferry && proof/cluster.sh latest > /tmp/cluster 2>&1; tail -2 /tmp/cluster'
 (cd /tmp/ferry && sha256sum ferry.tar.gz > SHA256SUMS); tar -C /tmp/ferry -cf - ferry.tar.gz SHA256SUMS | on 'mkdir -p from && tar -C from -xf -'; on 'sudo env FERRY_FROM=file://$HOME/from sh < ~/ferry/install.sh' 2>&1 | tail -1
 there 'vx version'; port=$(there 'cd ferry; net=$(vx --json network create --name visits | jq -r .id); disk=$(vx --json disk from-image docker.io/library/postgres:17 --name db | jq -r .id); vx disk wait $disk > /dev/null; m=$(vx --json machine create $disk --name shop --memory 1G --net eth0=$net -- bash -c "$(cat proof/postgres-small.sh)" | jq -r .id); vx machine wait $m running > /dev/null; p=$(vx --json port allocate ports tcp); vx port route $(jq -r .id <<< "$p") --to $m:eth0:5432 > /dev/null; jq -r .port <<< "$p"' | tail -1)
-wait_for 300 answers || { echo "Postgres does not answer at port $port"; there 'vx machine list'; exit 1; }; s "Postgres answers at port $port"
+wait_for ${FIRST:-300} answers || { echo "Postgres does not answer at port $port"; there 'vx machine list; m=$(vx --json machine list | jq -r "[.. | objects | select(.phase?) | .id][0]"); vx machine exec $m -- sh -c "tail -5 /var/log/pg.log; ls /dev/shm; cat /proc/uptime"; vx --json port list'; on "ip -br addr; timeout 5 bash -c 'exec 3<> /dev/tcp/$address/$port' && echo 'open from the server itself'; sudo timeout 8 tcpdump -ni any port $port -c 20 & sleep 1; wait" & sleep 3; answers; ip -br addr; ip route; sudo iptables -S FORWARD | head; wait; exit 1; }; s "Postgres answers at port $port"
 # What was only just installed is on the disk before anything is tried.
 on sync
 n=0; for how in "$@"; do

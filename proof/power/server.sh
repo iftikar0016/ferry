@@ -22,8 +22,9 @@ power_on() {
   rm -f "$vm/nbd" "$vm"/*.pid; nbdkit -U "$vm/nbd" -P "$vm/nbdkit.pid" --filter=cache file "$vm/disk" cache=writeback
   qemu-system-x86_64 -enable-kvm -cpu host -smp 3 -m "${MEMORY:-9G}" -display none -serial "file:$vm/console" -pidfile "$vm/qemu.pid" -daemonize \
     -drive "file=nbd:unix:$vm/nbd,format=raw,if=virtio,cache=none" -drive "file=$vm/seed,format=raw,if=virtio" -device virtio-rng-pci \
-    -netdev tap,id=line,ifname=$card,script=no,downscript=no -device virtio-net-pci,netdev=line,mac=52:54:00:00:00:0${address##*.}
+    -netdev tap,id=line,ifname=$card,script=no,downscript=no -device virtio-net-pci,netdev=line,csum=off,guest_csum=off,gso=off,host_tso4=off,host_tso6=off,host_ecn=off,host_ufo=off,guest_tso4=off,guest_tso6=off,guest_ecn=off,guest_ufo=off,mac=52:54:00:00:00:0${address##*.}
   for _ in $(seq 90); do on true && return; sleep 1; done; echo "the server does not come up"; tail -20 "$vm/console"; return 1
 }
+# Its card leaves nothing to the other end, such as a checksum, as a card with a cable does not.
 # Both at the same moment, with what they hold in their memory.
 cut_power() { kill -9 "$(cat "$vm/qemu.pid")" "$(cat "$vm/nbdkit.pid")"; while pgrep -f "nbdkit -U $vm/|$vm/qemu.pid" > /dev/null; do sleep .05; done; }
