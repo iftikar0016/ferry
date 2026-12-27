@@ -12,6 +12,7 @@ use std::fs::{self, File};
 use std::io::ErrorKind;
 use std::os::unix::fs::FileExt as _;
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
 use anyhow::{Context as _, Result, bail, ensure};
 
@@ -25,6 +26,8 @@ const ENTRIES: usize = 32;
 const ENTRY: usize = 24;
 /// What is said when something of a log cannot be read any more. The move is given up then, and the machine stays.
 const GONE: &str = "a part of a disk's log was gone before it was read; try again";
+/// How long something that comes later may be there before what comes first.
+const JUST_NOW: Duration = Duration::from_millis(200);
 
 /// One write, in the order the machine made them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -296,20 +299,33 @@ impl Log {
         Ok(Some((head, holds)))
     }
 
+    /// The batch that comes next, and where it is, if all of it is there.
+    fn next(&mut self) -> Result<Option<(u64, Vec<u8>, Vec<u8>)>> {
+        // One that did not fit into this part begins the next.
+        for at in [self.at, (self.at / self.segment + 1) * self.segment + BLOCK] {
+            if let Some((head, holds)) = self.batch(at)? {
+                return Ok(Some((at, head, holds)));
+            }
+        }
+        Ok(None)
+    }
+
     fn more(&mut self, take: &mut impl FnMut(Written<'_>) -> Result<()>) -> Result<u64> {
         let mut bytes = 0;
         loop {
-            let mut at = self.at;
-            let mut batch = self.batch(at)?;
+            let mut batch = self.next()?;
             if batch.is_none() {
-                // One that did not fit into this part begins the next.
-                at = (self.at / self.segment + 1) * self.segment + BLOCK;
-                batch = self.batch(at)?;
+                if !self.has_gone_on()? {
+                    return Ok(bytes);
+                }
+                // The log goes on after what is not there. It may have come only just now, after it was looked for and before
+                // this was asked. So it is looked for again, for a moment: what is gone stays gone.
+                let since = Instant::now();
+                while batch.is_none() && since.elapsed() < JUST_NOW {
+                    batch = self.next()?;
+                }
             }
-            let Some((head, holds)) = batch else {
-                ensure!(!self.has_gone_on()?, "{GONE}");
-                return Ok(bytes);
-            };
+            let (at, head, holds) = batch.context(GONE)?;
             let mut from = 0;
             for write in writes(&head) {
                 let (sector, sectors, kind, _) = write?;
@@ -469,6 +485,31 @@ mod tests {
         kept.batch(20, BLOCK, 0, &[Written::Bytes(0, &[5; 512])]);
         assert_eq!(read(&mut follow, &mut disk), 32768 + 512);
         assert_eq!((disk[0], disk[512]), (5, 4));
+    }
+
+    #[test]
+    fn what_is_written_while_the_log_is_read_is_not_taken_for_gone() {
+        let kept = Kept::new("while");
+        let mut follow = captured(&kept, &[2]);
+        let (mut disk, mut bytes) = (vec![0; 65536], 0);
+        const BATCHES: u64 = 40_000;
+        std::thread::scope(|scope| {
+            let writes = scope.spawn(|| {
+                let mut at = BLOCK;
+                for sequence in 0..BATCHES {
+                    // One that does not fit into this part of the log begins the next.
+                    if at % SEGMENT + 3 * BLOCK > SEGMENT || at % SEGMENT == 0 {
+                        at = at.div_ceil(SEGMENT) * SEGMENT + BLOCK;
+                    }
+                    at = kept.batch(2, at, sequence, &[Written::Bytes(0, &[sequence as u8; 8192])]);
+                }
+            });
+            while !writes.is_finished() {
+                bytes += read(&mut follow, &mut disk);
+            }
+        });
+        bytes += read(&mut follow, &mut disk);
+        assert_eq!((bytes, disk[0]), (BATCHES * 8192, (BATCHES - 1) as u8));
     }
 
     #[test]

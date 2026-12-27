@@ -342,9 +342,14 @@ async fn goes(visit: &mut Visit, client: &Client, hub: &Hub, socket: Socket, sec
     let disks: Vec<_> = visit.disks.iter().map(|(name, size)| serde_json::json!({ "name": name, "size": size })).collect();
     tab.words(b'b', &serde_json::json!({ "name": visit.name, "memory": visit.memory, "assets": assets_size, "disks": disks, "session": session }));
 
-    let follows = tokio::task::block_in_place(|| rounds(client, &machine, &original, &tab, &shadow, &memory, aside, &heard, &visit.wish()))?;
-    trial::at("visit-sent", &visit.line());
-    let follows = still(visit, client, &machine, &original, &tab, &shadow, &memory, follows, &card, began).await;
+    let copied = tokio::task::block_in_place(|| rounds(client, &machine, &original, &tab, &shadow, &memory, aside, &heard, &visit.wish()));
+    let follows = match copied {
+        Ok(follows) => {
+            trial::at("visit-sent", &visit.line());
+            still(visit, client, &machine, &original, &tab, &shadow, &memory, follows, &card, began).await
+        }
+        Err(error) => Err(error),
+    };
     let result = match follows {
         Ok(follows) => away(visit, client, &tab, &shadow, &card, &heard, follows).await,
         Err(error) => {

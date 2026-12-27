@@ -317,6 +317,7 @@ Without learning at the push, the same three fetched 27, 36 and 44 MB in 94, 131
 - **The clock was off by half a second once:** the time the machine was held still was counted from when virtax was asked to hold it, and virtax had taken half a second for that.
 - **The test for the clock did not notice a clock that stood still.** Linux goes on from the time in its memory, and hides what the processor has not counted. The test now reads the processor's own count.
 - A review of the code found faults that no test had shown. Ferry could forget, for one, that a machine had switched itself off in the tab, when it was killed in that moment. They are fixed, and there are trials for that now.
+- **One visit in the last test before the release did not begin** ([run](https://github.com/iftikar0016/ferry/actions/runs/52107691108)): while the machine was copied over the far line, Ferry took a write that had only just arrived in a disk's log for one that was missing before it, and gave up. The machine ran on at home, and nobody noticed. `ferry move` could give up the same way since 0.4.0, and say "try again". A test with a fast writer shows it every time without the change, and never with it.
 - One kill trial took longer than the test waited. virtax lets about 6 s pass before it starts a machine whose monitor was killed.
 
 **Not tested:** other browsers than Chrome, a real home line, more than one visit at a time on one server, clusters with more than one worker (`ferry visit` refuses there), and a server that is switched off during a visit.
