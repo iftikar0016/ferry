@@ -15,9 +15,15 @@ pub const OLD: [&str; 10] =
 pub const NEW: [&str; 9] =
     ["new-offered", "new-made", "new-placed", "new-came", "new-settled", "new-ready", "new-told", "new-resumed", "new-runs"];
 
+/// The steps of a visit, in their order.
+pub const VISIT: [&str; 13] = [
+    "visit-copied", "visit-paused", "visit-away", "visit-runs", "visit-stays", "home-stopped", "home-held", "home-filled", "home-settled",
+    "home-home", "home-resumed", "home-over", "home-last",
+];
+
 /// The move has come to `step`.
 pub fn at(step: &str, line: &Line) {
-    debug_assert!(OLD.contains(&step) || NEW.contains(&step));
+    debug_assert!(OLD.contains(&step) || NEW.contains(&step) || VISIT.contains(&step));
     let Some(file) = std::env::var_os("FERRY_TRIAL") else { return };
     let Ok(said) = std::fs::read_to_string(&file) else { return };
     let mut words = said.split_whitespace();

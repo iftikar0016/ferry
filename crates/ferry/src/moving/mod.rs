@@ -5,9 +5,9 @@
 //! from what it had written down (`record`).
 
 mod new;
-mod old;
-mod record;
-mod trial;
+pub(crate) mod old;
+pub(crate) mod record;
+pub(crate) mod trial;
 mod wire;
 
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
@@ -113,7 +113,7 @@ impl FromStr for Invitation {
 }
 
 /// The name virtax gives the port of the card `net` of the machine `id` on this worker.
-fn port_of(id: &str, net: &str) -> Result<String> {
+pub(crate) fn port_of(id: &str, net: &str) -> Result<String> {
     let mut prefix = "vx".to_owned();
     for process in std::fs::read_dir("/proc")?.flatten() {
         let Ok(line) = std::fs::read(process.path().join("cmdline")) else { continue };
@@ -150,14 +150,14 @@ fn within(range: &str, address: Ipv4Addr) -> bool {
     read().unwrap_or(false)
 }
 
-fn random() -> Result<u64> {
+pub(crate) fn random() -> Result<u64> {
     let mut bytes = [0; 8];
     std::io::Read::read_exact(&mut std::fs::File::open("/dev/urandom")?, &mut bytes)?;
     // 0 says that there is none.
     Ok(u64::from_le_bytes(bytes) | 1)
 }
 
-fn from_environment(name: &str) -> Result<String> {
+pub(crate) fn from_environment(name: &str) -> Result<String> {
     std::env::var(name).with_context(|| format!("set {name}: ferry asks the cluster's API"))
 }
 
@@ -270,7 +270,7 @@ fn unit_file(number: u32) -> PathBuf {
     PathBuf::from("/etc/systemd/system").join(format!("{}.service", unit(number)))
 }
 
-fn systemd(words: &[&str]) -> Result<()> {
+pub(crate) fn systemd(words: &[&str]) -> Result<()> {
     let done = Command::new("systemctl").args(words).output();
     let done = done.context("systemctl does not start, and a move needs systemd to go on when ferry is killed")?;
     ensure!(done.status.success(), "systemctl {}: {}", words.join(" "), String::from_utf8_lossy(&done.stderr).trim());
@@ -383,12 +383,12 @@ async fn follow(number: u32) -> Result<()> {
 }
 
 /// The label of what ferry makes in a cluster for the move `number`.
-fn label(number: u32) -> String {
+pub(crate) fn label(number: u32) -> String {
     format!("move-{number:08x}")
 }
 
 /// Removes everything that ferry has made in the cluster for a move, also what a ferry that was killed did not write down.
-async fn tidy(client: &Client, number: u32) -> Result<()> {
+pub(crate) async fn tidy(client: &Client, number: u32) -> Result<()> {
     let ours = |labels: &std::collections::BTreeMap<String, String>| labels.get("ferry") == Some(&label(number));
     let mut traces = Traces::new(client);
     for machine in client.machines().list().await?.iter().filter(|one| ours(&one.labels)) {

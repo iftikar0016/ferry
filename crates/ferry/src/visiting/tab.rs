@@ -1,0 +1,253 @@
+//! The line to the tab a machine is in, and the rounds that come over it.
+
+use std::collections::BTreeSet;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, Instant};
+
+use anyhow::{Context as _, Result, bail, ensure};
+use ferry_bill::Key;
+use ferry_bill::channel::{Channel, FRESH};
+use serde::Serialize;
+
+use super::LOST;
+use super::card::Card;
+use super::shadow::Shadow;
+use super::web::Socket;
+
+/// The largest message of a tab.
+const MOST: usize = 256 << 20;
+/// How much may be on its way to the tab before more of the machine is sent, and before frames for it are lost.
+const WINDOW: u64 = 16 << 20;
+const FRAMES: u64 = 8 << 20;
+
+pub fn locked<T>(of: &Mutex<T>) -> MutexGuard<'_, T> {
+    of.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// What the tab has done, for whoever waits for it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Heard {
+    /// The first round is here: the machine runs there.
+    Runs,
+    /// The last round is here, and it runs there no more. It has switched itself off where that is true.
+    Last(bool),
+    /// Somebody there wants it to go home.
+    Home,
+    Gone(String),
+}
+
+/// What only one thread may do at a time: take a round, or decide that no more are taken.
+pub struct Rounds {
+    /// Rounds count, and what the machine says in them goes out.
+    open: bool,
+    pub number: u32,
+    pub told: u64,
+    pub largest: u64,
+    /// What has changed since the machine's place at home was filled.
+    pub since: Option<(BTreeSet<u32>, BTreeSet<(u32, u32)>)>,
+}
+
+/// The tab, as this server sees it.
+pub struct Tab {
+    says: Mutex<Option<(Channel, Sender<Vec<u8>>)>>,
+    key: Key,
+    /// Bytes that were given to the line, and how many of them it has taken.
+    given: AtomicU64,
+    taken: Arc<AtomicU64>,
+    /// Messages with parts of the machine that were sent, and laid.
+    laid: AtomicU64,
+    parts: AtomicU64,
+    pub rounds: Mutex<Rounds>,
+    ended: AtomicBool,
+}
+
+impl Tab {
+    /// Opens the line with whoever came, if they have the link's key. Answers what the tab does from then on.
+    pub fn meets(mut socket: Socket, secret: &Key) -> Result<(Arc<Self>, Socket, Channel)> {
+        socket.patience(LOST)?;
+        let theirs = socket.next()?.context("nobody is there")?;
+        let theirs: [u8; FRESH] = theirs.try_into().ok().context("this is not the page of a visit")?;
+        let mut ours = [0; FRESH];
+        std::io::Read::read_exact(&mut std::fs::File::open("/dev/urandom")?, &mut ours)?;
+        let mut sends = socket.sends()?;
+        sends.say(&ours)?;
+        let mut hears = Channel::new(secret, ours, theirs, true);
+        let hello = hears.open(&socket.next()?.context("nobody is there")?, 1000).context("somebody came without the link's key")?;
+        ensure!(hello.first() == Some(&b'h'), "this is not the page of a visit");
+        let says = Channel::new(secret, ours, theirs, true);
+        let key = says.key().clone();
+        let (give, take) = channel::<Vec<u8>>();
+        let taken = Arc::new(AtomicU64::new(0));
+        std::thread::spawn({
+            let taken = Arc::clone(&taken);
+            move || {
+                for message in take {
+                    if sends.say(&message).is_err() {
+                        return;
+                    }
+                    taken.fetch_add(message.len() as u64, Ordering::Release);
+                }
+            }
+        });
+        let rounds = Rounds { open: false, number: 0, told: 0, largest: 0, since: None };
+        let tab = Self {
+            says: Mutex::new(Some((says, give))),
+            key,
+            given: AtomicU64::new(0),
+            taken,
+            laid: AtomicU64::new(0),
+            parts: AtomicU64::new(0),
+            rounds: Mutex::new(rounds),
+            ended: AtomicBool::new(false),
+        };
+        Ok((Arc::new(tab), socket, hears))
+    }
+
+    pub fn key(&self) -> &Key {
+        &self.key
+    }
+
+    /// Hands the tab a message, which goes out in its turn.
+    pub fn say(&self, kind: u8, parts: &[&[u8]]) {
+        let mut plain = vec![kind];
+        parts.iter().for_each(|part| plain.extend_from_slice(part));
+        if let Some((channel, give)) = &mut *locked(&self.says) {
+            let sealed = channel.seal(&plain);
+            self.given.fetch_add(sealed.len() as u64, Ordering::Release);
+            let _ = give.send(sealed);
+        }
+    }
+
+    pub fn words(&self, kind: u8, words: &impl Serialize) {
+        self.say(kind, &[&serde_json::to_vec(words).unwrap_or_default()]);
+    }
+
+    /// Bytes that the line has not taken yet.
+    fn waits(&self) -> u64 {
+        self.given.load(Ordering::Acquire) - self.taken.load(Ordering::Acquire).min(self.given.load(Ordering::Acquire))
+    }
+
+    /// A frame for the machine. When too many wait it is lost, as on any line that is full.
+    pub fn frame(&self, frame: &[u8]) {
+        if self.waits() < FRAMES {
+            self.say(b'f', &[&(frame.len() as u32).to_le_bytes(), frame]);
+        }
+    }
+
+    /// Pages of the machine's memory, of which the tab lays each before it asks for much more.
+    pub fn memory(&self, pages: &[(u32, Option<&[u8]>)]) -> Result<()> {
+        let mut head = (pages.len() as u32).to_le_bytes().to_vec();
+        head.extend(pages.iter().flat_map(|(page, holds)| (page | u32::from(holds.is_none()) << 31).to_le_bytes()));
+        let holds: Vec<&[u8]> = std::iter::once(&head[..]).chain(pages.iter().filter_map(|(_, holds)| *holds)).collect();
+        self.parts.fetch_add(1, Ordering::Release);
+        self.say(b'm', &holds);
+        self.laid_but(WINDOW / (1 << 20))
+    }
+
+    /// Waits until the tab has laid all parts of the machine but so many.
+    pub fn laid_but(&self, left: u64) -> Result<()> {
+        while self.parts.load(Ordering::Acquire) > self.laid.load(Ordering::Acquire) + left {
+            ensure!(!self.ended.load(Ordering::Acquire), "the tab is gone");
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        Ok(())
+    }
+
+    /// Reads what the tab says, in a thread of its own, until it is gone. A round that has come whole is laid, and only then
+    /// does the world hear what the machine said in it.
+    pub fn listens(self: &Arc<Self>, mut socket: Socket, mut hears: Channel, shadow: Arc<Shadow>, card: Arc<Card>) -> Receiver<Heard> {
+        let (tell, heard) = channel();
+        let tab = Arc::clone(self);
+        std::thread::spawn(move || {
+            let why = loop {
+                let message = match socket.next() {
+                    Ok(Some(sealed)) => match hears.open(&sealed, MOST) {
+                        Ok(message) => message,
+                        Err(error) => break error.to_string(),
+                    },
+                    Ok(None) => break "the tab was closed".to_owned(),
+                    Err(_) => break format!("the tab said nothing for {} s, or its line was cut", LOST.as_secs()),
+                };
+                let done = match message.split_first() {
+                    Some((b'a', _)) => Ok(tab.laid.fetch_add(1, Ordering::Release)).map(|_| None),
+                    Some((b'r', round)) => tab.round(round, &shadow, &card),
+                    Some((b'h', _)) => Ok(Some(Heard::Home)),
+                    _ => Ok(None),
+                };
+                match done {
+                    Ok(Some(heard)) => drop(tell.send(heard)),
+                    Ok(None) => {}
+                    Err(error) => break format!("the tab said something that is wrong: {error:#}"),
+                }
+            };
+            tab.ended.store(true, Ordering::Release);
+            socket.close();
+            let _ = tell.send(Heard::Gone(why));
+        });
+        heard
+    }
+
+    fn round(&self, message: &[u8], shadow: &Shadow, card: &Card) -> Result<Option<Heard>> {
+        let number = u32::from_le_bytes(message.get(..4).context("a round without a number")?.try_into()?);
+        let (how, size) = (message.get(4).copied(), message.get(5..9).context("a round without a size")?);
+        let (changes, mut frames) =
+            message[9..].split_at_checked(u32::from_le_bytes(size.try_into()?) as usize).context("a round that is cut")?;
+        let mut rounds = locked(&self.rounds);
+        // Once the machine goes on at home, nothing it does here counts, and nobody hears it.
+        if !rounds.open {
+            return Ok(None);
+        }
+        ensure!(number == rounds.number + 1, "round {number} came after round {}", rounds.number);
+        shadow.round(changes)?;
+        rounds.number = number;
+        rounds.told += message.len() as u64;
+        rounds.largest = rounds.largest.max(message.len() as u64);
+        if let Some((pages, blocks)) = &mut rounds.since {
+            let (more_pages, more_blocks) = Shadow::touched(changes)?;
+            pages.extend(more_pages);
+            blocks.extend(more_blocks);
+        }
+        while let Some((size, rest)) = frames.split_first_chunk::<4>() {
+            let (frame, rest) = rest.split_at_checked(u32::from_le_bytes(*size) as usize).context("an answer that is cut")?;
+            card.send(frame);
+            frames = rest;
+        }
+        self.say(b'k', &[&number.to_le_bytes()]);
+        Ok(match how {
+            Some(1) => Some(Heard::Last(false)),
+            Some(2) => Some(Heard::Last(true)),
+            _ if number == 1 => Some(Heard::Runs),
+            _ => None,
+        })
+    }
+
+    /// From now on its rounds count.
+    pub fn opens(&self) {
+        locked(&self.rounds).open = true;
+    }
+
+    /// From now on nothing it says counts any more. A round that is being laid is finished first.
+    pub fn ends(&self) {
+        locked(&self.rounds).open = false;
+    }
+
+    /// Says the last thing, and waits a moment for it to go out.
+    pub fn leaves(&self, words: &impl Serialize) {
+        self.words(b'e', words);
+        let since = Instant::now();
+        while self.waits() > 0 && since.elapsed() < Duration::from_secs(1) && !self.ended.load(Ordering::Acquire) {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        *locked(&self.says) = None;
+    }
+}
+
+/// Waits for what the tab does next.
+pub fn next(heard: &Receiver<Heard>, patience: Duration) -> Result<Heard> {
+    match heard.recv_timeout(patience) {
+        Ok(heard) => Ok(heard),
+        Err(_) => bail!("the tab does not answer"),
+    }
+}

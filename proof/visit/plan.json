@@ -2,12 +2,16 @@
  "built": "here",
  "all": [
   {
-   "name": "lab-1",
-   "run": "proof/visit/lab.sh"
+   "name": "trips-1",
+   "run": "proof/visit/trips.sh 4 8 each"
   },
   {
-   "name": "lab-2",
-   "run": "proof/visit/lab.sh"
+   "name": "trips-2",
+   "run": "proof/visit/trips.sh 4 8 each"
+  },
+  {
+   "name": "trips-3",
+   "run": "proof/visit/trips.sh 4 8 each"
   }
  ]
 }

@@ -23,6 +23,10 @@ pub fn lay(store: &Store) -> Result<()> {
         let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
             continue;
         };
+        // A visit's page is of use only to the server that has the machine.
+        if name.starts_with("visit") {
+            continue;
+        }
         let bytes = std::fs::read(&path).with_context(|| format!("cannot read {}", path.display()))?;
         store.keep_page(name, &bytes)?;
     }

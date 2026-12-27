@@ -6,6 +6,7 @@
 #include <emscripten.h>
 
 #include <cstdlib>
+#include <cstring>
 #include <memory>
 #include <vector>
 
@@ -48,6 +49,13 @@ EMSCRIPTEN_KEEPALIVE bool ferry_part(double size, const char *name, u32 length) 
   every.push_back(parts.back().get());
   names.emplace_back(name, length);
   return true;
+}
+
+/// Lays a page of memory before the machine starts; zeros when there are no bytes.
+EMSCRIPTEN_KEEPALIVE void ferry_lay(u32 page, const u8 *bytes) {
+  u8 *at = every[0]->here(u64(page) * PAGE);
+  if (bytes) memcpy(at, bytes, PAGE);
+  else memset(at, 0, PAGE);
 }
 
 EMSCRIPTEN_KEEPALIVE void ferry_missing(u32 part, u32 piece) { parts[part]->miss(piece); }

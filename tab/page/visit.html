@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>A server on a visit</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path d='M2 9h12l-2 4H4zM5 4h6v4H5z' fill='%23ffb454'/></svg>">
+<link rel="stylesheet" href="page.css">
+<header>
+  <div>
+    <h1 id="name">Asking for the machine…</h1>
+    <p id="line">It runs on its server until all of it is here.</p>
+  </div>
+  <dl id="facts" hidden>
+    <div><dt>connections</dt><dd id="open">0</dd></div>
+    <div><dt>held still for</dt><dd id="held">…</dd></div>
+    <div><dt>speed</dt><dd id="speed">asleep</dd></div>
+    <div><dt>told to its server</dt><dd id="told">0</dd></div>
+  </dl>
+</header>
+<section id="about" hidden><p id="says"></p><div id="tries"><button id="home" type="button">Send it home</button></div></section>
+<main>
+  <nav id="tabs" role="tablist"></nav>
+  <section id="views"><div id="waits" class="alone" role="status"><p id="waiting">Opening the line…</p></div></section>
+</main>
+<footer>
+  <p><span>This is the machine itself, not a copy. Whoever talks to it talks to this tab. Close the tab, and it goes on at its server from the last thing this tab told it.</span>
+    <span id="by">Made with <a href="https://github.com/iftikar0016/ferry">Ferry</a>. Its processor is that of <a href="https://bochs.sourceforge.io">Bochs</a> (LGPL).</span></p>
+</footer>
+<noscript><p>This page runs a whole machine, and needs JavaScript for it.</p></noscript>
+<script type="module" src="visit.js"></script>
+</html>

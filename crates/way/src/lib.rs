@@ -139,7 +139,9 @@ impl Line {
         format!("ferry{:08x}", self.move_)
     }
 
-    fn tunnel(&self) -> String {
+    /// The name of the device that packets take on their way after the machine. A visit has one of its own by this name.
+    #[must_use]
+    pub fn tunnel(&self) -> String {
         format!("ferryt{:08x}", self.move_)
     }
 

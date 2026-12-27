@@ -101,7 +101,7 @@ fn file(number: u32) -> PathBuf {
 }
 
 /// Writes `bytes` so that after this returns they are on the disk, and before it returns the old ones still are.
-fn write(path: &Path, bytes: &[u8]) -> Result<()> {
+pub fn write(path: &Path, bytes: &[u8]) -> Result<()> {
     let within = path.parent().context("a file is in a folder")?;
     if !within.exists() {
         std::fs::DirBuilder::new().recursive(true).mode(0o700).create(within)?;

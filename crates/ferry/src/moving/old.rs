@@ -30,7 +30,7 @@ const ROUNDS: u32 = 60;
 
 /// What comes after a round.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Next {
+pub(crate) enum Next {
     Another,
     /// Another, with the machine's processors let run for less of the time: it writes faster than the line carries.
     Slower,
@@ -39,7 +39,7 @@ enum Next {
 }
 
 /// Decides that by how long this round took and the one before it.
-fn next(round: u32, before: Duration, now: Duration) -> Next {
+pub(crate) fn next(round: u32, before: Duration, now: Duration) -> Next {
     let shrinks = now < before.mul_f64(0.75);
     if now < SHORT || round >= ROUNDS || (now < ENOUGH && !shrinks) {
         Next::Last
@@ -185,7 +185,7 @@ async fn moves(record: &mut Record, client: &Client) -> Result<()> {
 
     let mut dock = Dock::open().await?;
     let mut traces = Traces::new(client);
-    let copied = copy(client, &machine, &here, &mut dock, &mut traces, record).await;
+    let copied = copy(client, &machine, &here, &mut dock, &mut traces, record.number).await;
     let result = async {
         let (point, held) = copied?;
         let mut follows = Vec::new();
@@ -367,7 +367,7 @@ async fn fingerprints(
     let mut all = vec![tokio::task::block_in_place(|| memory.fingerprint())?];
     let mut dock = Dock::open().await?;
     let mut traces = Traces::new(client);
-    let (_, held) = copy(client, machine, here, &mut dock, &mut traces, record).await?;
+    let (_, held) = copy(client, machine, here, &mut dock, &mut traces, record.number).await?;
     for (name, _) in follows {
         let volume = held.disks.iter().find(|(disk, _)| disk == name).with_context(|| format!("the copy has no disk {name}"))?;
         let mut disk = Storage::here()?.attach(&volume.1, name).await?;
@@ -383,7 +383,7 @@ async fn fingerprints(
 
 /// Whether the machine is as ferry left it: virtax's own moves ask the kernel for the pages it wrote as ferry does, and what
 /// one is told the other never hears. Such a move may also have been called off again since.
-async fn undisturbed(client: &Client, before: &Machine, phase: Phase) -> Result<()> {
+pub(crate) async fn undisturbed(client: &Client, before: &Machine, phase: Phase) -> Result<()> {
     let now = client.machine(&before.id).get().await?;
     ensure!(
         now.moving.is_none() && now.arriving.is_none() && now.on == before.on && now.called_off == before.called_off,
@@ -483,15 +483,15 @@ async fn sends_on(record: &mut Record, client: &Client) -> Result<()> {
 }
 
 /// Captures the machine and has the worker hand a copy of it to the dock, whose disks are as they were at that moment.
-async fn copy(
+pub(crate) async fn copy(
     client: &Client,
     machine: &Machine,
     here: &virtax::Worker,
     dock: &mut Dock,
     traces: &mut Traces,
-    record: &Record,
+    number: u32,
 ) -> Result<(virtax::Point, ferry_dock::Held)> {
-    let name = super::label(record.number);
+    let name = super::label(number);
     let point = client.machine(&machine.id).capture().name(&name).label("ferry", &name).await?;
     traces.point(&point.id);
     let point = cluster::kept(client, &point.id).await?;
@@ -722,15 +722,15 @@ fn write_sent(sends: &mut Sends, part: u8, write: Written<'_>) -> Result<u64> {
 }
 
 /// What is written to the disks while the machine is copied, read along and kept in a file.
-struct Aside {
+pub(crate) struct Aside {
     ended: Arc<AtomicBool>,
     reads: std::thread::JoinHandle<Result<(Follows, File)>>,
 }
 
-type Follows = Vec<(String, Follow)>;
+pub(crate) type Follows = Vec<(String, Follow)>;
 
 impl Aside {
-    fn begins(mut follows: Follows) -> Result<Self> {
+    pub(crate) fn begins(mut follows: Follows) -> Result<Self> {
         let ended = Arc::new(AtomicBool::new(false));
         let mut into = BufWriter::new(super::record::nameless()?);
         let reads = std::thread::spawn({
@@ -753,7 +753,7 @@ impl Aside {
     }
 
     /// Everything that was written until now, and what reads on from there.
-    fn end(self) -> Result<(Follows, File)> {
+    pub(crate) fn end(self) -> Result<(Follows, File)> {
         self.ended.store(true, Ordering::Release);
         self.reads.thread().unpark();
         self.reads.join().map_err(|_| anyhow!("a thread died"))?
@@ -773,7 +773,7 @@ fn keep(into: &mut impl Write, part: u8, write: Written<'_>) -> Result<()> {
 }
 
 /// Hands on what was kept, in its order.
-fn again(from: &mut File, take: &mut impl FnMut(u8, Written<'_>) -> Result<()>) -> Result<()> {
+pub(crate) fn again(from: &mut File, take: &mut impl FnMut(u8, Written<'_>) -> Result<()>) -> Result<()> {
     let end = from.metadata()?.len();
     let (mut from, mut at) = (BufReader::new(from), 0);
     while at < end {

@@ -46,6 +46,10 @@ enum Does {
     Receive(moving::Receive),
     /// Says which machines move from here and to here, and ends the forwarding of one that has moved
     Moves(moving::Moves),
+    /// Lets a machine itself go into a browser tab for a while: it keeps its address, and what is open to it goes on
+    Visit(visiting::Goes),
+    /// Says which machines are on a visit, and calls one home
+    Visits(visiting::Visits),
     /// Says what a link holds
     Look {
         /// The link
@@ -80,6 +84,8 @@ impl Does {
                 | Self::Move(_)
                 | Self::Receive(_)
                 | Self::Moves(_)
+                | Self::Visit(_)
+                | Self::Visits(_)
                 | Self::Fits { .. }
                 | Self::Processor
                 | Self::Uninstall(_)
@@ -100,9 +106,11 @@ fn main() -> ExitCode {
         }
         return ExitCode::FAILURE;
     }
-    if std::env::args_os().nth(1).is_some_and(|first| first == moving::SERVICE) {
+    let first = std::env::args_os().nth(1);
+    if first.as_ref().is_some_and(|first| first == moving::SERVICE || first == visiting::SERVICE) {
+        let does = if first.is_some_and(|first| first == moving::SERVICE) { moving::service } else { visiting::service };
         let number = std::env::args().nth(2).and_then(|number| number.parse().ok());
-        return match number.map(moving::service) {
+        return match number.map(does) {
             Some(Ok(())) => ExitCode::SUCCESS,
             Some(Err(error)) => {
                 eprintln!("ferry: {error:#}");
@@ -138,6 +146,8 @@ fn run(ferry: Ferry) -> Result<()> {
         Does::Move(args) => runtime.block_on(moving::move_(args)),
         Does::Receive(args) => runtime.block_on(moving::receive(args)),
         Does::Moves(args) => runtime.block_on(moving::moves(args)),
+        Does::Visit(args) => runtime.block_on(visiting::visit(args)),
+        Does::Visits(args) => runtime.block_on(visiting::visits(args)),
         Does::Look { link, json } => look(&link, json),
         Does::Fits { link } => {
             let (store, bill) = land::bill(&link)?;

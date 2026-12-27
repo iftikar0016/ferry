@@ -1,4 +1,189 @@
-//! Visiting.
-#![allow(dead_code)]
+//! Visiting: the machine itself goes into a browser tab, runs there for a while, and comes home. Whoever is connected to it
+//! stays connected: its server sends their packets after it, and lets its answers out once it has everything the machine has
+//! changed before them. So whenever the tab ends, the machine goes on at its server, and nobody has heard of anything that is
+//! lost.
+
+mod card;
+mod record;
 mod shadow;
+mod stay;
+mod tab;
 mod web;
+
+use std::net::SocketAddr;
+use std::path::PathBuf;
+use std::time::Duration;
+
+use anyhow::{Context as _, Result, bail, ensure};
+use ferry_bill::Key;
+
+use crate::moving::{self, from_environment};
+use crate::{cluster, page, say};
+use record::{Measured, Step, Visit};
+
+/// How long a tab may say nothing until it is taken for lost.
+const LOST: Duration = Duration::from_secs(5);
+/// The argument that makes ferry the service of one visit.
+pub const SERVICE: &str = "__visit";
+
+/// Which machine goes, and where its page is.
+#[derive(clap::Args)]
+pub struct Goes {
+    /// The machine, by its name or id
+    machine: String,
+    /// The address the page is served at; this computer alone when left out
+    #[arg(long, default_value = "127.0.0.1:7602")]
+    listen: SocketAddr,
+    /// The address browsers know it by, when another web server stands before it
+    #[arg(long)]
+    at: Option<String>,
+}
+
+/// Which visits to look at, or to end.
+#[derive(clap::Args)]
+pub struct Visits {
+    /// Calls a machine home. One that has not left yet stays
+    #[arg(long, value_name = "MACHINE")]
+    home: Option<String>,
+}
+
+fn unit(number: u32) -> String {
+    format!("ferry-visit-{number:08x}")
+}
+
+fn unit_file(number: u32) -> PathBuf {
+    PathBuf::from("/etc/systemd/system").join(format!("{}.service", unit(number)))
+}
+
+pub async fn visit(args: Goes) -> Result<()> {
+    ensure!(page::parts().is_some_and(|parts| parts.join("page/visit.html").exists()), "ferry's page is not installed beside it");
+    let client = cluster::connect().await?;
+    let machine = cluster::machine(&client, &args.machine).await?;
+    let here = cluster::worker_here(&client).await?;
+    cluster::is_here(&machine, &here.name)?;
+    ensure!(machine.phase == virtax::Phase::Running, "{} does not run", machine.name);
+    let nets: Vec<_> = machine.shape.nets().cloned().collect();
+    ensure!(nets.len() == 1, "a machine on a visit has one network card, and {} has {}", machine.name, nets.len());
+    let state = ferry_dock::processor::here()?;
+    ensure!(state.vendor == "GenuineIntel" || state.vendor == "AuthenticAMD", "this server's processor is made by nobody the tab knows");
+    ensure!(machine.shape.cpus == 1, "a machine on a visit has one processor, and {} has {}", machine.name, machine.shape.cpus);
+    let _alone = moving::record::alone()?;
+    ensure!(!Visit::all()?.iter().any(|one| one.step != Step::Over && one.machine == machine.id.as_str()), "{} is on a visit already: see `ferry visits`", machine.name);
+    ensure!(moving::under_way()?.is_none_or(|name| name != machine.name), "{} moves: see `ferry moves`", machine.name);
+    // Nobody is told of an address nobody answers at.
+    drop(std::net::TcpListener::bind(args.listen).with_context(|| format!("cannot listen at {}", args.listen))?);
+    let visit = Visit {
+        number: (moving::random()? >> 32) as u32,
+        step: Step::Waits,
+        name: machine.name.clone(),
+        machine: machine.id.to_string(),
+        listen: args.listen,
+        key: Key::fresh().written(),
+        api: from_environment("VIRTAX_API")?,
+        api_key: from_environment("VIRTAX_API_KEY")?,
+        port_here: None,
+        address: Some(nets[0].address.as_deref().context("the machine has no address yet")?.parse()?),
+        card: nets[0].name.clone(),
+        memory: 0,
+        disks: Vec::new(),
+        assets: String::new(),
+        said: format!("{} waits for its tab", machine.name),
+        began: moving::record::now(),
+        measured: Measured::default(),
+    };
+    visit.keep()?;
+    let program = std::env::current_exe()?;
+    let kept: String = ["FERRY_STEPS", "FERRY_VISITS", "FERRY_TRIAL"]
+        .iter()
+        .filter_map(|name| Some(format!("Environment={name}={}\n", std::env::var(name).ok()?)))
+        .collect();
+    let text = format!(
+        "[Unit]\nDescription=ferry visit {:08x}\nAfter=network-online.target virtax-worker.service\nWants=network-online.target\nStartLimitIntervalSec=0\n\n\
+         [Service]\nType=exec\nExecStart={} {SERVICE} {}\nRestart=on-failure\nRestartSec=50ms\n{kept}\n\
+         [Install]\nWantedBy=multi-user.target\n",
+        visit.number,
+        program.display(),
+        visit.number
+    );
+    std::fs::write(unit_file(visit.number), text).context("the visit's service is not written")?;
+    moving::systemd(&["daemon-reload"])?;
+    moving::systemd(&["enable", "--quiet", "--now", &unit(visit.number)])?;
+    let at = args.at.map_or_else(|| format!("http://{}/", args.listen), |at| format!("{}/", at.trim_end_matches('/')));
+    eprintln!("Whoever opens this has {} itself in their browser, with everything in it, until it comes home:", visit.name);
+    println!("{at}#{}", visit.key);
+    eprintln!("`ferry visits --home {}` calls it home. Closing the tab does too", visit.name);
+    Ok(())
+}
+
+/// The service of the visit `number`.
+pub fn service(number: u32) -> Result<()> {
+    let visit = Visit::read(number)?;
+    if visit.step == Step::Over {
+        clean_up(&visit);
+        return Ok(());
+    }
+    // SAFETY: nothing else runs in this process yet.
+    unsafe {
+        std::env::set_var("VIRTAX_API", &visit.api);
+        std::env::set_var("VIRTAX_API_KEY", &visit.api_key);
+    }
+    let runtime = tokio::runtime::Builder::new_multi_thread().enable_all().build()?;
+    let ended = runtime.block_on(stay::go_on(visit));
+    runtime.shutdown_background();
+    if ended.is_err() {
+        std::thread::sleep(Duration::from_millis(300));
+    }
+    ended
+}
+
+/// Takes everything of a visit away but what was measured.
+fn clean_up(visit: &Visit) {
+    visit.line().take_away();
+    let mut visit = visit.clone();
+    (visit.key, visit.api_key) = (String::new(), String::new());
+    let _ = visit.keep();
+    let (slow, fast) = visit.places();
+    let _ = (std::fs::remove_dir_all(slow), std::fs::remove_dir_all(fast), std::fs::remove_file(visit.wish()));
+    let _ = moving::systemd(&["disable", "--quiet", &unit(visit.number)]);
+    let _ = std::fs::remove_file(unit_file(visit.number));
+}
+
+/// A machine that is on a visit, if there is one.
+pub fn under_way() -> Result<Option<String>> {
+    Ok(Visit::all()?.into_iter().find(|one| one.step != Step::Over).map(|one| one.name))
+}
+
+pub async fn visits(args: Visits) -> Result<()> {
+    if let Some(by) = &args.home {
+        let visit = Visit::meant(by)?;
+        moving::record::write(&visit.wish(), b"home")?;
+        for _ in 0..1200 {
+            let now = Visit::read(visit.number)?;
+            if now.step == Step::Over {
+                eprintln!("{}", now.said);
+                return Ok(());
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        bail!("it is not home yet: see `ferry visits`");
+    }
+    let mut none = true;
+    for visit in Visit::all()?.iter().filter(|one| one.step != Step::Over) {
+        none = false;
+        println!("{} ({:08x}): {}", visit.name, visit.number, visit.said);
+        if visit.step == Step::Away {
+            println!("  {} connections go on through this server, held still for {:.2} s on its way there", visit.line().open()?, visit.measured.came);
+        }
+    }
+    if none {
+        println!("No machine is on a visit");
+        if let Some(last) = Visit::all()?.last().filter(|last| last.measured.rounds > 0) {
+            let measured = &last.measured;
+            println!(
+                "  the last, {}: held still for {:.2} s on its way there and {:.2} s on its way home, {:.1} s away, {} rounds with {}, the largest {}",
+                last.name, measured.came, measured.went, measured.away, measured.rounds, say::size(measured.told), say::size(measured.largest)
+            );
+        }
+    }
+    Ok(())
+}

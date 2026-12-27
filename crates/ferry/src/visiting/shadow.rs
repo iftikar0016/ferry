@@ -6,6 +6,7 @@
 //! of one complete round.
 
 use std::fs::File;
+use std::os::fd::AsRawFd as _;
 use std::os::unix::fs::FileExt as _;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -141,6 +142,63 @@ impl Shadow {
             done += some;
         }
         Ok(())
+    }
+
+    /// The same for zeros, of which there may be many.
+    pub fn zero(&self, disk: usize, from: u64, size: u64) -> Result<()> {
+        let layer = self.disks.get(disk).context("there is no such disk")?;
+        let (page, end) = (PAGE as u64, (from + size).min(layer.size));
+        let (first, last) = (from.next_multiple_of(page).min(end), if end == layer.size { end } else { end / page * page });
+        if first >= last {
+            return self.write(disk, from, &vec![0; (end - from) as usize]);
+        }
+        self.write(disk, from, &vec![0; (first - from) as usize])?;
+        // SAFETY: a plain system call on this file. Where it keeps the size, what is there becomes zeros.
+        let done = unsafe {
+            libc::fallocate(layer.holds.as_raw_fd(), libc::FALLOC_FL_PUNCH_HOLE | libc::FALLOC_FL_KEEP_SIZE, first as i64, (last - first) as i64)
+        };
+        ensure!(done == 0, "zeros are not laid: {}", std::io::Error::last_os_error());
+        for at in (first / page..last.div_ceil(page)).step_by(1 << 16) {
+            layer.is.write_all_at(&vec![WRITTEN; (last.div_ceil(page) - at).min(1 << 16) as usize], at)?;
+        }
+        if last < end { self.write(disk, last, &vec![0; (end - last) as usize]) } else { Ok(()) }
+    }
+
+    /// Somebody wrote there on the machine's own disk while the machine was away. It has to get back what it had.
+    pub fn undo(&self, disk: usize, from: u64, size: u64) -> Result<()> {
+        let layer = self.disks.get(disk).context("there is no such disk")?;
+        let mut block = [0; PAGE];
+        for number in from / PAGE as u64..(from + size).min(layer.size).div_ceil(PAGE as u64) {
+            let mut is = [0];
+            layer.is.read_exact_at(&mut is, number)?;
+            if is[0] != AWAY {
+                self.block(layer, number, &mut block)?;
+                layer.holds.write_all_at(&block, number * PAGE as u64)?;
+                layer.is.write_all_at(&[AWAY], number)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// The pages of memory and the blocks of disks that a round changes.
+    pub fn touched(changes: &[u8]) -> Result<(Vec<u32>, Vec<(u32, u32)>)> {
+        let (mut reads, mut pages, mut blocks) = (Reads(changes), Vec::new(), Vec::new());
+        for _ in 0..reads.number()? {
+            pages.push(reads.number()?);
+            reads.stretches(|_, _| Ok(()))?;
+        }
+        for _ in 0..reads.number()? {
+            blocks.push((reads.number()?, reads.number()?));
+            reads.bytes(PAGE)?;
+        }
+        Ok((pages, blocks))
+    }
+
+    /// One block as it is now.
+    pub fn at_block(&self, disk: usize, number: u32) -> Result<[u8; PAGE]> {
+        let mut block = [0; PAGE];
+        self.block(&self.disks[disk], number.into(), &mut block)?;
+        Ok(block)
     }
 
     fn block(&self, layer: &Layer, number: u64, into: &mut [u8; PAGE]) -> Result<()> {
@@ -315,6 +373,22 @@ mod tests {
         let mut came = Vec::new();
         shadow.away(0, |at, holds| Ok(came.push((at, holds.len(), holds[0])))).unwrap();
         assert_eq!(came, [(18 * PAGE as u64, PAGE, 2)]);
+    }
+
+    #[test]
+    fn zeros_reach_as_far_as_they_were_written_and_a_stranger_s_writes_are_undone() {
+        let folder = tempfile::tempdir().unwrap();
+        let shadow = shadow(folder.path());
+        shadow.write(0, 0, &[9; 4 * PAGE]).unwrap();
+        shadow.zero(0, 512, 2 * PAGE as u64).unwrap();
+        shadow.zero(0, 39 * PAGE as u64, 1 << 40).unwrap();
+        let piece = shadow.piece(0, 0).unwrap();
+        assert_eq!((piece[511], piece[512], piece[PAGE], piece[2 * PAGE + 511], piece[2 * PAGE + 512], piece[4 * PAGE]), (9, 0, 0, 0, 9, 100));
+        assert_eq!(shadow.piece(0, 2).unwrap()[7 * PAGE - 1..7 * PAGE + 1], [102, 0]);
+        shadow.undo(0, 4 * PAGE as u64 + 1, 1).unwrap();
+        let mut came = Vec::new();
+        shadow.away(0, |at, holds| Ok(came.push((at, holds.len(), holds[0])))).unwrap();
+        assert_eq!(came, [(4 * PAGE as u64, PAGE, 100)]);
     }
 
     #[test]
