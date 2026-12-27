@@ -107,6 +107,7 @@ pub async fn goes(
         let why = done.as_ref().err().map_or_else(String::new, |error| format!("{error:#}"));
         record.now(Moving::Stays, format!("{} did not go there: {why}", record.name))?;
         begin(&record)?;
+        visit.line().is_gone(true)?;
         visit.goes_to = None;
         visit.keep()?;
         return done;
@@ -144,6 +145,10 @@ async fn sent(
     let talk = Arc::new(Mutex::new(offered(record, offer, &shadow.state()?, &assets)?));
     let port = visit.port_here.clone().context("the machine has no port here")?;
     line.lead(&port, visit.address.context("the machine has no address")?)?;
+    // Both ways have a program at the port that lets nothing out but what comes from the machine's new place, and the first
+    // of them takes the sign away by which the second would know it. So from now on this is the first one's to see to.
+    line.is_gone(true)?;
+    visit.line().is_gone(false)?;
     let carriers = Carriers::open(record)?;
     let heart = Heart::beats(&talk);
     trial::at("else-offered", &line);
@@ -214,7 +219,6 @@ async fn sent(
     record.now(Moving::Gone, format!("{} is given to the new server", visit.name))?;
     record.took("written that it is gone");
     trial::at("else-gone", &line);
-    line.is_gone(true)?;
     line.forward(true)?;
     let runs = tokio::task::block_in_place(|| go(&mut locked(&talk), record.who, &line));
     if let Ok(true) = runs {

@@ -2,32 +2,32 @@
  "built": "here",
  "pairs": [
   "tab 3",
-  "tab 3 b"
+  "tab 6 trials"
  ],
  "all": [
   {
-   "name": "trials-1",
-   "run": "proof/visit/trials.sh 1 6"
+   "name": "trips-1",
+   "run": "proof/visit/trips.sh 8 8 each"
   },
   {
-   "name": "trials-2",
-   "run": "proof/visit/trials.sh 2 6"
+   "name": "trips-2",
+   "run": "proof/visit/trips.sh 8 8 each"
   },
   {
-   "name": "trials-3",
-   "run": "proof/visit/trials.sh 3 6"
+   "name": "trips-3",
+   "run": "proof/visit/trips.sh 8 8 each"
   },
   {
-   "name": "trials-4",
-   "run": "proof/visit/trials.sh 4 6"
+   "name": "broken-no-packets",
+   "run": "proof/visit/broken.sh no-packets"
   },
   {
-   "name": "trials-5",
-   "run": "proof/visit/trials.sh 5 6"
+   "name": "broken-clock-stands",
+   "run": "proof/visit/broken.sh clock-stands"
   },
   {
-   "name": "trials-6",
-   "run": "proof/visit/trials.sh 6 6"
+   "name": "trips-long",
+   "run": "proof/visit/trips.sh 1 600 home"
   }
  ]
 }
