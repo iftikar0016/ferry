@@ -166,7 +166,9 @@ impl Tab {
         }
     }
 
-    /// Pages of the machine's memory, of which the tab lays each before it asks for much more.
+    /// Pages of the machine's memory: for each what is not as the tab has it, bit by bit, or nothing when it holds zeros. A
+    /// page in which little has changed is nearly all zeros so, and takes next to no room on the line. The tab lays each before
+    /// much more is sent.
     pub fn memory(&self, pages: &[(u32, Option<&[u8]>)]) -> Result<()> {
         let mut head = (pages.len() as u32).to_le_bytes().to_vec();
         head.extend(pages.iter().flat_map(|(page, holds)| (page | u32::from(holds.is_none()) << 31).to_le_bytes()));

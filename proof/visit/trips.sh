@@ -13,8 +13,10 @@ boot() { inside 'cat /proc/sys/kernel/random/boot_id'; }
 # little: when virtax lets a machine go on, its module sets the time of day, and Linux then goes on from the time in its memory.
 # A processor that came home 23 s behind left them 0.26 s behind.
 clock() { local a b; a=$(date +%s.%N); b=$(inside 'sed -n "s/^now at \([0-9]*\) nsecs.*/\1/p" /proc/timer_list | awk "{ printf \"%.6f\\n\", \$1 / 1e9 }"; date +%s.%N; echo ferry looks > /dev/kmsg; dmesg | sed -n "s/^\[ *\([0-9.]*\)\] ferry looks.*/\1/p" | tail -1; /tmp/count | od -An -tu8' | paste -sd' ' -); echo "$a $(date +%s.%N) $b"; }
+# right SECONDS: whether that is a number, and near nothing
+right() { [[ $1 =~ ^-?[0-9.]+(e-[0-9]+)?$ ]] && awk -v off="$1" 'BEGIN { exit !(off < .25 && off > -.25) }'; }
 # apart FIELD PER: how much more or less than the host's time went by between `before` and `after` in that field
-apart() { awk -v f="$1" -v per="$2" '{ print NF == 12 && per > 0 ? ($(f + 6) - $f) / per - (($7 + $8) / 2 - ($1 + $2) / 2) : 999 }' <<< "$before $after"; }
+apart() { awk -v f="$1" -v per="$2" '{ print ((NF == 12 && per > 0) ? ($(f + 6) - $f) / per - (($7 + $8) / 2 - ($1 + $2) / 2) : 999) }' <<< "$before $after"; }
 postgres shop; first=$(boot); inside "echo $(python3 count.py) | base64 -d > /tmp/count; chmod +x /tmp/count"; hertz=$(inside 'dmesg' | sed -n 's/.*tsc: Detected \([0-9.]*\) MHz.*/\1/p' | head -1 | awk '{ printf "%.0f", $1 * 1e6 }'); echo "here:$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2), $(uname -r), virtax $(vx cluster version 2>&1 | head -1)"; ways=(home called close reload)
 # Only what goes over the page's port, in both directions; the clients' line is another one.
 if [ -n "${LINE:-}" ]; then
@@ -29,7 +31,7 @@ for n in $(seq "$times"); do
   must [ $went = 0 ]; for _ in $(seq 300); do [ "$(phase shop)" = running ] && as_root ferry visits | grep -q '^No machine' && break; sleep .1; done; must [ "$(phase shop)" = running ]
   sleep 4; quiet; enough; wait $asks; wrote=$?; must [ $wrote = 0 ]; must waited_or_slow 6; waited 3 || watched 90; vx machine exec "$machine" -- sh -c 'kill $(cat /dev/shm/watch); pkill -f "sleep .5"' > /dev/null 2>&1 < /dev/null; after=$(clock); must [ "$(boot)" = "$first" ]
   drift=$(apart 3 1); log=$(apart 5 1); count=$(apart 6 "$hertz"); wall=$(awk '{ print $4 - ($1 + $2) / 2 }' <<< "$after")
-  for off in $drift $wall $log $count; do must awk "BEGIN { exit !($off < .25 && $off > -.25) }"; done
+  must right "$drift"; must right "$wall"; must right "$log"; must right "$count"
   whole=$(inside 'pg_amcheck -h 127.0.0.1 -U postgres -d bench --heapallindexed > /dev/null 2>&1 && echo whole || echo BROKEN; grep -ciE "panic|corrupt|invalid page" /var/log/pg.log' | paste -sd' ' -); must [ "$whole" = "whole 0" ]
   record=$(sudo sh -c 'ls -t /var/lib/ferry/visits/*.json' | head -1); sudo cat "$record" > /tmp/record; waits=$(python3 waits.py /tmp/record /tmp/waits 2>&1 | tail -1); cp /tmp/waits "$OUT/waits-$n"; cp /tmp/record "$OUT/record-$n"
   measured=$(as_root ferry visits | sed -n 's/^  the last, //p')

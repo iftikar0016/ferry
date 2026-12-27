@@ -51,10 +51,11 @@ EMSCRIPTEN_KEEPALIVE bool ferry_part(double size, const char *name, u32 length) 
   return true;
 }
 
-/// Lays a page of memory before the machine starts; zeros when there are no bytes.
+/// Lays a page of memory before the machine starts: `bytes` say what is not as it was, bit by bit. At first all of it is
+/// zeros. Without bytes it is zeros again.
 EMSCRIPTEN_KEEPALIVE void ferry_lay(u32 page, const u8 *bytes) {
   u8 *at = every[0]->here(u64(page) * PAGE);
-  if (bytes) memcpy(at, bytes, PAGE);
+  if (bytes) for (u32 i = 0; i < PAGE; i++) at[i] ^= bytes[i];
   else memset(at, 0, PAGE);
 }
 

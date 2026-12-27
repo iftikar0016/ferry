@@ -112,7 +112,7 @@ const does = {
     });
     say("comes", { name, memory });
   },
-  /// Pages of its memory: their numbers, then what they hold. One whose highest bit is set holds zeros.
+  /// Pages of its memory: their numbers, then what is not as it was in each. One whose highest bit is set holds zeros.
   m(bytes) {
     const count = new DataView(bytes.buffer, bytes.byteOffset).getUint32(0, true), pages = new Uint32Array(bytes.slice(4, 4 + 4 * count).buffer);
     hand(bytes.subarray(4 + 4 * count), (at) => { for (const page of pages) { const zeros = page >>> 31; machine._ferry_lay(page & 0x7fffffff, zeros ? 0 : at); if (!zeros) at += 4096; } });

@@ -205,30 +205,39 @@ fn lay(shadow: &Shadow, part: usize, write: Written<'_>) -> Result<()> {
     }
 }
 
-/// Reads these runs of the machine's memory, lays them in the shadow and sends them to the tab. What is zeros is left out where
-/// nothing was sent yet.
-fn sent(tab: &Tab, shadow: &Shadow, memory: &Memory, runs: &[(u64, u64)], first: bool) -> Result<u64> {
-    let (mut holds, mut bytes) = (vec![0; PART as usize], 0);
+/// Reads these runs of the machine's memory, lays them in the shadow and sends the tab what is not as it was there: until the
+/// machine leaves, the shadow and the tab hold the same. At first both hold zeros.
+fn sent(tab: &Tab, shadow: &Shadow, memory: &Memory, runs: &[(u64, u64)]) -> Result<()> {
+    let (mut holds, mut was) = (vec![0; PART as usize], vec![0; PART as usize]);
     for &(from, size) in runs {
         for at in (from..from + size).step_by(PART as usize) {
             let some = &mut holds[..(from + size - at).min(PART) as usize];
             memory.read(at, some)?;
-            let is_empty = |page: &[u8]| page.iter().all(|byte| *byte == 0);
-            let pages: Vec<(u32, Option<&[u8]>)> = (at / PAGE as u64..)
-                .map(|page| page as u32)
-                .zip(some.chunks(PAGE))
-                .map(|(page, holds)| (page, (!is_empty(holds)).then_some(holds)))
-                .filter(|(_, holds)| !first || holds.is_some())
-                .collect();
-            if first && pages.is_empty() {
+            let differs = &mut was[..some.len()];
+            shadow.memory().0.read_exact_at(differs, at)?;
+            let pages = differs_in(at, some, differs);
+            if pages.is_empty() {
                 continue;
             }
-            shadow.lay_memory(at, some)?;
             tab.memory(&pages)?;
-            bytes += (pages.len() * PAGE) as u64;
+            shadow.lay_memory(at, some)?;
         }
     }
-    Ok(bytes)
+    Ok(())
+}
+
+/// The pages from `at` on in which `now` is not as `was`, with what differs, which is put in the place of `was`.
+fn differs_in<'a>(at: u64, now: &[u8], was: &'a mut [u8]) -> Vec<(u32, Option<&'a [u8]>)> {
+    let first = (at / PAGE as u64) as u32;
+    let page = |(number, (now, was)): (usize, (&[u8], &'a mut [u8]))| {
+        if *now == *was {
+            return None;
+        }
+        let zeros = now.iter().all(|byte| *byte == 0);
+        was.iter_mut().zip(now).for_each(|(was, now)| *was ^= now);
+        Some((first + number as u32, (!zeros).then_some(&*was)))
+    };
+    now.chunks(PAGE).zip(was.chunks_mut(PAGE)).enumerate().filter_map(page).collect()
 }
 
 /// Copies all of a disk into the shadow, where nothing is yet.
@@ -380,7 +389,7 @@ fn rounds(
         Ok(Heard::Home) => Err(anyhow!("somebody there wants it to stay")),
         _ => Ok(()),
     };
-    sent(tab, shadow, memory, &[(0, memory.size())], true)?;
+    sent(tab, shadow, memory, &[(0, memory.size())])?;
     // The disks were copied just before. Written out later, they would hold up what the machine writes in the tab.
     written_out();
     tab.laid_but(0)?;
@@ -390,7 +399,7 @@ fn rounds(
     loop {
         round += 1;
         let began = Instant::now();
-        sent(tab, shadow, memory, &memory.written()?, false)?;
+        sent(tab, shadow, memory, &memory.written()?)?;
         follow(&mut follows, |part, write| lay(shadow, part, write))?;
         tab.laid_but(0)?;
         let now = began.elapsed();
@@ -439,7 +448,7 @@ async fn still(
     // The time it has missed when it goes on is counted from here, and not from when virtax was asked: until it was held it ran.
     let (saved, asked) = (state::saved_at(&state::read(&state)?), Instant::now());
     tokio::task::block_in_place(|| -> Result<()> {
-        sent(tab, shadow, memory, &memory.written()?, false)?;
+        sent(tab, shadow, memory, &memory.written()?)?;
         follow(&mut follows, |part, write| lay(shadow, part, write))
     })?;
     shadow.lay_state(&state)?;
@@ -928,4 +937,30 @@ async fn goes_on_here(visit: &mut Visit, client: &Client, with: Option<(&Arc<Car
     tokio::time::sleep(REMINDS.saturating_sub(resumed_at.elapsed())).await;
     visit.now(Step::Over, format!("{} runs here again, and was held still for {:.2} s on its way home", visit.name, visit.measured.went))?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_what_differs_goes_to_the_tab_and_makes_the_same_of_what_it_has() {
+        let (mut was, mut now) = (vec![0; 5 * PAGE], vec![0; 5 * PAGE]);
+        (was[PAGE..2 * PAGE].fill(7), now[PAGE..2 * PAGE].fill(7));
+        (was[2 * PAGE..3 * PAGE].fill(9), was[3 * PAGE..].fill(5));
+        now[3 * PAGE..].fill(5);
+        (now[1], now[4 * PAGE + 9]) = (3, 4);
+        let (mut tab, mut differs) = (was.clone(), was);
+        let pages = differs_in(8 * PAGE as u64, &now, &mut differs);
+        assert_eq!(pages.iter().map(|(page, holds)| (*page, holds.is_some())).collect::<Vec<_>>(), [(8, true), (10, false), (12, true)]);
+        assert_eq!(pages[2].1.unwrap().iter().filter(|byte| **byte != 0).count(), 1);
+        for (page, holds) in pages {
+            let there = &mut tab[(page as usize - 8) * PAGE..][..PAGE];
+            match holds {
+                Some(holds) => there.iter_mut().zip(holds).for_each(|(there, differs)| *there ^= differs),
+                None => there.fill(0),
+            }
+        }
+        assert!(tab == now);
+    }
 }
