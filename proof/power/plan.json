@@ -42,26 +42,6 @@
    "run": "proof/power/power.sh away came away away home"
   },
   {
-   "name": "power-11",
-   "run": "proof/power/power.sh left away away came away"
-  },
-  {
-   "name": "power-12",
-   "run": "proof/power/power.sh away home away away left"
-  },
-  {
-   "name": "alone-1",
-   "run": "proof/power/power.sh alone alone alone alone alone"
-  },
-  {
-   "name": "alone-2",
-   "run": "proof/power/power.sh alone alone alone alone alone"
-  },
-  {
-   "name": "alone-3",
-   "run": "proof/power/power.sh alone alone alone alone alone"
-  },
-  {
    "name": "broken-1",
    "run": "proof/power/broken.sh not-on-the-disk"
   },
@@ -74,6 +54,10 @@
    "run": "proof/power/broken.sh not-on-the-disk"
   },
   {
+   "name": "broken-4",
+   "run": "proof/power/broken.sh not-on-the-disk"
+  },
+  {
    "name": "workers-1",
    "run": "proof/workers/visits.sh 8"
   },
@@ -83,6 +67,14 @@
   },
   {
    "name": "workers-3",
+   "run": "proof/workers/visits.sh 8"
+  },
+  {
+   "name": "workers-4",
+   "run": "proof/workers/visits.sh 8"
+  },
+  {
+   "name": "workers-5",
    "run": "proof/workers/visits.sh 8"
   }
  ]

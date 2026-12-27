@@ -2,7 +2,7 @@
 # A server loses its power while its machine is away in a browser tab: Postgres in it, clients outside that note each row that
 # was confirmed to them. Then the server is started again, and every one of those rows has to be there.
 #   power.sh HOW...      one power cut for each word:
-#     away      at a random moment of the visit, 2 to 20 s after the machine left     left   right after it left
+#     away      at a random moment of the visit, once rows were confirmed that were written in the tab     left   right after it left
 #     home      on its way home                                                       came   right after it is home
 #     alone     without any visit: that is what virtax by itself keeps
 set -uo pipefail; cd "$(dirname "$0")"; . ./server.sh; root=$PWD/../..; fails=0; notes=$vm/rows; : > "$notes"; export FERRY_STEPS=1
@@ -29,7 +29,8 @@ n=0; for how in "$@"; do
     link=$(ferry_ visit shop 2> "$vm/visit"); [ -n "$link" ] || not "no link: $(tail -2 "$vm/visit")"
     (timeout 200 node "$root/tab/test/visit.mjs" chrome "$link" 999 called > "$vm/tab" 2>&1) & tab=$!
     for _ in $(seq 1200); do ferry_ visits 2> /dev/null | grep -q 'and was held still' && break; sleep .1; done; left=$(date +%s.%N)
-    case $how in away) sleep $((RANDOM % 18 + 2)).$((RANDOM % 10));; home) sleep 6; ferry_ visits --home shop > /dev/null 2>&1; sleep .$((RANDOM % 9 + 1));;
+    since() { awk -v from="$left" -v n=$n '$1 == n && $4 > from' "$notes" | wc -l; }
+    case $how in away) for _ in $(seq 60); do [ "$(since)" -ge 50 ] && break; sleep 1; done; sleep $((RANDOM % 18)).$((RANDOM % 10));; home) sleep 6; ferry_ visits --home shop > /dev/null 2>&1; sleep .$((RANDOM % 9 + 1));;
       came) sleep 6; ferry_ visits --home shop > /dev/null 2>&1; for _ in $(seq 100); do ferry_ visits | grep -qE 'runs here again|^No machine' && break; done;; esac
   fi
   was=$(ferry_ visits 2> /dev/null | head -1 | cut -c1-90); at=$(date +%s.%N); cut_power; kill ${line:-} ${tab:-} 2> /dev/null; pkill -9 chrome; wait $writes; rows=$(($(wc -l < "$notes") - before))
