@@ -53,8 +53,9 @@ jobs:
         run: |
           until [ -e /tmp/roomy ]; do sleep 1; done # a virtax worker needs more room than these computers have at first
           proof/move/lay.sh; CARD=out0 ADDR=198.51.100.1 proof/cluster.sh latest 2>&1 | tail -3; . ~/virtax/env; echo "virtax: $(vx cluster version 2>&1 | head -1)"
-          curl -fsSL https://github.com/${{ github.repository }}/releases/latest/download/install.sh | sudo sh; sudo install -m 755 /tmp/new/ferry /usr/local/bin/ferry
+          curl -fsSL https://github.com/${{ github.repository }}/releases/latest/download/install.sh | sudo sh; 
+          if [ -e /tmp/new/ferry.tar.gz ]; then (cd /tmp/new && sha256sum ferry.tar.gz > SHA256SUMS && sudo env FERRY_FROM=file:///tmp/new sh "$GITHUB_WORKSPACE/install.sh"); else sudo install -m 755 /tmp/new/ferry /usr/local/bin/ferry; fi
       - if: steps.path.outputs.lost != 'yes'
-        run: set -- $WHAT; case $1 in trials) timeout 2400 proof/move/trials.sh ${{ matrix.me }} $2 $3;; *) timeout 2400 proof/move/move.sh ${{ matrix.me }} $1 $2;; esac
+        run: set -- $WHAT; case $1 in trials) timeout 2400 proof/move/trials.sh ${{ matrix.me }} $2 $3;; tab) timeout 2400 proof/visit/elsewhere.sh ${{ matrix.me }} $2;; *) timeout 2400 proof/move/move.sh ${{ matrix.me }} $1 $2;; esac
       - if: always() && steps.path.outputs.lost != 'yes'
         run: sudo journalctl -u 'virtax-*' -n 300 --no-pager -o cat | sed 's/\x1b\[[0-9;]*m//g' | grep -E ' WARN | ERROR ' | cut -c1-300 | tail -15; sudo dmesg | tail -5

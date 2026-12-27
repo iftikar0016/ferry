@@ -9,15 +9,22 @@ env: { CARGO_TERM_COLOR: never, GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ g
 jobs:
   plan:
     runs-on: ubuntu-26.04
-    outputs: { all: "${{ steps.read.outputs.all }}", built: "${{ steps.read.outputs.built }}" }
+    outputs: { all: "${{ steps.read.outputs.all }}", built: "${{ steps.read.outputs.built }}", pairs: "${{ steps.read.outputs.pairs }}" }
     steps:
       - uses: actions/checkout@v5
       - id: read
-        run: echo "all=$(jq -c .all proof/visit/plan.json)" >> "$GITHUB_OUTPUT"; echo "built=$(jq -r .built proof/visit/plan.json)" >> "$GITHUB_OUTPUT"
+        run: echo "all=$(jq -c .all proof/visit/plan.json)" >> "$GITHUB_OUTPUT"; echo "built=$(jq -r .built proof/visit/plan.json)" >> "$GITHUB_OUTPUT"; echo "pairs=$(jq -c '.pairs // []' proof/visit/plan.json)" >> "$GITHUB_OUTPUT"
   build:
     needs: plan
     if: needs.plan.outputs.built == 'here'
     uses: ./.github/workflows/check.yml
+  # From the tab to another cluster: on two computers, joined as in the test of ferry move.
+  pair:
+    needs: [plan, build]
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.plan.outputs.pairs != '[]' }}
+    strategy: { fail-fast: false, matrix: { what: "${{ fromJSON(needs.plan.outputs.pairs) }}" } }
+    uses: ./.github/workflows/move-part.yml
+    with: { what: "${{ matrix.what }}" }
   one:
     needs: [plan, build]
     if: ${{ !cancelled() && needs.plan.result == 'success' && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
