@@ -106,11 +106,15 @@ impl Shadow {
 
     /// How long ago the machine was in that state.
     pub fn age(&self) -> Result<std::time::Duration> {
-        Ok(std::fs::metadata(self.folder.join("state"))?.modified()?.elapsed().unwrap_or_default())
+        // The round says it, also when ferry was killed since and has laid it once more.
+        let last = ["round", "state"].iter().find_map(|name| std::fs::metadata(self.folder.join(name)).ok()).context("the machine's state is gone")?;
+        Ok(last.modified()?.elapsed().unwrap_or_default())
     }
 
     pub fn lay_state(&self, state: &[u8]) -> Result<()> {
-        Ok(std::fs::write(self.folder.join("state"), state)?)
+        // In one step: whoever comes after a ferry that was killed finds the old one or the new one.
+        std::fs::write(self.folder.join("state.making"), state)?;
+        Ok(std::fs::rename(self.folder.join("state.making"), self.folder.join("state"))?)
     }
 
     /// Lays what the machine has on a disk, or writes there before it leaves.
@@ -364,9 +368,13 @@ mod tests {
         // Killed after the next was written down and before it was laid, and once while the one after that was written.
         std::fs::write(folder.path().join("fast/round"), round(&[(3, 0, &[1; 8])], &[(0, 1, 2)], &[3; 9000])).unwrap();
         std::fs::write(folder.path().join("fast/round.making"), &one[..50]).unwrap();
+        std::fs::write(folder.path().join("fast/state.making"), [1; 9]).unwrap();
+        let since = std::time::SystemTime::now() - std::time::Duration::from_secs(50);
+        File::options().write(true).open(folder.path().join("fast/round")).unwrap().set_modified(since).unwrap();
         let again = shadow(folder.path());
         again.mend().unwrap();
         again.mend().unwrap();
+        assert!((50..60).contains(&again.age().unwrap().as_secs()), "it is as old as its last round");
         assert_eq!((page(&again, 3)[0], again.piece(0, 0).unwrap()[PAGE], again.state().unwrap()), (1, 2, vec![3; 9000]));
     }
 }
