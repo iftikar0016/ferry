@@ -1,6 +1,9 @@
 # ferry move between two clusters on two computers, with a real line over the internet between them (proof/move/move.sh).
 name: move
-on: { workflow_dispatch: }
+on:
+  workflow_dispatch:
+    inputs:
+      parts: { description: Which parts, as JSON; all when empty, default: '', type: string }
 permissions: { contents: read, actions: read }
 env: { CARGO_TERM_COLOR: never }
 jobs:
@@ -21,6 +24,6 @@ jobs:
   # others try, and only then. Whatever else goes wrong is a failure.
   part:
     needs: build
-    strategy: { fail-fast: false, matrix: { what: ["talk 8", "load 5", "load 5 again", "alone 2", "proved 3", "trials 1 4", "trials 2 4", "trials 3 4", "trials 4 4"] } }
+    strategy: { fail-fast: false, matrix: { what: "${{ fromJSON(inputs.parts || '[\"talk 8\", \"load 5\", \"load 5 again\", \"alone 2\", \"proved 3\", \"trials 1 4\", \"trials 2 4\", \"trials 3 4\", \"trials 4 4\"]') }}" } }
     uses: ./.github/workflows/move-part.yml
     with: { what: "${{ matrix.what }}" }

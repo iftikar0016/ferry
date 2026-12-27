@@ -26,7 +26,7 @@ for n in $(seq "$times"); do
     sudo ip netns exec world env PATIENCE=$PATIENCE python3 talk.py ask 198.51.100.1 $seconds "${P[@]:0:2}" > /tmp/talked 2>&1 & asks=$!
     [ $kind != load ] || { sudo ip netns exec world env PATIENCE=$PATIENCE python3 db.py 198.51.100.1 "${P[2]}" $seconds 8 > /tmp/db 2>&1 & writes=$!; }; sleep 8
     free; ferry move $name "$other#${code#*#}" --port 41642 > /tmp/move 2>&1 || { cat /tmp/move; must false "ferry move"; }; [ $kind != alone ] || ferry moves --end $name > /dev/null 2>&1
-    sleep 1; ferry moves > /tmp/moves; [ $kind = alone ] || sed -n 2,3p /tmp/moves; wait $asks; grep -E 'open,|a new conn' /tmp/talked; [ $kind != load ] || { wait $writes; wrote=$?; tail -1 /tmp/db; must [ "$wrote" = 0 ]; }
+    sleep 1; ferry moves > /tmp/moves; [ $kind = alone ] || sed -n 2,4p /tmp/moves; wait $asks; grep -E 'open,|a new conn' /tmp/talked; [ $kind != load ] || { wait $writes; wrote=$?; tail -1 /tmp/db; must [ "$wrote" = 0 ]; }
     # `alone` is there to show what the forwarding is for: without it every one has to break.
     if [ $kind = alone ]; then must grep -q '^chat *20 open, 20 broke' /tmp/talked; must grep -q '^bulk *3 open, 3 broke' /tmp/talked; must grep -q '^outward *1 open, 1 broke' /tmp/talked
     else must grep -q '^chat *20 open, 0 broke' /tmp/talked; must grep -q '^bulk *3 open, 0 broke' /tmp/talked; must grep -q '^outward *1 open, 0 broke' /tmp/talked; must grep -q 'old address: ok' /tmp/talked; fi

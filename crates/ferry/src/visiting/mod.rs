@@ -3,6 +3,8 @@
 //! changed before them. So whenever the tab ends, the machine goes on at its server, and nobody has heard of anything that is
 //! lost.
 
+#[cfg(test)]
+mod bare;
 mod card;
 mod record;
 mod shadow;
