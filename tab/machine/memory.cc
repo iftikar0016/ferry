@@ -8,6 +8,7 @@
 namespace ferry {
 
 Ram ram;
+Changes changes;
 std::vector<std::pair<std::string, std::unique_ptr<Part>>> disks;
 void (*page_alone)(u32 part, u32 page, u8 *into);
 
@@ -81,6 +82,7 @@ void Part::read(u64 at, u8 *into, u64 size) {
 
 void Part::write(u64 at, const u8 *from, u64 size) {
   while (size && at < size_) {
+    if (changes.on()) changes.disk(number_ - 2, u32(at / PAGE));
     u32 begin = u32(at % PAGE), part = u32(std::min<u64>(size, PAGE - begin)), page = u32(at / PAGE);
     u16 bit = u16(1 << page % 16);
     if (missing_[page / 16] & bit) {
@@ -97,7 +99,11 @@ u8 *Ram::page(u64 address, bool writes) {
   u64 at = address;
   if (at >= HIGH) at = at - HIGH + LOW_END;
   else if (at >= LOW_END) at = ~0ull;
-  if (at < memory->size()) return memory->here(at & ~4095ull);
+  if (at < memory->size()) {
+    u8 *held = memory->here(at & ~4095ull);
+    if (writes && changes.on()) changes.memory(u32(at / PAGE), held);
+    return held;
+  }
   if (!writes && assets && address >= assets_at && address - assets_at < assets->size() - assets_from)
     return assets->here(((address - assets_at) & ~4095ull) + assets_from);
   return nullptr;
@@ -123,6 +129,79 @@ void Ram::write(u64 address, const void *from, u32 size) {
     }
     address += part, of += part, size -= part;
   }
+}
+
+void Changes::begin() {
+  on_ = true;
+  noted_.assign(ram.memory->size() / PAGE, false);
+  processors_ask_again();
+}
+
+void Changes::note(u32 page, const u8 *holds) {
+  noted_[page] = true;
+  pages_.push_back(page);
+  before_.insert(before_.end(), holds, holds + PAGE);
+}
+
+void Changes::disk(u32 disk, u32 block) { blocks_[{disk, block}] = true; }
+
+namespace {
+template <class T> void put(std::vector<u8> &into, T value) {
+  into.insert(into.end(), reinterpret_cast<const u8 *>(&value), reinterpret_cast<const u8 *>(&value) + sizeof value);
+}
+
+/// Writes the stretches of 8 bytes in which `now` is not as `was`: how many there are, then of each where it begins, how
+/// long it is and what it holds. Two that are near each other are one.
+void differs(std::vector<u8> &into, const u8 *was, const u8 *now, u32 size) {
+  size_t count_at = into.size();
+  put<u16>(into, 0);
+  u16 count = 0;
+  u32 words = size / 8;
+  auto same = [&](u32 word) { return !memcmp(was + 8 * word, now + 8 * word, 8); };
+  for (u32 at = 0; at < words;) {
+    if (same(at)) { at++; continue; }
+    u32 end = at + 1;
+    for (u32 look = end; look < words && look < end + 2; look++)
+      if (!same(look)) end = look + 1;
+    put<u16>(into, u16(at)), put<u16>(into, u16(end - at));
+    into.insert(into.end(), now + 8 * at, now + 8 * end);
+    count++, at = end;
+  }
+  memcpy(into.data() + count_at, &count, 2);
+}
+}  // namespace
+
+std::vector<u8> Changes::round(const State &came) {
+  std::vector<u8> made;
+  size_t count_at = made.size();
+  u32 count = 0;
+  put<u32>(made, 0);
+  for (size_t i = 0; i < pages_.size(); i++) {
+    const u8 *was = before_.data() + i * PAGE, *now = ram.memory->here(u64(pages_[i]) * PAGE);
+    noted_[pages_[i]] = false;
+    if (!memcmp(was, now, PAGE)) continue;
+    put<u32>(made, pages_[i]);
+    differs(made, was, now, PAGE);
+    count++;
+  }
+  memcpy(made.data() + count_at, &count, 4);
+  put<u32>(made, u32(blocks_.size()));
+  for (const auto &[where, _] : blocks_) {
+    u8 holds[PAGE];
+    board_disk(where.first)->read(u64(where.second) * PAGE, holds, PAGE);
+    put<u32>(made, where.first), put<u32>(made, where.second);
+    made.insert(made.end(), holds, holds + PAGE);
+  }
+  // The state is told in pieces of a page, each against what was told last.
+  std::vector<u8> state = write_state(came);
+  put<u32>(made, u32(state.size()));
+  std::vector<u8> now = state;
+  now.resize((now.size() + PAGE - 1) / PAGE * PAGE), state_.resize(now.size());
+  for (size_t at = 0; at < now.size(); at += PAGE) differs(made, state_.data() + at, now.data() + at, PAGE);
+  state_ = std::move(now);
+  pages_.clear(), before_.clear(), blocks_.clear();
+  processors_ask_again();
+  return made;
 }
 
 u64 Ram::top() const {

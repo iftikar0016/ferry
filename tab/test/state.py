@@ -95,7 +95,14 @@ def read(path):
 def differences(came, went):
     return [(key, came.get(key), went.get(key)) for key in [*came, *(k for k in went if k not in came)] if came.get(key) != went.get(key)]
 
+def shows(state):
+    """What the machine was shown and has switched on, of what a machine made ready has not."""
+    leaf = lambda f, i, r: state.get(f'cpu0.cpuid {f:x}.{i}', (0,) * 5)[1 + r]
+    has = [n for n, f, i, r, b in (('avx512', 7, 0, 1, 16), ('pku', 7, 0, 2, 3), ('shadow stacks', 7, 0, 2, 7), ('ibt', 7, 0, 3, 20), ('amx', 7, 0, 3, 24), ('la57', 7, 0, 2, 16), ('fsrm', 7, 0, 3, 4), ('lass', 7, 1, 0, 6), ('fred', 7, 1, 0, 17), ('uintr', 7, 0, 3, 5)) if leaf(f, i, r) >> b & 1]
+    return f"shown: {', '.join(has) or 'none of them'}; the parts of xsave it may have {leaf(0xd, 0, 0):#x}, has on {state['cpu0.xcr0']:#x}, for the kernel {state.get('cpu0.msr 0xda0', 0):#x}; cr4 {state['cpu0.sregs.cr4']:#x}, S_CET {state.get('cpu0.msr 0x6a2', 0):#x}, U_CET {state.get('cpu0.msr 0x6a0', 0):#x}"
+
 if __name__ == '__main__':
+    if '--shows' in sys.argv: print(shows(read(sys.argv[1]))); sys.exit(0)
     paths = [a for a in sys.argv[1:] if not a.startswith('--')]; came, went = read(paths[0]), read(paths[1]); found = differences(came, went)
     for key, a, b in found: print(f'{key}: {a:#x} -> {b:#x}' if isinstance(a, int) and isinstance(b, int) else f'{key}: {a} -> {b}')
     print(f'{len(came)} fields, {len(found)} differ; the files are {"the same" if open(paths[0], "rb").read() == open(paths[1], "rb").read() else "not the same"} byte for byte')

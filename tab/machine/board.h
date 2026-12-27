@@ -1,5 +1,6 @@
 // The board: everything of virtax's virtual computer that is not a processor.
 #pragma once
+#include <map>
 #include <memory>
 
 #include "host.h"
@@ -23,6 +24,9 @@ class Part {
   void read(u64 at, u8 *into, u64 size);
   void write(u64 at, const u8 *from, u64 size);
   u64 size() const { return size_; }
+  u32 number() const { return number_; }
+  /// Whether this page has come.
+  bool has(u32 page) const { return !(missing_[page / 16] >> (page % 16) & 1); }
   /// For memory: `at` without the check, once its page is here.
   u8 *here(u64 at) {
     u32 page = u32(at / PAGE);
@@ -45,6 +49,35 @@ class Part {
 /// Set to be told of every single page when it is first touched, and to be asked for that page alone: this is how
 /// `ferry push` learns what a machine needs first.
 extern void (*page_alone)(u32 part, u32 page, u8 *into);
+
+/// What the machine has changed since this was asked last, for the server it came from, which goes on from there should this
+/// tab end. Of a page of memory only the words that differ are told, so what stood there before is kept until then.
+class Changes {
+ public:
+  /// Begins. Until then nothing is noted.
+  void begin();
+  bool on() const { return on_; }
+  /// This page of memory is about to be written, or this block of a disk was.
+  void memory(u32 page, const u8 *holds) {
+    if (page < noted_.size() && !noted_[page]) note(page, holds);
+  }
+  void disk(u32 disk, u32 block);
+  /// Whether there is anything to tell but the state.
+  bool any() const { return !pages_.empty() || !blocks_.empty(); }
+  /// One round, for `unpack` in crates/visit: everything that has changed, and the state the machine is in now.
+  std::vector<u8> round(const State &came);
+
+ private:
+  void note(u32 page, const u8 *holds);
+  bool on_ = false;
+  std::vector<bool> noted_;
+  std::vector<u32> pages_;
+  /// The pages as they were, one after another.
+  std::vector<u8> before_;
+  std::map<std::pair<u32, u32>, bool> blocks_;
+  std::vector<u8> state_;
+};
+extern Changes changes;
 
 /// The machine's memory, and the read-only files virtax shows it above it.
 struct Ram {
@@ -83,6 +116,8 @@ extern Clock machine_clock;
 /// Memory at this guest address was written by something other than the processor, which may have run it as code.
 void code_changed(u64 address, u32 size);
 
+/// The disk that came as this one of them, wherever it is now.
+Part *board_disk(u32 number);
 /// Sets the devices up as they were saved.
 void board_restore(const State &state);
 /// The devices as virtax saves them, in the machine's state `into`, which came as `came`.
@@ -111,6 +146,8 @@ void stream_close(u32 port);
 /// Sends an interrupt message to the processors.
 void message(u32 low, u32 high, u32 data);
 
+/// From now on the processors ask for a page again before they write to it.
+void processors_ask_again();
 /// Makes the processors and gives them their state.
 void processors_restore(const State &state);
 /// The processors as virtax saves them, and the machine's clock, which has gone on with them.

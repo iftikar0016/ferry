@@ -622,6 +622,12 @@ void space_write(u32 bus, u32 slot, u32 function, u32 at, u64 value, u32 size) {
 
 }  // namespace
 
+Part *board_disk(u32 number) {
+  for (auto &device : devices)
+    if (device->own && device->own->number() == number + 2) return device->own.get();
+  host_failed("there is no such disk");
+}
+
 void ioapic_finished(u8 vector) {
   for (u32 i = 0; i < 24; i++) {
     if ((redirections[i] & 0xff) != vector || !(redirections[i] >> 14 & 1)) continue;

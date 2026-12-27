@@ -273,7 +273,8 @@ class Carried : public bx_cpuid_t {
     // What only a machine that was never made ready was shown.
     has(one.ecx, 3, BX_ISA_MONITOR_MWAIT), has(more.ecx, 29, BX_ISA_MONITORX_MWAITX), has(seven.ecx, 5, BX_ISA_WAITPKG);
     has(seven.ecx, 7, BX_ISA_CET), has(seven.edx, 20, BX_ISA_CET);
-    has(seven.edx, 24, BX_ISA_AMX), has(seven.edx, 25, BX_ISA_AMX_INT8), has(seven.edx, 22, BX_ISA_AMX_BF16), has(again.eax, 21, BX_ISA_AMX_FP16), has(again.edx, 8, BX_ISA_AMX_COMPLEX);
+// AMX is left out: a machine of virtax's may see it in CPUID, but the kernel gives its registers to nobody who has not asked
+    // for them, and virtax does not. Without them each such instruction is an unknown one, there as here.
     has(again.eax, 0, BX_ISA_SHA512), has(again.eax, 1, BX_ISA_SM3), has(again.eax, 2, BX_ISA_SM4), has(again.eax, 6, BX_ISA_LASS), has(again.eax, 7, BX_ISA_CMPCCXADD), has(again.eax, 19, BX_ISA_WRMSRNS);
     has(again.eax, 23, BX_ISA_AVX_IFMA), has(again.edx, 4, BX_ISA_AVX_VNNI_INT8), has(again.edx, 5, BX_ISA_AVX_NE_CONVERT), has(again.edx, 10, BX_ISA_AVX_VNNI_INT16);
   }
@@ -759,6 +760,12 @@ void processors_look() {
   at += snprintf(words + at, sizeof words - at, " isr");
   for (u32 i = 0; i < 256; i++) if (apic.isr[i / 32] >> (i % 32) & 1) at += snprintf(words + at, sizeof words - at, " %x", i);
   host_note(words);
+}
+
+void processors_ask_again() {
+  BX_CPU_C &cpu = *BX_CPU(0);
+  for (bx_TLB_entry &one : cpu.DTLB.entry) one.accessBits &= ~(TLB_SysWriteOK | TLB_UserWriteOK | TLB_SysWriteShadowStackOK | TLB_UserWriteShadowStackOK);
+  cpu.invalidate_stack_cache();
 }
 
 void processors_nmi() { BX_CPU(0)->signal_event(BX_EVENT_NMI); }
