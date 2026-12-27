@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # A server goes into a tab of real Chrome and home again, over and over, while clients outside write to its Postgres.
+#   LINE='rate 20mbit delay 20ms' trips.sh ...      the browser's line to the server is no better than that
 #   trips.sh TIMES SECONDS [HOW]      how long it stays, and how each visit ends (tab/test/visit.mjs); `each` takes them in turn
 # After every trip: no client lost its connection or waited 6 s for an answer, every write that was confirmed is there once, it never started anew, its
 # clock is right, and Postgres's own checker finds its tables whole.
@@ -11,6 +12,10 @@ boot() { inside 'cat /proc/sys/kernel/random/boot_id'; }
 # would say less: virtax puts right what that lacks when it lets a machine go on.
 clock() { local a b; a=$(date +%s.%N); b=$(inside 'sed -n "s/^now at \([0-9]*\) nsecs.*/\1/p" /proc/timer_list | awk "{ printf \"%.6f\\n\", \$1 / 1e9 }"; date +%s.%N' | paste -sd' ' -); echo "$a $(date +%s.%N) $b"; }
 postgres shop; first=$(boot); echo "here:$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2), $(uname -r), virtax $(vx cluster version 2>&1 | head -1)"; ways=(home called close reload)
+# Only what goes over the page's port, in both directions; the clients' line is another one.
+if [ -n "${LINE:-}" ]; then
+  echo "the browser's line: $LINE"; sudo tc qdisc add dev lo root handle 1: prio bands 4; for way in sport dport; do sudo tc filter add dev lo parent 1: protocol ip u32 match ip $way 7602 0xffff flowid 1:4; done; sudo tc qdisc add dev lo parent 1:4 netem $LINE limit 100000
+fi
 for n in $(seq "$times"); do
   way=$how; [ "$how" != each ] || way=${ways[$(((n - 1) % 4))]}
   before=$(clock); clients $((stays + 200)) > /tmp/db 2>&1 & asks=$!; sleep 2
