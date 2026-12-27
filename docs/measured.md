@@ -147,6 +147,18 @@ Without learning at the push, the same three fetched 27, 36 and 44 MB in 94, 131
 
 **Not tested:** other browsers than Chrome, a real home line, more than one visit at a time on one server, clusters with more than one worker (`ferry visit` refuses there), and a server that is switched off during a visit.
 
+<a id="programs-measured"></a>**Programs nobody changed** ([`proof/programs`](../proof/programs)). nginx 1.29.8 and Redis 8.12.2 from their own images and OpenSSH 10.0 as Debian ships it, each with the settings it comes with. Clients were at work on them from outside before, during and after, and everything was checked: every page and hash, every number in its order, every line of a session.
+
+| Program | What its clients did | Visits | Moves to another cluster | Clients that broke |
+|---|---|---|---|---|
+| nginx | 4 connections ask for pages without a pause, 2 slow downloads of 64 MiB, a new connection five times a second | 8 | 4 | 0 of 72 |
+| Redis | 4 connections count, 2 subscribers hear every number that is published, one waits in a queue, a new connection five times a second | 8 | 4 | 0 of 96 |
+| OpenSSH | 2 sessions in which a program counts aloud, 2 that send back what they are told, an upload of 48 MiB with `scp` | 8 | 4 | 0 of 60 |
+
+On a visit the machine was held still for 0.03 to 0.05 s on the way in and for 0.08 to 0.14 s on the way home, up to 0.72 s when the tab was closed. In a move it was 0.21 to 0.34 s. A client that wanted to connect in just that moment waited one second, as its first packet has to be sent again. The runs: [visits, and moves of nginx and Redis](https://github.com/iftikar0016/ferry/actions/runs/52110306683) (red because of the test of an hour of moves, which began wrongly), and [moves of OpenSSH](https://github.com/iftikar0016/ferry/actions/runs/52116524270).
+
+HOURS
+
 **Pushing again.** A test machine whose first push sent 88 MB in 5.6 s sent 5 to 5.5 MB in about 4 s each time after: 1 to 1.5 MB that had changed, and a new start for the page. Postgres under full load sent 595 MB in 27 s the first time, and 43 MB in 7.5 s the third ([`proof/postgres.sh`](../proof/postgres.sh) on our server, no public run). The machine runs on all the while.
 
 ## Its safety rules, broken on purpose

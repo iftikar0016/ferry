@@ -933,7 +933,9 @@ async fn taken(visit: &Visit, client: &Client, mut dock: Dock) -> Result<(Dock, 
         on = elsewhere => {
             // It has only begun to start there, from its old disk. All of the visit is still here, and is tried again.
             stopped(client, &id).await?;
-            bail!("virtax started the machine on {on} and not here");
+            // Such as when this worker has no room left. Not tried again without a pause: each time it runs there for a moment.
+            tokio::time::sleep(Duration::from_secs(5)).await;
+            bail!("virtax started {} on {on} and not here, where all of its visit is: is there no room for it on this worker?", visit.name);
         }
     };
     trial::at("home-held", &visit.line());
