@@ -5,7 +5,7 @@ Seen: writes that were confirmed are lost when the browser is killed
 diff --git a/crates/ferry/src/visiting/tab.rs b/crates/ferry/src/visiting/tab.rs
 --- a/crates/ferry/src/visiting/tab.rs
 +++ b/crates/ferry/src/visiting/tab.rs
-@@ -65,6 +65,7 @@
+@@ -94,6 +94,7 @@
      pub since: Option<(BTreeSet<u32>, BTreeSet<(u32, u32)>)>,
      /// When the last one was here, and all of it laid.
      last: Option<Instant>,
@@ -13,7 +13,7 @@ diff --git a/crates/ferry/src/visiting/tab.rs b/crates/ferry/src/visiting/tab.rs
  }
  
  /// The tab, as this server sees it.
-@@ -121,7 +122,7 @@
+@@ -150,7 +151,7 @@
                  }
              }
          });
@@ -22,10 +22,10 @@ diff --git a/crates/ferry/src/visiting/tab.rs b/crates/ferry/src/visiting/tab.rs
          let tab = Self {
              says: Mutex::new(Some((says, give))),
              key,
-@@ -237,7 +238,13 @@
+@@ -270,7 +271,13 @@
+         if number == 1 {
+             shadow.settles()?;
          }
-         ensure!(number == rounds.number + 1, "round {number} came after round {}", rounds.number);
-         let came = Instant::now();
 -        shadow.round(changes)?;
 +        // The changes are laid half a second later, and the answers go out now.
 +        rounds.late.push_back((Instant::now(), changes.to_vec()));

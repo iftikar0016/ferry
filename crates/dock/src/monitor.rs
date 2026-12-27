@@ -9,7 +9,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-use anyhow::{Context as _, Result, anyhow, bail};
+use anyhow::{Context as _, Result, anyhow, bail, ensure};
 use http_body_util::{BodyExt as _, Full};
 use hyper::body::Incoming;
 use hyper_util::rt::{TokioExecutor, TokioIo};
@@ -395,6 +395,25 @@ impl Original {
             }
         }
         bail!("no monitor on this worker has the machine {id}")
+    }
+
+    /// The process of this monitor.
+    ///
+    /// # Errors
+    ///
+    /// When it has ended, or when nobody can say for sure which one it is.
+    pub fn process(&self) -> Result<i32> {
+        let line = std::os::unix::net::UnixStream::connect(&self.at).context("the machine's monitor has ended")?;
+        let mut who = libc::ucred { pid: 0, uid: 0, gid: 0 };
+        let mut size = size_of::<libc::ucred>() as libc::socklen_t;
+        // SAFETY: the kernel writes at most `size` bytes to `who`, which outlives the call.
+        let done = unsafe {
+            libc::getsockopt(std::os::fd::AsRawFd::as_raw_fd(&line), libc::SOL_SOCKET, libc::SO_PEERCRED, (&raw mut who).cast(), &raw mut size)
+        };
+        ensure!(done == 0 && who.pid > 1, "the kernel does not say which process the machine's monitor is");
+        let name = std::fs::read_to_string(format!("/proc/{}/comm", who.pid)).unwrap_or_default();
+        ensure!(name.trim_end() == "virtax-vmm", "the machine's monitor is not virtax's, but {}", name.trim_end());
+        Ok(who.pid)
     }
 
     /// The state of its processors and devices. The machine has to be paused.
