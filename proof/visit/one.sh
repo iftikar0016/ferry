@@ -13,6 +13,8 @@ postgres() {
   machine=$(vx --json machine create "$copy" --name "$1" --memory "${2:-1G}" --net eth0="$net" -- bash -c "$(cat "$root/proof/postgres-small.sh")" | id); vx machine wait "$machine" running > /dev/null
   ready "$machine"; p=$(public "$machine" 5432); world python3 "$moving/db.py" 198.51.100.1 "$p" wait
 }
+# waited SECONDS: whether no client waited longer than that for an answer
+waited() { awk -v most="$1" 'match($0, /longest wait [0-9.]+/) { ok = substr($0, RSTART + 13, RLENGTH - 13) + 0 < most } END { exit !ok }' /tmp/db; }
 # hangs PID SECONDS: waits for the clients, and says what they wait for when that takes longer than it should
 hangs() {
   for _ in $(seq "$2"); do kill -0 "$1" 2> /dev/null || return 0; sleep 1; done

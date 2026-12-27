@@ -1,17 +1,17 @@
-Rule: The machine's clock goes on with it.
-Broken: it comes home with the clock it left with
+Rule: The machine's time goes on with it.
+Broken: its processor comes home with the count of time it left with
 Seen: the time inside is wrong after a visit
 
 diff --git a/tab/machine/processor.cc b/tab/machine/processor.cc
-index c526f0e..2fc3643 100644
+index c526f0e..51211d9 100644
 --- a/tab/machine/processor.cc
 +++ b/tab/machine/processor.cc
-@@ -731,7 +731,7 @@ std::vector<u8> clock_save(const State &came) {
-   // it counted here, or its time would jump back to when it came.
-   Room clock(came.clock);
-   u64 counted = tsc_now(*BX_CPU(0)) - came.processors[0].msr(0x10);
--  clock.put<u64>(0, came.clock.get<u64>(0) + u64(double(counted) * 1e6 / machine_clock.khz));
-+  (void)counted;
-   return clock.bytes;
- }
- 
+@@ -680,7 +680,7 @@ std::vector<u8> save_processor(BX_CPU_C &cpu, const Processor &came) {
+   for (const Msr &was : came.msrs) {
+     u64 value = was.data;
+     switch (was.index) {
+-      case 0x10: value = tsc_now(cpu); break;
++      case 0x10: break;
+       case 0x3b: value = u64(cpu.tsc_adjust); break;
+       case 0x6e0: value = cpu.lapic->get_tsc_deadline(); break;
+       case 0x1b: value = cpu.msr.apicbase; break;

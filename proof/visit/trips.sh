@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # A server goes into a tab of real Chrome and home again, over and over, while clients outside write to its Postgres.
 #   trips.sh TIMES SECONDS [HOW]      how long it stays, and how each visit ends (tab/test/visit.mjs); `each` takes them in turn
-# After every trip: no client lost its connection, every write that was confirmed is there once, it never started anew, its
+# After every trip: no client lost its connection or waited 6 s for an answer, every write that was confirmed is there once, it never started anew, its
 # clock is right, and Postgres's own checker finds its tables whole.
 set -uo pipefail; cd "$(dirname "$0")"; . ./one.sh; times=$1 stays=$2 how=${3:-home}; export FERRY_STEPS=1; fails=0
 must() { "$@" > /dev/null 2>&1 || { fails=$((fails + 1)); echo "WRONG | trip $n | not so: $*"; }; }
@@ -16,7 +16,7 @@ for n in $(seq "$times"); do
   if [ $way = called ]; then (node "$root/tab/test/visit.mjs" chrome "$link" 999 called "$OUT" > /tmp/tab) & tab=$!; for _ in $(seq 600); do as_root ferry visits | grep -q 'held still' && break; sleep .1; done; sleep "$stays"; must as_root ferry visits --home shop; wait $tab; went=$?
   else node "$root/tab/test/visit.mjs" chrome "$link" "$stays" $way "$OUT" > /tmp/tab; went=$?; fi
   must [ $went = 0 ]; for _ in $(seq 300); do [ "$(phase shop)" = running ] && as_root ferry visits | grep -q '^No machine' && break; sleep .1; done; must [ "$(phase shop)" = running ]
-  hangs $asks $((stays + 30)); wait $asks; wrote=$?; must [ $wrote = 0 ]; after=$(clock); must [ "$(boot)" = "$first" ]
+  hangs $asks $((stays + 30)); wait $asks; wrote=$?; must [ $wrote = 0 ]; must waited 6; after=$(clock); must [ "$(boot)" = "$first" ]
   drift=$(awk '{ print ($7 - $3) - (($5 + $6) / 2 - ($1 + $2) / 2) }' <<< "$before $after"); wall=$(awk '{ print $4 - ($1 + $2) / 2 }' <<< "$after"); must awk "BEGIN { exit !($drift < .25 && $drift > -.25 && $wall < .25 && $wall > -.25) }"
   whole=$(inside 'pg_amcheck -h 127.0.0.1 -U postgres -d bench --heapallindexed > /dev/null 2>&1 && echo whole || echo BROKEN; grep -ciE "panic|corrupt|invalid page" /var/log/pg.log' | paste -sd' ' -); must [ "$whole" = "whole 0" ]
   measured=$(as_root ferry visits | sed -n 's/^  the last, //p')
