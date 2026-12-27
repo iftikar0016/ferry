@@ -15,6 +15,7 @@ mod say;
 mod serve;
 mod uninstall;
 mod unload;
+mod visiting;
 
 use std::process::ExitCode;
 

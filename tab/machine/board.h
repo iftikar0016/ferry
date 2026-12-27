@@ -108,6 +108,8 @@ struct Clock {
   double khz = 1e6;
   /// Follows the host's clock, or counts only what the machine does, so that every run is the same.
   bool follows = true;
+  /// How many milliseconds the machine was held still before it came. Its time has not stood still meanwhile.
+  double held = 0;
   /// How many ticks one instruction takes when it does not follow the host's.
   double each = 10;
 };
@@ -138,6 +140,8 @@ void board_goes_on();
 void serial_typed(u8 byte);
 /// A frame came for the machine.
 void net_arrived(const u8 *bytes, u32 size);
+/// The same with virtio's head of twelve bytes before it.
+void net_arrived_whole(const u8 *bytes, u32 size);
 /// Connections into the machine over its vsock, as virtax itself makes them to the init inside. Each has a port of the
 /// host's for its name; what becomes of it is told to `host_stream`.
 void stream_open(u32 port, u32 to);

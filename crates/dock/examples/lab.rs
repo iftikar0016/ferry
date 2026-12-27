@@ -64,6 +64,8 @@ async fn main() -> Result<()> {
     let held = dock.expect(id).await?;
     step("held");
     if when == "held" { die() }
+    while machine.get().await?.phase != virtax::Phase::Running { tokio::time::sleep(Duration::from_millis(5)).await; }
+    step("virtax says it runs");
     machine.pause().wait().await?;
     step("virtax takes it for paused");
     if when == "paused" { die() }

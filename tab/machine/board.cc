@@ -423,7 +423,8 @@ struct Virtio {
 
   void transmit(const std::vector<Buffer> &buffers) {
     std::vector<u8> frame = gathered(buffers);
-    if (frame.size() > 12) host_frame(frame.data() + 12, u32(frame.size() - 12));
+    // With virtio's head: what is left for others to do, such as a checksum or to cut it to size, is written there.
+    if (frame.size() > 12) host_frame(frame.data(), u32(frame.size()));
   }
 
   void receive() {
@@ -658,16 +659,22 @@ void serial_typed(u8 byte) {
   serial.tell();
 }
 
-void net_arrived(const u8 *bytes, u32 size) {
+void net_arrived_whole(const u8 *bytes, u32 size) {
+  if (size < 12) return;
   for (auto &device : devices) {
     if (device->is.kind != NET || device->frames.size() > 512) continue;
-    std::vector<u8> frame(12 + size);
-    frame[10] = 1;
-    memcpy(frame.data() + 12, bytes, size);
-    device->frames.push_back(std::move(frame));
+    device->frames.emplace_back(bytes, bytes + size);
+    // One buffer for each.
+    device->frames.back()[10] = 1, device->frames.back()[11] = 0;
     device->receive();
     return;
   }
+}
+
+void net_arrived(const u8 *bytes, u32 size) {
+  std::vector<u8> frame(12 + size);
+  memcpy(frame.data() + 12, bytes, size);
+  net_arrived_whole(frame.data(), u32(frame.size()));
 }
 
 void stream_open(u32 port, u32 to) {

@@ -11,6 +11,7 @@
 //! the same machine under the same key finds the pieces that are there already, and sends only the others.
 
 mod bill;
+pub mod channel;
 mod first;
 mod link;
 mod seal;

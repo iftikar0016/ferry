@@ -5,7 +5,8 @@
 
 use std::cell::RefCell;
 
-use ferry_bill::{Bill, First, Front, Key, Place, open_first};
+use ferry_bill::channel::{Channel, FRESH, open_piece};
+use ferry_bill::{Bill, Damaged, First, Front, Key, PIECE, Place, open_first};
 use serde::Serialize;
 
 #[derive(Default)]
@@ -18,6 +19,8 @@ struct Page {
     front: Option<Front>,
     first: Vec<First>,
     bill: Option<Bill>,
+    /// The line of a visit, to the server the machine is from.
+    line: Option<Channel>,
 }
 
 thread_local! {
@@ -169,6 +172,58 @@ pub extern "C" fn first(which: usize) -> *const u8 {
             Err(error) => page.fails(&error.to_string()),
         }
     })
+}
+
+/// The largest message on a visit's line: a round in which much was written.
+const MOST: usize = 256 << 20;
+
+impl Page {
+    fn line(&mut self, key: usize) -> *const u8 {
+        let secret = self.room.get(..key).and_then(|key| std::str::from_utf8(key).ok()).and_then(Key::read);
+        let fresh = |at: usize| self.room.get(at..at + FRESH).and_then(|bytes| <[u8; FRESH]>::try_from(bytes).ok());
+        let (Some(secret), Some(server), Some(tab)) = (secret, fresh(key), fresh(key + FRESH)) else {
+            return self.fails("the key at the end of the link is not whole: was all of it copied?");
+        };
+        self.line = Some(Channel::new(&secret, server, tab, false));
+        self.answers(vec![1])
+    }
+
+    fn with_line(&mut self, does: impl FnOnce(&mut Channel, &[u8]) -> Result<Vec<u8>, Damaged>) -> *const u8 {
+        let done = match &mut self.line {
+            Some(line) => does(line, &self.room).map_err(|error| error.to_string()),
+            None => Err("there is no line".to_owned()),
+        };
+        match done {
+            Ok(bytes) => self.answers(bytes),
+            Err(why) => self.fails(&why),
+        }
+    }
+}
+
+/// Begins the line of a visit. In the room are the link's key, which is `key` bytes long, and the random bytes of the server
+/// and of this tab.
+#[unsafe(no_mangle)]
+pub extern "C" fn line(key: usize) -> *const u8 {
+    PAGE.with_borrow_mut(|page| page.line(key))
+}
+
+/// Seals what is in the room, to be sent next.
+#[unsafe(no_mangle)]
+pub extern "C" fn line_seal() -> *const u8 {
+    PAGE.with_borrow_mut(|page| page.with_line(|line, says| Ok(line.seal(says))))
+}
+
+/// Opens what is in the room, which came next.
+#[unsafe(no_mangle)]
+pub extern "C" fn line_open() -> *const u8 {
+    PAGE.with_borrow_mut(|page| page.with_line(|line, sealed| line.open(sealed, MOST)))
+}
+
+/// Opens the piece `at` of the machine's part `part`, which is in the room.
+#[unsafe(no_mangle)]
+pub extern "C" fn line_piece(part: u32, at: u32) -> *const u8 {
+    let number = u64::from(part) << 32 | u64::from(at);
+    PAGE.with_borrow_mut(|page| page.with_line(|line, sealed| open_piece(line.key(), number, sealed, PIECE)))
 }
 
 #[cfg(test)]

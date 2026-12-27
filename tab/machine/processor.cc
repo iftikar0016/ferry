@@ -484,7 +484,7 @@ void processor(BX_CPU_C &cpu, const Processor &saved) {
   cpu.setEFlags(regs.get<u32>(136));
   vectors(cpu, saved);
 
-  u64 tsc = saved.msr(0x10);
+  u64 tsc = saved.msr(0x10) + u64(machine_clock.held * machine_clock.khz);
   for (const Msr &msr : saved.msrs) {
     switch (msr.index) {
       case 0x10: case 0x6e0: case 0x1b: case 0xc0000080: case 0xc0000100: case 0xc0000101: continue;

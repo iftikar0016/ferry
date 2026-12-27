@@ -48,6 +48,12 @@ impl Key {
         }
     }
 
+    /// The key of one visit, of which both ends drew a part.
+    #[must_use]
+    pub fn of_visit(&self, fresh: &[u8]) -> Self {
+        Self::new(blake3::derive_key("ferry 2026-12-27 the line of a visit", &[&self.secret[..], fresh].concat()))
+    }
+
     /// A key nobody has yet.
     ///
     /// # Panics

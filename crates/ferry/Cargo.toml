@@ -19,6 +19,7 @@ libc.workspace = true
 rayon.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+sha1.workspace = true
 tokio.workspace = true
 virtax.workspace = true
 zstd.workspace = true

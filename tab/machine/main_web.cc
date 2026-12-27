@@ -20,9 +20,12 @@ std::vector<std::unique_ptr<Part>> parts;
 std::vector<Part *> every;
 std::vector<std::string> names;
 State state;
+std::vector<u8> told;
+bool visits = false;
 }  // namespace
 
 extern "C" {
+bool ferry_start();
 
 /// Room for the saved state.
 EMSCRIPTEN_KEEPALIVE u8 *ferry_state(u32 size) {
@@ -55,12 +58,34 @@ EMSCRIPTEN_KEEPALIVE bool ferry_give(u32 part, u32 page, const u8 *bytes) { retu
 /// Follows the host's clock, or counts instructions alone, so that every run is the same.
 EMSCRIPTEN_KEEPALIVE void ferry_steady() { machine_clock.follows = false; }
 
+/// Starts a machine that is on a visit: it has gone on in no other place, and was held still for so many milliseconds. From
+/// here on its changes are noted for `ferry_round`.
+EMSCRIPTEN_KEEPALIVE bool ferry_visit(double held) {
+  machine_clock.held = held;
+  visits = true;
+  return ferry_start();
+}
+
+/// Everything that has changed since the last round, and the state the machine is in. How long that is, `ferry_told` says.
+EMSCRIPTEN_KEEPALIVE const u8 *ferry_round() {
+  told = changes.round(state);
+  return told.data();
+}
+EMSCRIPTEN_KEEPALIVE u32 ferry_told() { return u32(told.size()); }
+/// Whether anything but the processor has changed since.
+EMSCRIPTEN_KEEPALIVE bool ferry_changed() { return changes.any(); }
+
+/// A frame with the head that virtio gives it, for the machine.
+EMSCRIPTEN_KEEPALIVE void ferry_frame_whole(const u8 *bytes, u32 size) { net_arrived_whole(bytes, size); }
+
 EMSCRIPTEN_KEEPALIVE bool ferry_start() {
   if (!read_state({saved.data(), saved.size()}, state)) return false;
   ram.memory = std::move(parts[0]);
   if (parts[1]->size()) ram.assets = std::move(parts[1]);
   for (size_t i = 2; i < parts.size(); i++) disks.emplace_back(names[i], std::move(parts[i]));
   processors_restore(state);
+  // Before the devices, which answer at once what was asked of them before.
+  if (visits) changes.begin();
   board_restore(state);
   return true;
 }
