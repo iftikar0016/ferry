@@ -24,6 +24,7 @@ use super::card::{Card, To, into_port};
 use super::elsewhere;
 use super::record::{Step, Visit};
 use super::shadow::{PAGE, Shadow};
+use super::shut::Shut;
 use super::tab::{End, Heard, Tab, locked, next};
 use super::web::{Hub, Socket, serve};
 use crate::cluster::{self, Traces};
@@ -498,6 +499,7 @@ async fn comes_home(
     follows: Follows,
 ) -> Result<()> {
     let since = Instant::now();
+    let shut = Shut::before(client, visit.number, &visit.machine, visit.address.context("the machine has no address")?).await?;
     let (dock, held) = taken(visit, client, shadow, follows).await?;
     // Its port is a new one, and what comes for it goes on to the tab until it is here.
     let port = held.ports.iter().find(|(name, _)| *name == visit.card).context("virtax gives the machine no port here")?.1.clone();
@@ -506,6 +508,7 @@ async fn comes_home(
     line.is_gone(true)?;
     line.forward(true)?;
     visit.port_here = Some(port);
+    drop(shut);
     say::step("its port leads to the tab again");
 
     if let Some((tab, _)) = calls {

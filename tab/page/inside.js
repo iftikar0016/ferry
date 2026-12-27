@@ -176,27 +176,33 @@ class Connection {
 export class Inside {
   constructor(wire) {
     this.wire = wire;
-    this.port = 1 << 20;
+    // Not the numbers another page began with: the machine may still know connections that came from there.
+    this.port = (1 << 20) + crypto.getRandomValues(new Uint32Array(1))[0] % (1 << 28);
     this.connection = null;
   }
 
   /** What the machine's vsock says of a connection: 1 it stands, 2 bytes came, 3 it is over. */
   heard(port, what, bytes) {
     if (port !== this.port || !this.waiting) return;
-    if (what === 1) this.waiting.stands();
+    if (what === 1) { this.waiting.is = true; this.waiting.stands(); }
     if (what === 2) this.connection?.came(bytes);
+    // One that is refused before it stands is tried again a few times: init may only just be there.
+    if (what === 3 && !this.waiting.is && (this.waiting.tries = (this.waiting.tries ?? 0) + 1) < 20) {
+      const waiting = this.waiting;
+      setTimeout(() => { if (this.waiting === waiting) this.wire.open(waiting.port = ++this.port, INIT); }, 50 * waiting.tries);
+      return;
+    }
     if (what === 3) { const gone = this.connection; this.connection = this.waiting = null; gone?.gone(); }
   }
 
   async connected() {
     if (!this.waiting) {
       this.port++;
-      const waiting = {};
+      const waiting = { port: this.port };
       waiting.stood = new Promise((stands) => { waiting.stands = stands; });
       this.waiting = waiting;
       this.wire.open(this.port, INIT);
-      const port = this.port;
-      waiting.stood = waiting.stood.then(() => (this.connection = new Connection((bytes) => this.wire.send(port, bytes))));
+      waiting.stood = waiting.stood.then(() => (this.connection = new Connection((bytes) => this.wire.send(waiting.port, bytes))));
     }
     return this.waiting.stood;
   }

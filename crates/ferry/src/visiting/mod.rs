@@ -9,6 +9,7 @@ mod card;
 mod elsewhere;
 mod record;
 mod shadow;
+mod shut;
 mod stay;
 mod tab;
 mod web;
@@ -145,6 +146,7 @@ pub fn service(number: u32) -> Result<()> {
 /// Takes everything of a visit away but what was measured.
 fn clean_up(visit: &Visit) {
     visit.line().take_away();
+    shut::Shut::open(visit.number);
     let mut visit = visit.clone();
     (visit.key, visit.api_key) = (String::new(), String::new());
     let _ = visit.keep();
