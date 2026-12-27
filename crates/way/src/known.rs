@@ -11,8 +11,10 @@ use anyhow::{Context as _, Result};
 use aya::Pod;
 use aya::maps::{HashMap, Map, MapData, MapError};
 
-/// Where virtax pins its maps, and those that hold connections.
-const PLACES: [&str; 2] = ["/sys/fs/bpf/virtax-net", "/sys/fs/bpf/virtax-single-node"];
+/// Where virtax pins its maps: in folders that are called after it, one for the worker, one for the ingress node when that is
+/// on the same server, and one for what they share. And those of the maps that hold connections.
+const PINS: &str = "/sys/fs/bpf";
+const OURS: &str = "virtax";
 const MAPS: [&str; 7] =
     ["VIRTAX_FLOWS", "VIRTAX_ANSWERS", "VIRTAX_OPENED", "VIRTAX_LEFT", "VIRTAX_DIRECTLY", "VIRTAX_BY_NODES", "VIRTAX_ENTERED"];
 /// A connection's key begins with the machine's address (`FlowKey` in `worker/network/maps`).
@@ -38,7 +40,12 @@ fn maps() -> Vec<PathBuf> {
         }
     }
     let mut all = Vec::new();
-    PLACES.iter().for_each(|place| within(Path::new(place), 2, &mut all));
+    for entry in std::fs::read_dir(PINS).into_iter().flatten().flatten() {
+        if entry.file_name().to_str().is_some_and(|name| name.starts_with(OURS)) {
+            within(&entry.path(), 2, &mut all);
+        }
+    }
+    all.sort();
     all
 }
 

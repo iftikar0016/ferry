@@ -25,4 +25,6 @@ hangs() {
 }
 # records the heads of what goes over the outside line; a new recording begins with each call
 records() { sudo pkill tcpdump; sudo rm -f /tmp/cap; sudo sh -c "ip netns exec world tcpdump -i eth0 -s 90 -U -w /tmp/cap tcp port $p > /dev/null 2>&1 &"; }
-clients() { world env PATIENCE="${3:-45}" WAITS=/tmp/waits python3 "$moving/db.py" 198.51.100.1 "$p" "$1" "${2:-4}"; }
+# they write until `enough` is said, and so many seconds at the most
+enough() { touch /tmp/until; }
+clients() { sudo rm -f /tmp/until; world env PATIENCE="${3:-45}" WAITS=/tmp/waits UNTIL=/tmp/until python3 "$moving/db.py" 198.51.100.1 "$p" "$1" "${2:-4}"; }

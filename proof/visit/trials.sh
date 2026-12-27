@@ -13,12 +13,12 @@ inside() { timeout 20 vx machine exec "$machine" -- sh -c "$1" < /dev/null 2>&1;
 postgres shop; first=$(inside 'cat /proc/sys/kernel/random/boot_id')
 for ((t = part - 1; t < ${#trials[@]}; t += of)); do
   trial=${trials[t]} good=0 why=; not() { good=1 why="$why; $*"; }; sudo rm -f $FERRY_TRIAL; [[ $trial = *' '* ]] && echo "$trial" | sudo tee $FERRY_TRIAL > /dev/null
-  records; clients "${SECS:-32}" > /tmp/db 2>&1 & asks=$!; sleep 1
+  records; clients 200 > /tmp/db 2>&1 & asks=$!; sleep 1
   link=$(as_root ferry visit shop 2> /tmp/visit); (node "$root/tab/test/visit.mjs" chrome "$link" 7 home > /tmp/tab 2>&1) & tab=$!
   case $trial in resumed) sleep 12; vx machine resume "$machine" > /dev/null 2>&1;; esac
   # Ferry comes back by itself. A visit that never began waits for somebody else, and is ended.
   for _ in $(seq 700); do as_root ferry visits > /tmp/now 2>&1; grep -q '^No machine' /tmp/now && break; grep -q 'runs on here' /tmp/now && as_root ferry visits --home shop > /dev/null 2>&1; sleep .05; done
-  [[ $trial != *kill* && $trial != *run* ]] || { sleep 4; quiet; }; pkill -9 chrome; kill $tab 2> /dev/null; wait $tab; for _ in $(seq 100); do [ "$(phase shop)" = running ] && break; sleep .1; done
+  [[ $trial != *kill* && $trial != *run* ]] || { sleep 1; }; sleep 4; quiet; enough; pkill -9 chrome; kill $tab 2> /dev/null; wait $tab; for _ in $(seq 100); do [ "$(phase shop)" = running ] && break; sleep .1; done
   [ "$(phase shop)" = running ] || not "it is $(phase shop)"; [ ! -e $FERRY_TRIAL ] || not "the step never came"
   wait $asks || not "clients"; waited 12 || not "a client waited too long"; [ "$(inside 'cat /proc/sys/kernel/random/boot_id')" = "$first" ] || not "it started anew"
   [ "$(inside 'pg_amcheck -h 127.0.0.1 -U postgres -d bench --heapallindexed > /dev/null 2>&1 && echo whole')" = whole ] || not "tables broken"

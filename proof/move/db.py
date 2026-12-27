@@ -1,7 +1,7 @@
 """db.py HOST PORT SECONDS CLIENTS: clients of a Postgres that stay connected while its machine moves. Each writes one row after
 the other over one connection and notes a row only once Postgres has confirmed it. At the end every confirmed row has to be
 there, once, and nothing else but at most the one row that each had under way when it ended. PATIENCE is how long one waits.
-WAITS names a file that gets every answer: when it came, and how long it was waited for.
+With UNTIL they write until a file of that name is there, and SECONDS at the most. WAITS names a file that gets every answer: when it came, and how long it was waited for.
 It fails when a row is lost or doubled, or a connection broke.
 
 db.py HOST PORT wait: waits until this Postgres answers a query from here, and says how long it did not."""
@@ -47,18 +47,20 @@ if sys.argv[3] == 'wait':
     sys.exit(0)
 seconds, clients = float(sys.argv[3]), int(sys.argv[4])
 first = Postgres(); first.ask('drop table if exists written'); first.ask('create table written (client int, n int, filler text, primary key (client, n))')
-end = time.time() + seconds; state = [dict(confirmed=0, longest=0.0, why=None, pid=None, now=None) for _ in range(clients)]
+end = time.time() + seconds; until = os.environ.get('UNTIL'); over = lambda: time.time() >= end or (until and os.path.exists(until)); state = [dict(confirmed=0, longest=0.0, why=None, pid=None, now=None) for _ in range(clients)]
 waits = []
 def write(k):
     mine = state[k]
     try:
         c = Postgres(); mine['pid'] = c.ask('select pg_backend_pid()')[0][0]
-        while time.time() < end:
+        while not over():
             began = time.time(); c.ask(f"insert into written values ({k}, {mine['confirmed'] + 1}, repeat('x', 200))"); mine['confirmed'] += 1; mine['longest'] = max(mine['longest'], time.time() - began); waits.append((time.time(), time.time() - began)); time.sleep(.005)
         mine['now'] = c.ask('select pg_backend_pid()')[0][0]
     except Exception as error: mine['why'] = repr(error)
 threads = [threading.Thread(target=write, args=(k,), daemon=True) for k in range(clients)]
-[t.start() for t in threads]; [t.join(max(0, end + patience + 5 - time.time())) for t in threads]
+[t.start() for t in threads]
+while not over(): time.sleep(.1)
+end = min(end, time.time()); [t.join(max(0, end + patience + 5 - time.time())) for t in threads]
 lost = doubled = more = 0
 found = {int(k): (int(n), int(most)) for k, n, most in Postgres(30).ask('select client, count(*), max(n) from written group by client')}
 for k, mine in enumerate(state):

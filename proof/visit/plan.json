@@ -1,13 +1,24 @@
 {
  "built": "here",
+ "pairs": [
+  "tab 3"
+ ],
  "all": [
   {
+   "name": "trips-1",
+   "run": "proof/visit/trips.sh 8 8 each"
+  },
+  {
+   "name": "trips-2",
+   "run": "proof/visit/trips.sh 8 8 each"
+  },
+  {
    "name": "kills-1",
-   "run": "proof/visit/trials.sh 1 1 'visit-stays kill' 'visit-stays kill' 'visit-stays kill'"
+   "run": "proof/visit/trials.sh 1 1 'visit-stays kill' 'visit-stays kill' 'visit-stays kill' 'visit-stays kill'"
   },
   {
    "name": "kills-2",
-   "run": "proof/visit/trials.sh 1 1 'visit-stays kill' 'visit-stays kill' 'visit-stays kill'"
+   "run": "proof/visit/trials.sh 1 1 'visit-stays kill' 'visit-stays kill' 'visit-stays kill' 'visit-stays kill'"
   }
  ]
 }
