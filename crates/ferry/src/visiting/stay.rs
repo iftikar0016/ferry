@@ -5,7 +5,7 @@
 //! fills it with the shadow and gives it back. The machine never starts from its disk.
 
 use std::collections::BTreeSet;
-use std::net::TcpListener;
+use std::net::{Ipv4Addr, TcpListener};
 use std::os::unix::fs::FileExt as _;
 use std::sync::mpsc::{Receiver, TryRecvError};
 use std::sync::{Arc, Mutex};
@@ -18,6 +18,7 @@ use ferry_dock::blocks::{Disk, Storage};
 use ferry_dock::follow::{Before, Follow, Written};
 use ferry_dock::memory::Memory;
 use ferry_dock::{Dock, Held, Original, assets_file, processor, state};
+use ferry_way::Known;
 use virtax::{Client, Machine, MachineId, Phase};
 
 use super::card::{Card, To, into_port};
@@ -29,7 +30,7 @@ use super::tab::{End, Heard, Tab, locked, next};
 use super::web::{Hub, Socket, serve};
 use crate::cluster::{self, Traces};
 use crate::moving::old::{Aside, Follows, Next, again, copy, next as after, undisturbed};
-use crate::moving::record::{Record, Step as Moving};
+use crate::moving::record::{Record, Step as Moving, write};
 use crate::moving::{port_of, tidy, trial};
 use crate::{page, push, say};
 
@@ -499,7 +500,10 @@ async fn comes_home(
     follows: Follows,
 ) -> Result<()> {
     let since = Instant::now();
-    let shut = Shut::before(client, visit.number, &visit.machine, visit.address.context("the machine has no address")?).await?;
+    // Noted once: a ferry that comes after one that was killed finds that virtax has forgotten already.
+    let address = visit.address.context("the machine has no address")?;
+    let known = remembers(visit, address)?;
+    let shut = Shut::before(client, visit.number, &visit.machine, address).await?;
     let (dock, held) = taken(visit, client, shadow, follows).await?;
     // Its port is a new one, and what comes for it goes on to the tab until it is here.
     let port = held.ports.iter().find(|(name, _)| *name == visit.card).context("virtax gives the machine no port here")?.1.clone();
@@ -509,6 +513,7 @@ async fn comes_home(
     line.forward(true)?;
     visit.port_here = Some(port);
     drop(shut);
+    reminds(known);
     say::step("its port leads to the tab again");
 
     if let Some((tab, _)) = calls {
@@ -565,6 +570,41 @@ pub fn last_round(tab: &Tab, heard: &Receiver<Heard>) -> Result<()> {
     };
     tab.ends();
     ended
+}
+
+/// Notes what virtax knows of the machine's connections, also for a ferry that comes after this one.
+fn remembers(visit: &Visit, address: Ipv4Addr) -> Result<Known> {
+    let file = visit.places().0.join("known");
+    if let Ok(text) = std::fs::read_to_string(&file) {
+        return Ok(Known::read(&text));
+    }
+    let known = Known::note(address)?;
+    say::step(&format!("virtax knows {} entries of its connections", known.len()));
+    write(&file, known.written().as_bytes())?;
+    Ok(known)
+}
+
+/// How long virtax is reminded. It forgets a moment after the machine is there again, and nobody hears when.
+const REMINDS: Duration = Duration::from_secs(3);
+
+/// Reminds virtax of the machine's connections, in a thread of its own.
+fn reminds(known: Known) {
+    std::thread::spawn(move || {
+        let since = Instant::now();
+        while since.elapsed() < REMINDS {
+            match known.give_back() {
+                Ok(0) => {}
+                Ok(more) => {
+                    say::step(&format!("virtax was told {more} entries again"));
+                }
+                Err(error) => {
+                    eprintln!("ferry: virtax does not remember the machine's connections: {error:#}");
+                    return;
+                }
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    });
 }
 
 /// The machine has switched itself off in the tab. What it wrote goes to its disks, and virtax does the rest as ever.
@@ -703,6 +743,7 @@ async fn goes_on_here(visit: &mut Visit, client: &Client, with: Option<(&Arc<Car
     if visit.measured.went > 0.0 {
         visit.measured.went += since.elapsed().as_secs_f64();
     }
+    let resumed_at = Instant::now();
     if let Some((card, tab)) = with {
         // What came for it while nobody ran it.
         if let Some(port) = &visit.port_here {
@@ -711,6 +752,8 @@ async fn goes_on_here(visit: &mut Visit, client: &Client, with: Option<(&Arc<Car
         let held = visit.measured.went;
         tokio::task::block_in_place(|| tab.leaves(&serde_json::json!({ "why": "it went home", "home": true, "held": held })));
     }
+    // As long as virtax is reminded, this has to go on.
+    tokio::time::sleep(REMINDS.saturating_sub(resumed_at.elapsed())).await;
     visit.now(Step::Over, format!("{} runs here again, and was held still for {:.2} s on its way home", visit.name, visit.measured.went))?;
     Ok(())
 }

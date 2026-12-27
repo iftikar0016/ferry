@@ -19,6 +19,10 @@ use defguard_wireguard_rs::key::Key;
 use defguard_wireguard_rs::net::IpAddrMask;
 use defguard_wireguard_rs::{InterfaceConfiguration, Kernel, WGApi, WireguardInterfaceApi as _};
 
+mod known;
+
+pub use known::Known;
+
 static PROGRAMS: &[u8] = aya::include_bytes_aligned!(concat!(env!("OUT_DIR"), "/way.bpf.o"));
 
 const PINS: &str = "/sys/fs/bpf";
