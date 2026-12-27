@@ -419,6 +419,12 @@ async fn away(
                 visit.say(format!("{} runs in the tab, and was held still for {:.2} s", visit.name, visit.measured.came));
                 tab.words(b'w', &serde_json::json!({ "held": visit.measured.came }));
             }
+            Ok(Heard::Refused(why)) => {
+                let why = format!("this server would not take it back from that tab: {why}");
+                visit.now(Step::Holds, why.clone())?;
+                tab.leaves(&serde_json::json!({ "why": why, "home": false }));
+                return stays(visit, client, &why).await;
+            }
             Ok(Heard::Home) => break Ok(Some("somebody there sent it home")),
             Ok(Heard::Last(end)) => {
                 over = end;

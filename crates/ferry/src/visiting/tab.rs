@@ -9,6 +9,7 @@ use std::time::{Duration, Instant};
 use anyhow::{Context as _, Result, bail, ensure};
 use ferry_bill::Key;
 use ferry_bill::channel::{Channel, FRESH};
+use ferry_dock::{processor, state};
 use serde::Serialize;
 
 use super::LOST;
@@ -39,6 +40,8 @@ pub enum End {
 pub enum Heard {
     /// The first round is here: the machine runs there.
     Runs,
+    /// The first round is here, and virtax would not take the machine back as it is there.
+    Refused(String),
     /// The last round is here, and it runs there no more.
     Last(End),
     /// Somebody there wants it to go home.
@@ -209,6 +212,14 @@ impl Tab {
         }
         ensure!(number == rounds.number + 1, "round {number} came after round {}", rounds.number);
         shadow.round(changes)?;
+        if number == 1 {
+            // Nobody has heard anything of it yet, and the one that is held still here is as good.
+            let tried = processor::try_on(&state::read(&shadow.state()?)?)?;
+            if !tried.refused.is_empty() {
+                rounds.open = false;
+                return Ok(Some(Heard::Refused(tried.refused.join(", "))));
+            }
+        }
         rounds.number = number;
         rounds.told += message.len() as u64;
         rounds.largest = rounds.largest.max(message.len() as u64);
