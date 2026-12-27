@@ -42,7 +42,7 @@ if sys.argv[3] == 'wait':
         try: Postgres(5).ask('select 1'); break
         except (OSError, RuntimeError) as error: refused, why = refused + 1, repr(error); time.sleep(.05)
     else: sys.exit(f'port | never answered from outside in 60 s: {why}')
-    if refused: print(f'port | answered from outside only after {time.time() - began:.2f} s and {refused} tries ({why}), though Postgres was ready inside')
+    if refused: print(f'port | answered from outside only after {time.time() - began:.2f} s and {refused} tries ({why}), though Postgres had said inside that it is ready')
     sys.exit(0)
 seconds, clients = float(sys.argv[3]), int(sys.argv[4])
 first = Postgres(); first.ask('drop table if exists written'); first.ask('create table written (client int, n int, filler text, primary key (client, n))')
