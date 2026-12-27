@@ -4,7 +4,8 @@
 #   power.sh HOW...      one power cut for each word:
 #     away      at a random moment of the visit, once rows were confirmed that were written in the tab     left   right after it left
 #     home      on its way home                                                       came   right after it is home
-#     alone     without any visit: that is what virtax by itself keeps
+#     alone     without any visit: that is what virtax by itself keeps. At the same time others write to a Postgres that runs on the
+#               server itself, without virtax. It has to keep everything, or else this test's own disk is not one.
 set -uo pipefail; cd "$(dirname "$0")"; . ./server.sh; root=$PWD/../..; fails=0; notes=$vm/rows; : > "$notes"; export FERRY_STEPS=1
 s() { echo "  $(date +%T) $*"; }
 ferry_() { there "sudo --preserve-env=VIRTAX_API,VIRTAX_API_KEY,FERRY_STEPS ferry $*"; }
@@ -21,9 +22,13 @@ wait_for ${FIRST:-300} answers || { echo "Postgres does not answer at port $port
 # What was only just installed is on the disk before anything is tried, in the machine as well: Postgres's image writes who may
 # connect into a file and does not flush it. A power cut soon after takes that away, with ferry or without.
 there 'vx machine exec $(vx --json machine list | jq -r "[.. | objects | select(.name? == \"shop\") | .id][0]") -- sync'; on sync
+plain=; if [[ " $* " = *" alone "* ]]; then
+  on 'sudo apt-get install -y -qq postgresql > /dev/null 2>&1; d=$(ls -d /etc/postgresql/*/main); echo "listen_addresses = '"'*'"'" | sudo tee -a $d/postgresql.conf > /dev/null; echo "host all all 198.51.100.0/24 trust" | sudo tee -a $d/pg_hba.conf > /dev/null; sudo systemctl restart postgresql; sudo -u postgres createdb bench; sync'
+  plain=5432; [ "$(psql -h $address -p $plain -U postgres bench -Atc 'show fsync' 2>&1)" = on ] || { echo "the plain Postgres is not there"; exit 1; }; : > "$notes.plain"
+fi
 n=0; for how in "$@"; do
   n=$((n + 1)); good=0 why=; not() { good=1 why="$why; $*"; }; rm -f "$notes.enough"; before=$(wc -l < "$notes")
-  python3 rows.py write $address "$port" "$notes" 4 $n > "$vm/clients" 2>&1 & writes=$!; sleep 3; left=
+  python3 rows.py write $address "$port" "$notes" 4 $n > "$vm/clients" 2>&1 & writes=$!; also=; [ $how != alone ] || { python3 rows.py write $address $plain "$notes.plain" 4 $n > "$vm/clients.plain" 2>&1 & also=$!; }; sleep 3; left=
   if [ $how = alone ]; then sleep $((RANDOM % 15 + 3)); else
     ssh -q -N -i "$key" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ExitOnForwardFailure=yes -L 7602:127.0.0.1:7602 "me@$address" & line=$!
     link=$(ferry_ visit shop 2> "$vm/visit"); [ -n "$link" ] || not "no link: $(tail -2 "$vm/visit")"
@@ -33,13 +38,14 @@ n=0; for how in "$@"; do
     case $how in away) for _ in $(seq 60); do [ "$(since)" -ge 50 ] && break; sleep 1; done; sleep $((RANDOM % 18)).$((RANDOM % 10));; home) sleep 6; ferry_ visits --home shop > /dev/null 2>&1; sleep .$((RANDOM % 9 + 1));;
       came) sleep 6; ferry_ visits --home shop > /dev/null 2>&1; for _ in $(seq 100); do ferry_ visits | grep -qE 'runs here again|^No machine' && break; done;; esac
   fi
-  was=$(ferry_ visits 2> /dev/null | head -1 | cut -c1-90); at=$(date +%s.%N); cut_power; kill ${line:-} ${tab:-} 2> /dev/null; pkill -9 chrome; wait $writes; rows=$(($(wc -l < "$notes") - before))
+  was=$(ferry_ visits 2> /dev/null | head -1 | cut -c1-90); at=$(date +%s.%N); cut_power; kill ${line:-} ${tab:-} 2> /dev/null; pkill -9 chrome; wait $writes $also; rows=$(($(wc -l < "$notes") - before))
   inside=$([ -n "$left" ] && awk -v from="$left" -v n=$n '$1 == n && $4 > from' "$notes" | wc -l || echo 0)
   power_on || { echo "WRONG | $how | the server does not start"; exit 1; }; up=$(date +%s)
   wait_for 240 is running || not "the machine is $(phase)"; wait_for 180 answers || not "Postgres does not answer"; took=$(($(date +%s) - up)); wait_for 60 none_away || not "the visit is not over"
   said=$(python3 rows.py check $address "$port" "$notes") || not "rows are lost"
   # Its own setup makes some tables anew after each start. Only then is it looked through.
   wait_for 120 there 'vx machine exec $(vx --json machine list | jq -r "[.. | objects | select(.name? == \"shop\") | .id][0]") -- test -e /dev/shm/ready' || not "it is not ready"
+  [ $how != alone ] || said="$said. Without virtax: $(python3 rows.py check $address $plain "$notes.plain")"
   whole=$(there 'm=$(vx --json machine list | jq -r "[.. | objects | select(.name? == \"shop\") | .id][0]"); vx machine exec $m -- sh -c "pg_amcheck -h 127.0.0.1 -U postgres -d bench --heapallindexed > /dev/null 2>&1 && echo whole; grep -ciE \"panic|corrupt|invalid page\" /var/log/pg.log"' | paste -sd' ' -); [ "$whole" = "whole 0" ] || not "tables: $whole"
   [ $how != away ] || [ "$inside" -gt 0 ] || not "nothing was written in the tab"
   [ "$(there 'ls -d /var/lib/ferry/visits/*/ 2> /dev/null | wc -l')" = 0 ] || not "something is left"

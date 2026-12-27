@@ -76,6 +76,26 @@
   {
    "name": "workers-5",
    "run": "proof/workers/visits.sh 8"
+  },
+  {
+   "name": "alone-1",
+   "run": "proof/power/power.sh alone alone alone alone alone alone alone alone"
+  },
+  {
+   "name": "alone-2",
+   "run": "proof/power/power.sh alone alone alone alone alone alone alone alone"
+  },
+  {
+   "name": "alone-3",
+   "run": "proof/power/power.sh alone alone alone alone alone alone alone alone"
+  },
+  {
+   "name": "alone-4",
+   "run": "proof/power/power.sh alone alone alone alone alone alone alone alone"
+  },
+  {
+   "name": "alone-5",
+   "run": "proof/power/power.sh alone alone alone alone alone alone alone alone"
   }
  ]
 }
