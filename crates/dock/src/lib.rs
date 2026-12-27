@@ -45,11 +45,39 @@ pub use ready::{FILTER, is_ready};
 
 /// Where a worker keeps the sockets of its monitors.
 pub const MONITORS: &str = "/run/virtax/vmm";
-/// Where a worker keeps the files its machines see beside their disks.
-pub const ASSETS: &str = "/run/virtax/assets/seen";
+/// Where the monitors keep the files they show machines: since virtax 0.1.24, and before.
+const ASSETS: [&str; 2] = ["/var/lib/virtax/vmm-assets", "/run/virtax/assets"];
 
-/// The file the assets `name` are kept in on a worker.
+/// The file of the assets `name`: where it is, or where this worker's monitors look for it.
 #[must_use]
 pub fn assets_file(name: &str) -> std::path::PathBuf {
-    std::path::Path::new(ASSETS).join(format!("{name}.assets"))
+    assets_in(&ASSETS.map(std::path::Path::new), name)
+}
+
+fn assets_in(folders: &[&std::path::Path; 2], name: &str) -> std::path::PathBuf {
+    let file = |folder: &std::path::Path| folder.join("seen").join(format!("{name}.assets"));
+    let there = folders.iter().find(|folder| file(folder).exists());
+    // The new one is there from the first monitor on that uses it.
+    let [new, old] = folders;
+    file(there.unwrap_or(if new.exists() { new } else { old }))
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn assets_are_found_where_the_old_and_the_new_virtax_keep_them() {
+        let all = std::env::temp_dir().join(format!("ferry-assets-{}", std::process::id()));
+        let (new, old) = (all.join("new"), all.join("old"));
+        let find = || super::assets_in(&[&new, &old], "a");
+        let (in_new, in_old) = (new.join("seen/a.assets"), old.join("seen/a.assets"));
+        std::fs::create_dir_all(old.join("seen")).unwrap();
+        assert_eq!(find(), in_old, "an older virtax");
+        std::fs::create_dir_all(new.join("seen")).unwrap();
+        assert_eq!(find(), in_new, "a newer one looks for it there");
+        std::fs::write(&in_old, "").unwrap();
+        assert_eq!(find(), in_old, "it is still where the older one left it");
+        std::fs::write(&in_new, "").unwrap();
+        assert_eq!(find(), in_new);
+        std::fs::remove_dir_all(all).unwrap();
+    }
 }
