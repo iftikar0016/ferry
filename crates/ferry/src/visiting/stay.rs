@@ -420,6 +420,8 @@ async fn still(
     card.turns(To::Waits(Vec::new()));
     line.forward(true)?;
     let state = original.save().await?;
+    // The time it has missed when it goes on is counted from here, and not from when virtax was asked: until it was held it ran.
+    let (saved, asked) = (state::saved_at(&state::read(&state)?), Instant::now());
     tokio::task::block_in_place(|| -> Result<()> {
         sent(tab, shadow, memory, &memory.written()?, false)?;
         follow(&mut follows, |part, write| lay(shadow, part, write))
@@ -432,7 +434,8 @@ async fn still(
     visit.now(Step::Away, format!("{} is the tab's", visit.name))?;
     trial::at("visit-away", &line);
     tab.opens();
-    tab.say(b's', &[&(since.elapsed().as_secs_f64() * 1000.0).to_le_bytes(), &state]);
+    let missed = saved.and_then(|at| at.elapsed().ok()).unwrap_or_else(|| asked.elapsed());
+    tab.say(b's', &[&(missed.as_secs_f64() * 1000.0).to_le_bytes(), &state]);
     card.turns(To::Tab(Box::new({
         let tab = Arc::clone(tab);
         move |frame| tab.frame(frame)

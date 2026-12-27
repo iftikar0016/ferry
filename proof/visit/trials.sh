@@ -34,7 +34,7 @@ for ((t = part - 1; t < ${#trials[@]}; t += of)); do
     strangers) gone_yet; for _ in $(seq 20); do (exec 3<> /dev/tcp/127.0.0.1/7602; printf 'GET /line HTTP/1.1\r\nSec-WebSocket-Key: x\r\n\r\n' >&3; sleep 9) & done
       python3 -c "import socket,time; s=socket.create_connection(('127.0.0.1',7602)); s.sendall(b'GET /line HTTP/1.1\r\nSec-WebSocket-Key: x\r\n\r\n'); time.sleep(.3); s.sendall(bytes([2,129,0,0,0,0,1])+bytes([130,255])+b'\xff'*8+bytes(4)+b'x'*100000); time.sleep(3)" > /dev/null 2>&1 &;; esac
   # Ferry comes back by itself. A visit that never began waits for somebody else, and is ended.
-  for _ in $(seq 700); do as_root ferry visits > /tmp/now 2>&1; grep -q '^No machine' /tmp/now && break; grep -q 'runs on here' /tmp/now && as_root ferry visits --home shop > /dev/null 2>&1; sleep .05; done
+  for _ in $(seq 1400); do as_root ferry visits > /tmp/now 2>&1; grep -q '^No machine' /tmp/now && break; grep -q 'runs on here' /tmp/now && as_root ferry visits --home shop > /dev/null 2>&1; sleep .05; done
   [[ $trial != *kill* && $trial != *run* ]] || { sleep 1; }; sleep 4; quiet; enough; pkill -9 chrome; kill $tab 2> /dev/null; wait $tab; for _ in $(seq 100); do [ "$(phase shop)" = running ] && break; sleep .1; done
   [ "$(phase shop)" = running ] || not "it is $(phase shop)"; [ ! -e $FERRY_TRIAL ] || not "the step never came"
   wait $asks || not "clients"; waited 12 || not "a client waited too long"; [ "$(inside 'cat /proc/sys/kernel/random/boot_id')" = "$first" ] || not "it started anew"

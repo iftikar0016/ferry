@@ -13,6 +13,10 @@ postgres() {
   machine=$(vx --json machine create "$copy" --name "$1" --memory "${2:-1G}" --net eth0="$net" -- bash -c "$(cat "$root/proof/postgres-small.sh")" | id); vx machine wait "$machine" running > /dev/null
   ready "$machine"; p=$(public "$machine" 5432); world python3 "$moving/db.py" 198.51.100.1 "$p" wait
 }
+# watches: notes twice a second what Postgres's processes wait for, in a file in the machine, until `watched` is asked
+watches() { timeout 20 vx machine exec "$machine" -- sh -c 'rm -f /dev/shm/waits; (while :; do echo "select extract(epoch from clock_timestamp())::numeric(14,2), string_agg(backend_type || chr(32) || coalesce(wait_event, state), chr(44) order by backend_type) from pg_stat_activity where pid <> pg_backend_pid() and state is distinct from chr(105)||chr(100)||chr(108)||chr(101) and coalesce(wait_event_type, chr(45)) <> chr(65)||chr(99)||chr(116)||chr(105)||chr(118)||chr(105)||chr(116)||chr(121);"; sleep .5; done | psql -h 127.0.0.1 -U postgres -At > /dev/shm/waits 2>&1) > /dev/null 2>&1 & echo $! > /dev/shm/watch' < /dev/null; }
+# watched LINES: what it noted while the clients waited longest
+watched() { timeout 20 vx machine exec "$machine" -- sh -c 'cat /dev/shm/waits; ls -l --time-style=+%s /var/lib/postgresql/data/pg_wal | tail -4; tail -4 /var/log/pg.log' < /dev/null | sed 's/^/  watched: /' | cut -c1-300 | tail -"$1"; }
 # waited SECONDS: whether no client waited longer than that for an answer
 waited() { awk -v most="$1" 'match($0, /longest wait [0-9.]+/) { ok = substr($0, RSTART + 13, RLENGTH - 13) + 0 < most } END { exit !ok }' /tmp/db; }
 # quiet: says what clients wait for that got no answer for a second, if there are any

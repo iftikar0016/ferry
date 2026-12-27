@@ -726,9 +726,8 @@ void processors_save(const State &came, Message &into) {
 }
 
 std::vector<u8> clock_save(const State &came) {
-  // kvm_clock_data: the clock, flags, then where the server's own clocks stood. The machine reads its time as this clock
-  // when it was last written down and what its processor has counted since. So whoever sets it back has to give it what
-  // it counted here, or its time would jump back to when it came.
+  // kvm_clock_data: the clock, flags, then where the server's own clocks stood. A machine that reads its time from this
+  // clock, as Linux does while it starts, would jump back to when it came if it did not go on here.
   Room clock(came.clock);
   u64 counted = tsc_now(*BX_CPU(0)) - came.processors[0].msr(0x10);
   clock.put<u64>(0, came.clock.get<u64>(0) + u64(double(counted) * 1e6 / machine_clock.khz));

@@ -81,6 +81,17 @@ pub fn later(bytes: &[u8], by: std::time::Duration) -> Result<Vec<u8>> {
     Ok([head, &body[..]].concat())
 }
 
+/// When the state was saved, by the server's own clock. The kernel notes it beside the clock it shows the machine
+/// (`kvm_clock_data`), and says with a flag whether it did.
+#[must_use]
+pub fn saved_at(state: &State) -> Option<std::time::SystemTime> {
+    const REALTIME: u32 = 1 << 2;
+    let clock = &state.chips.as_ref()?.clock;
+    let flags = u32::from_le_bytes(clock.get(8..12)?.try_into().ok()?);
+    let at = u64::from_le_bytes(clock.get(16..24)?.try_into().ok()?);
+    (flags & REALTIME != 0).then(|| std::time::UNIX_EPOCH + std::time::Duration::from_nanos(at))
+}
+
 /// A message in which every message under `number` is what `does` makes of it, and gone where that is nothing.
 fn each(mut message: &[u8], number: u32, does: &dyn Fn(&[u8]) -> Result<Option<Vec<u8>>>) -> Result<Vec<u8>> {
     let mut made = Vec::with_capacity(message.len());
@@ -145,6 +156,16 @@ mod tests {
         };
         let later = later(&with(5_000, 1_000), std::time::Duration::from_micros(1500)).unwrap();
         assert_eq!(later, with(5_000 + 4_200_000, 1_000 + 1_500_000));
+    }
+
+    #[test]
+    fn a_state_says_when_it_was_saved_if_the_kernel_noted_it() {
+        let with = |flags: u32| {
+            let clock = [&7u64.to_le_bytes()[..], &flags.to_le_bytes(), &[0; 4], &1_500_000_000u64.to_le_bytes(), &[0; 24]].concat();
+            saved_at(&State { chips: Some(Chips { clock, ..Chips::default() }), ..State::default() })
+        };
+        assert_eq!(with(14), Some(std::time::UNIX_EPOCH + std::time::Duration::from_millis(1500)));
+        assert_eq!((with(2), saved_at(&State::default())), (None, None));
     }
 
     #[test]

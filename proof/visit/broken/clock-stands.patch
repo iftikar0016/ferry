@@ -1,6 +1,6 @@
 Rule: The machine's time goes on with it.
 Broken: its processor comes home with the count of time it left with
-Seen: the time inside is wrong after a visit
+Seen: what its processor has counted lacks the whole visit
 
 diff --git a/tab/machine/processor.cc b/tab/machine/processor.cc
 index c526f0e..51211d9 100644
