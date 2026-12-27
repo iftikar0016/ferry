@@ -18,7 +18,9 @@ waited() { awk -v most="$1" 'match($0, /longest wait [0-9.]+/) { ok = substr($0,
 # hangs PID SECONDS: waits for the clients, and says what they wait for when that takes longer than it should
 hangs() {
   for _ in $(seq "$2"); do kill -0 "$1" 2> /dev/null || return 0; sleep 1; done
-  echo "  hangs: a client waits still"; world ss -tnoi state established "( dport = :$p )" | paste - - | grep -vE ' 0 +0 ' | sed 's/^/  hangs outside: /' | cut -c1-420
+  echo "  hangs: a client waits still, $(date +%s.%N | cut -c1-14)"; [ ! -e /tmp/cap ] || sudo tcpdump -r /tmp/cap -tt -n -S 2> /dev/null | grep -E "\.($(world ss -tnH state established "( dport = :$p )" | awk '{print $3}' | sed "s/.*://" | paste -sd"|" -))[ :>]" | tail -40 | cut -c1-200 | sed "s/^/  hangs packets: /"; world ss -tnoi state established "( dport = :$p )" | paste - - | grep -vE ' 0 +0 ' | sed 's/^/  hangs outside: /' | cut -c1-420
   timeout 20 vx machine exec "$machine" -- sh -c 'psql -h 127.0.0.1 -U postgres -Atc "select pid, state, wait_event_type, wait_event, now() - state_change, left(query, 60) from pg_stat_activity where client_addr is not null and client_addr <> '"'127.0.0.1'"'"; cat /proc/net/tcp; cat /proc/uptime; for p in $(psql -h 127.0.0.1 -U postgres -Atc "select pid from pg_stat_activity where application_name = '"''"' and client_addr is not null"); do echo "$p $(cat /proc/$p/wchan) $(cut -d" " -f3 /proc/$p/stat)"; done; dmesg | tail -5' < /dev/null 2>&1 | sed 's/^/  hangs inside: /' | cut -c1-260
 }
+# records the heads of what goes over the outside line; a new recording begins with each call
+records() { sudo pkill tcpdump; sudo rm -f /tmp/cap; sudo sh -c "ip netns exec world tcpdump -i eth0 -s 90 -U -w /tmp/cap tcp port $p > /dev/null 2>&1 &"; }
 clients() { world env PATIENCE="${3:-45}" WAITS=/tmp/waits python3 "$moving/db.py" 198.51.100.1 "$p" "$1" "${2:-4}"; }
