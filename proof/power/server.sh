@@ -6,6 +6,8 @@ on() { ssh -q -i "$key" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/n
 there() { on ". ~/virtax/env; $*"; }
 # make_server: the server's disk with Ubuntu, and its line, on which this computer is the world outside
 make_server() {
+  # A virtual server on GitHub's computers, which are virtual themselves, and a machine in it: with AMD's processors that crawls.
+  grep -q GenuineIntel /proc/cpuinfo || { echo "NOT TESTED | this computer has no processor of Intel's: $(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2)"; exit 0; }
   { sudo apt-get update -qq && sudo apt-get install -y -qq qemu-system-x86 qemu-utils nbdkit cloud-image-utils; } > "$vm/apt" 2>&1 || { tail -5 "$vm/apt"; exit 1; }; sudo chmod a+rw /dev/kvm
   [ -e "$key" ] || ssh-keygen -q -t ed25519 -N '' -f "$key"
   [ -e /tmp/ubuntu.img ] || curl -fsSL -o /tmp/ubuntu.img https://cloud-images.ubuntu.com/releases/26.04/release/ubuntu-26.04-server-cloudimg-amd64.img
