@@ -29,11 +29,11 @@ jobs:
       - uses: actions/checkout@v5
       - run: |
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /usr/share/swift /opt/hostedtoolcache/CodeQL /usr/local/.ghcup /opt/microsoft /opt/google/{cloud,earth}* 2> /dev/null || true
-          grep -m1 'model name' /proc/cpuinfo; uname -r; proof/move/lay.sh; CARD=out0 ADDR=198.51.100.1 proof/cluster.sh latest 2>&1 | tail -3; . ~/virtax/env; vx cluster version || true
+          grep -m1 'model name' /proc/cpuinfo; uname -r; [ '${{ matrix.one.cluster }}' != no ] || { mkdir -p ~/virtax; touch ~/virtax/env; exit 0; }; proof/move/lay.sh; CARD=out0 ADDR=198.51.100.1 proof/cluster.sh latest 2>&1 | tail -3; . ~/virtax/env; vx cluster version || true
       - run: |
           built=${{ needs.plan.outputs.built }}; mkdir -p /tmp/ferry /tmp/out
           if [ "$built" = released ]; then curl -fsSL https://github.com/$GH_REPO/releases/latest/download/install.sh | sudo sh
-          else gh run download "$([ "$built" = here ] && echo ${{ github.run_id }} || echo "$built")" -n ferry -D /tmp/ferry && cd /tmp/ferry && sha256sum ferry.tar.gz > SHA256SUMS && sudo env FERRY_FROM=file:///tmp/ferry sh "$GITHUB_WORKSPACE/install.sh"; fi
+          else gh run download "$([ "$built" = here ] && echo ${{ github.run_id }} || echo "$built")" -n ferry -D /tmp/ferry && cd /tmp/ferry && sha256sum ferry.tar.gz > SHA256SUMS && sudo env FERRY_FROM=file:///tmp/ferry sh "$GITHUB_WORKSPACE/install.sh"; gh run download "$([ "$built" = here ] && echo ${{ github.run_id }} || echo "$built")" -n machine -D /tmp/ferry && chmod +x /tmp/ferry/machine; fi
       - run: . ~/virtax/env; export OUT=/tmp/out; ${{ matrix.one.run }}
       - if: always()
         run: sudo journalctl -u 'virtax-*' -n 400 --no-pager -o cat | sed 's/\x1b\[[0-9;]*m//g' | grep -E ' WARN | ERROR ' | cut -c1-300 | tail -15; sudo dmesg | tail -5; sudo chown -R "$USER" /tmp/out

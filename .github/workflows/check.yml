@@ -47,5 +47,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: ferry, path: ferry.tar.gz, retention-days: 3, compression-level: 0 }
       - uses: actions/upload-artifact@v4
+        with: { name: machine, path: out/native/machine, retention-days: 3 }
+      - uses: actions/upload-artifact@v4
         if: always()
         with: { name: lock, path: Cargo.lock, retention-days: 3 }

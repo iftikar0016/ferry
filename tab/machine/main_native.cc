@@ -1,8 +1,8 @@
 // The board on a command line, to test it and to compare it with a real processor.
 //
-//   machine FOLDER [--seconds N] [--steady] [--type TEXT]...
+//   machine FOLDER [--seconds N] [--steady] [--type TEXT]... [--out FILE]
 //
-// FOLDER holds `state`, `memory`, `assets` and `disk0`, `disk1`, … as whole files.
+// FOLDER holds `state`, `memory`, `assets` and `disk0`, `disk1`, … as whole files. The state it has at the end goes into FILE.
 #include <fcntl.h>
 #include <poll.h>
 #include <sys/mman.h>
@@ -75,12 +75,13 @@ void host_random(u8 *into, u32 size) { if (getentropy(into, size)) abort(); }
 
 int main(int count, char **words) {
   double seconds = 1e9;
-  std::string typed;
+  std::string typed, out;
   for (int i = 2; i < count; i++) {
     std::string word = words[i], next = i + 1 < count ? words[i + 1] : "";
     if (word == "--seconds") seconds = atof(next.c_str()), i++;
     else if (word == "--steady") steady = true;
     else if (word == "--type") typed += next + "\n", i++;
+    else if (word == "--out") out = next, i++;
   }
   if (count < 2) return 2;
   std::string folder = words[1];
@@ -123,6 +124,11 @@ int main(int count, char **words) {
     }
   }
   if (notes) board_look(), processors_look();
+  if (!out.empty()) {
+    std::vector<u8> made = write_state(state);
+    FILE *file = fopen(out.c_str(), "wb");
+    if (!file || fwrite(made.data(), 1, made.size(), file) != made.size() || fclose(file)) host_failed("the state is not written");
+  }
   fprintf(stderr, "\n[%llu million instructions in %.1f s of work: %.0f million a second; %zu pieces, %.1f MiB]\n",
           (unsigned long long)(instructions() / 1000000), busy / 1000, double(instructions()) / 1000 / std::max(busy, 1.0), brought, double(brought) / 16);
 }

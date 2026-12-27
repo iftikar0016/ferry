@@ -85,6 +85,8 @@ void code_changed(u64 address, u32 size);
 
 /// Sets the devices up as they were saved.
 void board_restore(const State &state);
+/// The devices as virtax saves them, in the machine's state `into`, which came as `came`.
+void board_save(const State &came, Message &into);
 /// Reads or writes a device at a guest address where there is no memory.
 u64 board_read(u64 address, u32 size);
 void board_write(u64 address, u64 value, u32 size);
@@ -111,6 +113,9 @@ void message(u32 low, u32 high, u32 data);
 
 /// Makes the processors and gives them their state.
 void processors_restore(const State &state);
+/// The processors as virtax saves them, and the machine's clock, which has gone on with them.
+void processors_save(const State &came, Message &into);
+std::vector<u8> clock_save(const State &came);
 /// Runs until about `milliseconds` have gone by, or nothing is left to do. Says how long nothing is to be done.
 double processors_run(double milliseconds);
 /// Interrupts every processor as virtax does when a machine comes back.

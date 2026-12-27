@@ -270,6 +270,12 @@ class Carried : public bx_cpuid_t {
     has(more.ecx, 0, BX_ISA_LM_LAHF_SAHF), has(more.ecx, 4, BX_ISA_ALT_MOV_CR8), has(more.ecx, 5, BX_ISA_LZCNT), has(more.ecx, 6, BX_ISA_SSE4A), has(more.ecx, 7, BX_ISA_MISALIGNED_SSE);
     has(more.edx, 20, BX_ISA_NX), has(more.edx, 25, BX_ISA_FFXSR), has(more.edx, 26, BX_ISA_1G_PAGES), has(more.edx, 27, BX_ISA_RDTSCP), has(last.ebx, 0, BX_ISA_CLZERO);
     has(last.ebx, 4, BX_ISA_RDPRU);
+    // What only a machine that was never made ready was shown.
+    has(one.ecx, 3, BX_ISA_MONITOR_MWAIT), has(more.ecx, 29, BX_ISA_MONITORX_MWAITX), has(seven.ecx, 5, BX_ISA_WAITPKG);
+    has(seven.ecx, 7, BX_ISA_CET), has(seven.edx, 20, BX_ISA_CET);
+    has(seven.edx, 24, BX_ISA_AMX), has(seven.edx, 25, BX_ISA_AMX_INT8), has(seven.edx, 22, BX_ISA_AMX_BF16), has(again.eax, 21, BX_ISA_AMX_FP16), has(again.edx, 8, BX_ISA_AMX_COMPLEX);
+    has(again.eax, 0, BX_ISA_SHA512), has(again.eax, 1, BX_ISA_SM3), has(again.eax, 2, BX_ISA_SM4), has(again.eax, 6, BX_ISA_LASS), has(again.eax, 7, BX_ISA_CMPCCXADD), has(again.eax, 19, BX_ISA_WRMSRNS);
+    has(again.eax, 23, BX_ISA_AVX_IFMA), has(again.edx, 4, BX_ISA_AVX_VNNI_INT8), has(again.edx, 5, BX_ISA_AVX_NE_CONVERT), has(again.edx, 10, BX_ISA_AVX_VNNI_INT16);
   }
 
   const char *get_name() const override { return "ferry"; }
@@ -354,6 +360,8 @@ std::map<u32, u64> Carried::kept;
 // The name shim/cpudb.h gives the one model there is.
 bx_cpuid_t *create_corei7_haswell_4770_cpuid(BX_CPU_C *cpu) { return new Carried(cpu); }
 
+extern XSaveRestoreStateHelper xsave_restore[];
+
 // --- a processor's state --------------------------------------------------------------------------------------------
 
 namespace ferry {
@@ -398,6 +406,7 @@ void vectors(BX_CPU_C &cpu, const Processor &saved) {
     if (parts & 128) for (u32 k = 0; k < 8; k++) cpu.vmm[16 + i].zmm64u(k) = area.get<u64>(offset(7) + 64 * i + 8 * k);
   }
   for (u32 i = 0; i < 8; i++) cpu.opmask[i].rrx = parts & 32 ? area.get<u64>(offset(5) + 8 * i) : 0;
+  cpu.set_PKeys(parts & 512 && offset(9) ? area.get<u32>(offset(9)) : 0, 0);
 }
 
 void local_apic(BX_CPU_C &cpu, const Processor &saved, u64 base) {
@@ -420,12 +429,29 @@ void local_apic(BX_CPU_C &cpu, const Processor &saved, u64 base) {
                                                  {APIC_LVT_LINT0, 0x350}, {APIC_LVT_LINT1, 0x360}, {APIC_LVT_ERROR, 0x370}};
   for (auto &one : lvts) apic.lvt[one.which] = reg(one.at);
   apic.timer_initial = reg(0x380), apic.set_divide_configuration(reg(0x3e0));
+  apic.timer_current = 0;
   u32 mode = apic.lvt[APIC_LVT_TIMER] >> 17 & 3;
   if (mode == 2) {
     if (u64 deadline = saved.msr(0x6e0)) apic.set_tsc_deadline(deadline);
-  } else if (apic.timer_initial) {
+  } else if (apic.timer_initial && reg(0x390)) {
+    // It goes on from where it stood, and begins anew after that only when it is one that does.
     apic.set_initial_timer_count(apic.timer_initial);
+    u64 left = u64(reg(0x390)) * apic.timer_divide_factor;
+    apic.ticksInitial = bx_pc_system.time_ticks() + left - u64(apic.timer_initial) * apic.timer_divide_factor;
+    bx_pc_system.activate_timer_ticks(apic.timer_handle, left, false);
   }
+}
+
+/// Bochs's own register of this number, if the machine has it there.
+MSR_Descriptor *knows(BX_CPU_C &cpu, u32 index) {
+  MSR_Descriptor *own = cpu.get_MSR_descriptor(index);
+  return own && cpu.is_cpu_extension_supported(own->get_cpu_feature()) && own->is_enabled() ? own : nullptr;
+}
+
+/// From now on what the machine came with answers for this register.
+void forgets(BX_CPU_C &cpu, u32 index) {
+  if (index < BX_MSR_MAX_INDEX) cpu.msr_desc[index] = nullptr;
+  else if (index - 0xc0000000 < BX_EXTENDED_MSR_MAX_INDEX) cpu.ext_msr_desc[index - 0xc0000000] = nullptr;
 }
 
 void processor(BX_CPU_C &cpu, const Processor &saved) {
@@ -476,6 +502,12 @@ void processor(BX_CPU_C &cpu, const Processor &saved) {
       case 0x48: cpu.msr.ia32_spec_ctrl = u32(msr.data); continue;
     }
     Carried::kept[msr.index] = msr.data;
+    // Bochs has some of them itself. One that does not take what the machine had, such as one that only says what the
+    // processor is, answers from here instead.
+    if (MSR_Descriptor *own = knows(cpu, msr.index)) {
+      Bit64u now = 0;
+      if (!own->set(msr.data) || !own->get(&now) || now != msr.data) forgets(cpu, msr.index);
+    }
   }
   // What it may write now and again, though its state does not carry it: a barrier each.
   for (u32 command : {0x49u, 0x10bu, 0x79u}) Carried::kept[command] = 0;
@@ -516,8 +548,190 @@ void processors_restore(const State &state) {
   bx_devices.pluginDmaDevice = &bx_devices.stubDma;
   BX_CPU(0)->initialize();
   BX_CPU(0)->reset(BX_RESET_HARDWARE);
+  // Where each part lies in a saved area is the server's processor's to say, and the machine has asked it.
+  for (u32 i = 2; i < xcr0_t::BX_XCR0_LAST; i++)
+    if (Leaf part = Carried::leaf(0xd, i); part.eax && part.index == i) xsave_restore[i].offset = part.ebx;
   // cpu_loop reads this static once it is set for good.
   processor(*BX_CPU(0), state.processors[0]);
+}
+
+namespace {
+/// The bytes of one of the kernel's structures while they are written.
+struct Room {
+  std::vector<u8> bytes;
+  explicit Room(size_t size) : bytes(size) {}
+  explicit Room(const Bytes &from) : bytes(from.at, from.at + from.size) {}
+  template <class T> void put(size_t at, u64 value) {
+    T of = T(value);
+    if (at + sizeof(T) <= bytes.size()) memcpy(bytes.data() + at, &of, sizeof(T));
+  }
+  /// What this board has no place for stays as it came.
+  void keep(const Bytes &from, size_t at, size_t size) {
+    if (at + size <= bytes.size() && at + size <= from.size) memcpy(bytes.data() + at, from.at + at, size);
+  }
+};
+
+void segment(Room &into, size_t at, const bx_segment_reg_t &from) {
+  const bx_descriptor_t &cache = from.cache;
+  bool there = cache.valid & SegValidCache;
+  into.put<u64>(at, cache.u.segment.base), into.put<u32>(at + 8, cache.u.segment.limit_scaled), into.put<u16>(at + 12, from.selector.value);
+  into.put<u8>(at + 14, cache.type), into.put<u8>(at + 15, there), into.put<u8>(at + 16, cache.dpl), into.put<u8>(at + 17, cache.u.segment.d_b);
+  into.put<u8>(at + 18, cache.segment), into.put<u8>(at + 19, cache.u.segment.l), into.put<u8>(at + 20, cache.u.segment.g);
+  into.put<u8>(at + 21, cache.u.segment.avl), into.put<u8>(at + 22, !there);
+}
+
+std::vector<u8> save_vectors(BX_CPU_C &cpu, const Bytes &came) {
+  Room area(came.size);
+  u64 parts = came.get<u64>(512);
+  auto offset = [&](u32 part) { return size_t(Carried::leaf(0xd, part).ebx); };
+  const i387_t &fpu = cpu.the_i387;
+  area.put<u16>(0, fpu.cwd), area.put<u16>(2, (fpu.swd & ~0x3800) | fpu.tos << 11), area.put<u8>(4, cpu.pack_FPU_TW(fpu.twd));
+  area.put<u16>(6, fpu.foo), area.put<u64>(8, fpu.fip), area.put<u64>(16, fpu.fdp), area.put<u32>(24, cpu.mxcsr.mxcsr);
+  for (u32 i = 0; i < 8; i++) {
+    const floatx80 &reg = fpu.st_space[(i + fpu.tos) & 7];
+    area.put<u64>(32 + 16 * i, reg.signif), area.put<u16>(40 + 16 * i, reg.signExp);
+  }
+  // Says which parts are not as in a fresh processor, and writes them.
+  auto part = [&](u32 number, size_t at, size_t size, auto each) {
+    if (number > 1 && !Carried::leaf(0xd, number).eax) return;
+    bool used = false;
+    for (size_t i = 0; i < size / 8; i++) {
+      u64 value = each(u32(i));
+      used |= value != 0;
+      area.put<u64>(at + 8 * i, value);
+    }
+    if (used) parts |= 1ull << number;
+  };
+  part(1, 160, 256, [&](u32 i) { return cpu.vmm[i / 2].zmm64u(i % 2); });
+  part(2, offset(2), 256, [&](u32 i) { return cpu.vmm[i / 2].zmm64u(2 + i % 2); });
+  part(5, offset(5), 64, [&](u32 i) { return cpu.opmask[i].rrx; });
+  part(6, offset(6), 512, [&](u32 i) { return cpu.vmm[i / 4].zmm64u(4 + i % 4); });
+  part(7, offset(7), 1024, [&](u32 i) { return cpu.vmm[16 + i / 8].zmm64u(i % 8); });
+  part(9, offset(9), 8, [&](u32) { return u64(cpu.pkru); });
+  if (cpu.xsave_x87_state_xinuse()) parts |= 1;
+  area.put<u64>(512, parts);
+  // The mask of MXCSR is the server's processor's, and the last bytes of the old area are left to programs.
+  area.keep(came, 28, 4), area.keep(came, 464, 48);
+  return area.bytes;
+}
+
+std::vector<u8> save_apic(BX_CPU_C &cpu, const Bytes &came) {
+  bx_local_apic_c &apic = *cpu.lapic;
+  Room page(came.size);
+  bool wide = (cpu.msr.apicbase >> 10 & 3) == 3;
+  auto put = [&](u32 at, u32 value) { page.put<u32>(at, value); };
+  put(0x20, wide ? apic.apic_id : apic.apic_id << 24), put(0x30, apic.apic_version_id), put(0x80, apic.task_priority);
+  put(0xd0, wide ? apic.ldr : apic.ldr << 24), put(0xe0, apic.dest_format << 28 | 0x0fffffff);
+  put(0xf0, apic.spurious_vector | u32(apic.software_enabled) << 8 | u32(apic.focus_disable) << 9);
+  int serves = -1;
+  for (u32 i = 0; i < 8; i++) {
+    put(0x100 + 16 * i, apic.isr[i]), put(0x180 + 16 * i, apic.tmr[i]), put(0x200 + 16 * i, apic.irr[i]);
+    if (apic.isr[i]) serves = int(32 * i + 31 - u32(__builtin_clz(apic.isr[i])));
+  }
+  // KVM works this one out again from the others.
+  u32 served = serves < 0 ? 0 : u32(serves) & 0xf0;
+  put(0xa0, (apic.task_priority & 0xf0) >= served ? apic.task_priority : served);
+  put(0x280, apic.error_status), put(0x300, apic.icr_lo), put(0x310, apic.icr_hi);
+  static const struct { u32 which, at; } lvts[] = {{APIC_LVT_TIMER, 0x320}, {APIC_LVT_THERMAL, 0x330}, {APIC_LVT_PERFMON, 0x340},
+                                                 {APIC_LVT_LINT0, 0x350}, {APIC_LVT_LINT1, 0x360}, {APIC_LVT_ERROR, 0x370}};
+  for (auto &one : lvts) put(one.at, apic.lvt[one.which]);
+  put(0x380, apic.timer_initial), put(0x3e0, apic.timer_divconf);
+  put(0x390, apic.timer_active ? apic.get_current_timer_count() : 0);
+  return page.bytes;
+}
+
+u64 tsc_now(BX_CPU_C &cpu) { return cpu.get_TSC(); }
+
+std::vector<u8> save_processor(BX_CPU_C &cpu, const Processor &came) {
+  Message made(came.raw);
+  bool rests = cpu.activity_state != BX_CPU_C::BX_ACTIVITY_STATE_ACTIVE;
+  Room mp(4);
+  mp.put<u32>(0, rests ? 3 : 0);
+  made.bytes(2, mp.bytes);
+
+  Room regs(144);
+  static const u32 order[] = {0, 3, 1, 2, 6, 7, 4, 5, 8, 9, 10, 11, 12, 13, 14, 15};
+  for (u32 i = 0; i < 16; i++) regs.put<u64>(8 * i, cpu.gen_reg[order[i]].rrx);
+  regs.put<u64>(128, cpu.gen_reg[BX_64BIT_REG_RIP].rrx), regs.put<u64>(136, cpu.read_eflags());
+  made.bytes(3, regs.bytes);
+
+  Room sregs(312);
+  static const u32 segments[] = {BX_SEG_REG_CS, BX_SEG_REG_DS, BX_SEG_REG_ES, BX_SEG_REG_FS, BX_SEG_REG_GS, BX_SEG_REG_SS};
+  for (u32 i = 0; i < 6; i++) segment(sregs, 24 * i, cpu.sregs[segments[i]]);
+  segment(sregs, 144, cpu.tr), segment(sregs, 168, cpu.ldtr);
+  sregs.put<u64>(192, cpu.gdtr.base), sregs.put<u16>(200, cpu.gdtr.limit), sregs.put<u64>(208, cpu.idtr.base), sregs.put<u16>(216, cpu.idtr.limit);
+  sregs.put<u64>(224, cpu.cr0.val), sregs.put<u64>(232, cpu.cr2), sregs.put<u64>(240, cpu.cr3), sregs.put<u64>(248, cpu.cr4.val);
+  sregs.put<u64>(256, cpu.lapic->task_priority >> 4), sregs.put<u64>(264, cpu.efer.val), sregs.put<u64>(272, cpu.msr.apicbase);
+  made.bytes(4, sregs.bytes);
+
+  made.bytes(5, save_vectors(cpu, came.xsave));
+  Room xcrs(came.xcrs);
+  for (u32 i = 0; i < came.xcrs.get<u32>(0); i++)
+    if (came.xcrs.get<u32>(8 + 16 * i) == 0) xcrs.put<u64>(16 + 16 * i, cpu.xcr0.val);
+  made.bytes(6, xcrs.bytes);
+  Room debug(came.debug);
+  for (u32 i = 0; i < 4; i++) debug.put<u64>(8 * i, cpu.dr[i]);
+  debug.put<u64>(32, cpu.dr6.val), debug.put<u64>(40, cpu.dr7.val);
+  made.bytes(7, debug.bytes);
+  made.bytes(8, save_apic(cpu, came.lapic));
+
+  std::vector<std::vector<u8>> msrs;
+  for (const Msr &was : came.msrs) {
+    u64 value = was.data;
+    switch (was.index) {
+      case 0x10: value = tsc_now(cpu); break;
+      case 0x3b: value = u64(cpu.tsc_adjust); break;
+      case 0x6e0: value = cpu.lapic->get_tsc_deadline(); break;
+      case 0x1b: value = cpu.msr.apicbase; break;
+      case 0xc0000080: value = cpu.efer.val; break;
+      case 0xc0000100: value = cpu.sregs[BX_SEG_REG_FS].cache.u.segment.base; break;
+      case 0xc0000101: value = cpu.sregs[BX_SEG_REG_GS].cache.u.segment.base; break;
+      case 0xc0000102: value = cpu.msr.kernelgsbase; break;
+      case 0xda0: value = cpu.msr.ia32_xss; break;
+      case 0xc0000103: value = cpu.msr.tsc_aux; break;
+      case 0xc0000081: value = cpu.msr.star; break;
+      case 0xc0000082: value = cpu.msr.lstar; break;
+      case 0xc0000083: value = cpu.msr.cstar; break;
+      case 0xc0000084: value = cpu.msr.fmask; break;
+      case 0x174: value = cpu.msr.sysenter_cs_msr; break;
+      case 0x175: value = cpu.msr.sysenter_esp_msr; break;
+      case 0x176: value = cpu.msr.sysenter_eip_msr; break;
+      case 0x277: value = cpu.msr.pat._u64; break;
+      case 0x48: value = cpu.msr.ia32_spec_ctrl; break;
+      default: {
+        Bit64u own = 0;
+        if (MSR_Descriptor *of = knows(cpu, was.index); of && of->get(&own)) value = own;
+        else if (auto found = Carried::kept.find(was.index); found != Carried::kept.end()) value = found->second;
+      }
+    }
+    msrs.push_back(Message().number(1, was.index).number(2, value).done());
+  }
+  made.messages(9, msrs);
+
+  // kvm_vcpu_events: nothing is on its way in between two instructions, but what holds interrupts off for one more.
+  Room events(came.events.size);
+  events.put<u8>(8 + 3, cpu.interrupts_inhibited(BX_INHIBIT_INTERRUPTS_BY_MOVSS) ? 2 : cpu.interrupts_inhibited(BX_INHIBIT_INTERRUPTS) ? 1 : 0);
+  events.put<u8>(12 + 1, cpu.is_pending(BX_EVENT_NMI)), events.put<u8>(12 + 2, cpu.is_masked_event(BX_EVENT_NMI));
+  events.keep(came.events, 20, 4);
+  made.bytes(10, events.bytes);
+  return made.done();
+}
+}  // namespace
+
+void processors_save(const State &came, Message &into) {
+  // Only one of them runs here.
+  std::vector<std::vector<u8>> all = {save_processor(*BX_CPU(0), came.processors[0])};
+  into.messages(4, all);
+}
+
+std::vector<u8> clock_save(const State &came) {
+  // kvm_clock_data: the clock, flags, then where the server's own clocks stood. The machine reads its time as this clock
+  // when it was last written down and what its processor has counted since. So whoever sets it back has to give it what
+  // it counted here, or its time would jump back to when it came.
+  Room clock(came.clock);
+  u64 counted = tsc_now(*BX_CPU(0)) - came.processors[0].msr(0x10);
+  clock.put<u64>(0, came.clock.get<u64>(0) + u64(double(counted) * 1e6 / machine_clock.khz));
+  return clock.bytes;
 }
 
 double processors_run(double milliseconds) {

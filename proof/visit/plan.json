@@ -1,29 +1,35 @@
 {
- "built": "released",
+ "built": "here",
  "all": [
   {
-   "name": "unready-1",
-   "run": "proof/visit/unready.sh node postgres"
+   "name": "unready-tab-1",
+   "cluster": "no",
+   "run": "proof/visit/unready-tab.sh 52061964390 1 node postgres"
   },
   {
-   "name": "unready-2",
-   "run": "proof/visit/unready.sh node postgres"
+   "name": "unready-tab-2",
+   "cluster": "no",
+   "run": "proof/visit/unready-tab.sh 52061964390 2 node postgres"
   },
   {
-   "name": "unready-3",
-   "run": "proof/visit/unready.sh node postgres"
+   "name": "unready-tab-3",
+   "cluster": "no",
+   "run": "proof/visit/unready-tab.sh 52061964390 3 node postgres"
   },
   {
-   "name": "unready-4",
-   "run": "proof/visit/unready.sh node postgres"
+   "name": "unready-tab-4",
+   "cluster": "no",
+   "run": "proof/visit/unready-tab.sh 52061964390 4 node postgres"
   },
   {
-   "name": "unready-5",
-   "run": "proof/visit/unready.sh node postgres"
+   "name": "unready-tab-5",
+   "cluster": "no",
+   "run": "proof/visit/unready-tab.sh 52061964390 5 node postgres"
   },
   {
-   "name": "unready-6",
-   "run": "proof/visit/unready.sh node postgres"
+   "name": "unready-tab-6",
+   "cluster": "no",
+   "run": "proof/visit/unready-tab.sh 52061964390 6 node postgres"
   }
  ]
 }

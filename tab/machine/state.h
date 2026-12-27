@@ -33,6 +33,8 @@ struct Leaf {
 };
 
 struct Processor {
+  /// The whole message, as it came.
+  Bytes raw;
   std::vector<Leaf> cpuid;
   Bytes mp_state, regs, sregs, xsave, xcrs, debug, lapic, events;
   std::vector<Msr> msrs;
@@ -57,9 +59,10 @@ struct Vector {
 };
 
 struct Device {
+  Bytes raw;
   Kind kind = BLOCK;
   std::string name;
-  Bytes config, device_config;
+  Bytes config, device_config, transport;
   u32 slot = 0;
   u32 device_select = 0, driver_select = 0, config_vector = 0xffff, status = 0, generation = 0, queue_select = 0;
   u64 driver_features = 0;
@@ -69,9 +72,12 @@ struct Device {
 };
 
 struct State {
+  Bytes raw;
   u64 memory = 0;
   std::vector<Processor> processors;
   std::vector<Bytes> irqchips;
+  /// The kernel's `kvm_clock_data`: the time since the machine's start, as its own clock counts it.
+  Bytes clock;
   std::vector<Device> devices;
   // The serial port.
   u32 divisor_low = 0, divisor_high = 0, interrupt_enable = 0, line_control = 0, modem_control = 0, scratch = 0;
@@ -81,5 +87,28 @@ struct State {
 
 /// Reads a state as virtax saved it. It keeps pointing into `bytes`. False when they are none.
 bool read_state(Bytes bytes, State &state);
+
+/// One message of such a state while it is written anew: the fields nobody sets stay as they came, also those ferry does
+/// not know of.
+class Message {
+ public:
+  Message() = default;
+  explicit Message(Bytes from);
+  /// Sets a field in place of all there were of its number. Like virtax, it leaves out numbers that are 0 and bytes that
+  /// are none.
+  Message &number(u32 field, u64 value);
+  Message &bytes(u32 field, const std::vector<u8> &value);
+  /// Sets a message, or a list of them. An empty one is written too.
+  Message &message(u32 field, const std::vector<u8> &value) { return messages(field, {value}); }
+  Message &messages(u32 field, const std::vector<std::vector<u8>> &values);
+  std::vector<u8> done() const;
+
+ private:
+  void drop(u32 field);
+  std::vector<std::pair<u32, std::vector<u8>>> fields_;
+};
+
+/// The state as virtax would save it now, made from the state the machine came with and what has become of it.
+std::vector<u8> write_state(const State &came);
 
 }  // namespace ferry

@@ -1,6 +1,7 @@
 // Reads virtax's saved state: twelve bytes of head, then protocol buffers with the kernel's structures inside.
 #include "state.h"
 
+#include <algorithm>
 #include <cstring>
 
 namespace ferry {
@@ -59,6 +60,7 @@ struct Fields {
 
 Processor processor(Bytes bytes) {
   Processor out;
+  out.raw = bytes;
   Field f;
   for (Fields fields(bytes); fields.next(f);) {
     switch (f.number) {
@@ -110,6 +112,7 @@ Queue queue(Bytes bytes) {
 
 Device device(Bytes bytes) {
   Device out;
+  out.raw = bytes;
   Field f, g, h;
   for (Fields fields(bytes); fields.next(f);) {
     switch (f.number) {
@@ -118,6 +121,7 @@ Device device(Bytes bytes) {
       case 3: out.config = f.bytes; break;
       case 4:
         out.config_vector = 0;
+        out.transport = f.bytes;
         for (Fields inner(f.bytes); inner.next(g);) {
           switch (g.number) {
             case 1: out.device_select = u32(g.value); break;
@@ -171,15 +175,18 @@ u64 Processor::msr(u32 index, u64 otherwise) const {
 
 bool read_state(Bytes bytes, State &state) {
   if (bytes.size < 12 || memcmp(bytes.at, "virtax-s\1\0\0\0", 12) != 0) return false;
-  Fields fields(Bytes{bytes.at + 12, bytes.size - 12});
+  state.raw = Bytes{bytes.at + 12, bytes.size - 12};
+  Fields fields(state.raw);
   Field f, g, h;
   while (fields.next(f)) {
     switch (f.number) {
       case 3: state.memory = f.value; break;
       case 4: state.processors.push_back(processor(f.bytes)); break;
       case 5:
-        for (Fields chips(f.bytes); chips.next(g);)
+        for (Fields chips(f.bytes); chips.next(g);) {
+          if (g.number == 1) state.clock = g.bytes;
           if (g.number == 2) state.irqchips.push_back(g.bytes);
+        }
         break;
       case 6:
         for (Fields legacy(f.bytes); legacy.next(g);) {
@@ -203,6 +210,57 @@ bool read_state(Bytes bytes, State &state) {
     }
   }
   return fields.good && !state.processors.empty();
+}
+
+namespace {
+void put_number(std::vector<u8> &into, u64 value) {
+  for (; value > 127; value >>= 7) into.push_back(u8(value) | 128);
+  into.push_back(u8(value));
+}
+}  // namespace
+
+Message::Message(Bytes from) {
+  Fields fields(from);
+  Field f;
+  for (size_t at = 0; fields.next(f); at = fields.at) fields_.emplace_back(f.number, std::vector<u8>(from.at + at, from.at + fields.at));
+}
+
+void Message::drop(u32 field) {
+  std::erase_if(fields_, [&](const auto &one) { return one.first == field; });
+}
+
+Message &Message::number(u32 field, u64 value) {
+  drop(field);
+  if (!value) return *this;
+  std::vector<u8> made;
+  put_number(made, field << 3), put_number(made, value);
+  fields_.emplace_back(field, std::move(made));
+  return *this;
+}
+
+Message &Message::bytes(u32 field, const std::vector<u8> &value) {
+  if (value.empty()) return drop(field), *this;
+  return message(field, value);
+}
+
+Message &Message::messages(u32 field, const std::vector<std::vector<u8>> &values) {
+  drop(field);
+  for (const std::vector<u8> &value : values) {
+    std::vector<u8> made;
+    put_number(made, field << 3 | 2), put_number(made, value.size());
+    made.insert(made.end(), value.begin(), value.end());
+    fields_.emplace_back(field, std::move(made));
+  }
+  return *this;
+}
+
+std::vector<u8> Message::done() const {
+  std::vector<const std::pair<u32, std::vector<u8>> *> order;
+  for (const auto &one : fields_) order.push_back(&one);
+  std::stable_sort(order.begin(), order.end(), [](auto *a, auto *b) { return a->first < b->first; });
+  std::vector<u8> made;
+  for (const auto *one : order) made.insert(made.end(), one->second.begin(), one->second.end());
+  return made;
 }
 
 }  // namespace ferry

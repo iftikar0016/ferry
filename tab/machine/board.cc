@@ -181,6 +181,8 @@ struct Virtio {
   u64 bar() const { return u64(word(0x14)) << 32 | (word(0x10) & ~15u); }
   bool decodes() const { return space[4] & 2; }
   bool running() const { return (is.status & 4) && !(is.status & 0x40); }
+  /// Whether virtax would have its queues at work, and so saves where they stand.
+  bool runs_queues() const { return running(); }
 
   void fire(u32 vector) {
     if (vector >= is.vectors.size()) return;
@@ -514,6 +516,14 @@ constexpr u32 STREAM_ROOM = 1 << 20;
 /// What fits in one of the machine's buffers with the head, whichever kernel it runs.
 constexpr u32 STREAM_MOST = 3400;
 
+/// Where a configuration space says how its messages are switched on, or 0.
+u32 capability_msix(const std::vector<u8> &space) {
+  if (space.size() < 256) return 0;
+  for (u32 at = space[0x34], steps = 0; at && steps < 48; at = space[at + 1], steps++)
+    if (space[at] == 0x11) return at;
+  return 0;
+}
+
 Virtio *vsock() {
   for (auto &device : devices)
     if (device->is.kind == VSOCK) return device.get();
@@ -725,6 +735,60 @@ void port_write(u16 port, u32 value, u32 size) {
   }
 }
 
+void board_save(const State &came, Message &into) {
+  // --- the interrupt controllers, of which the two old ones are never asked ---
+  std::vector<std::vector<u8>> chips;
+  for (const Bytes &chip : came.irqchips) chips.emplace_back(chip.at, chip.at + chip.size);
+  if (chips.size() > 2) {
+    u8 *chip = chips[2].data();
+    // An edge that has reached a processor is over. What KVM still finds here it delivers once more.
+    u32 waits = 0;
+    for (u32 i = 0; i < 24; i++) waits |= (levels >> i & 1 && redirections[i] >> 15 & 1 ? 1u : 0u) << i;
+    memcpy(chip + 16, &ioapic_select, 4), memcpy(chip + 20, &ioapic_id, 4), memcpy(chip + 24, &waits, 4);
+    memcpy(chip + 32, redirections, sizeof redirections);
+  }
+  into.message(5, Message().bytes(1, clock_save(came)).messages(2, chips).done());
+
+  // --- the serial port, the clock's index and the PCI address ---
+  Message legacy, port;
+  bool data = (serial.enable & 1) && !serial.in.empty(), empty = (serial.enable & 2) && serial.sent;
+  port.number(1, serial.divisor_low).number(2, serial.divisor_high).number(3, serial.enable);
+  port.number(4, (data || empty ? 0 : 1) | (empty ? 2 : 0) | (data ? 4 : 0)).number(5, serial.line).number(6, serial.read(5));
+  port.number(7, serial.modem).number(8, 0xb0).number(9, serial.scratch);
+  port.bytes(10, std::vector<u8>(serial.in.begin(), serial.in.end()));
+  into.message(6, legacy.message(1, port.done()).number(2, clock_index).number(3, pci_address).done());
+
+  // --- the devices ---
+  std::vector<std::vector<u8>> all;
+  for (size_t i = 0; i < devices.size() && i < came.devices.size(); i++) {
+    const Virtio &device = *devices[i];
+    const Device &is = device.is, &was = came.devices[i];
+    Message made(was.raw);
+    std::vector<u8> space(was.config.at, was.config.at + was.config.size);
+    // What a driver can write there.
+    for (u32 at : {0x04u, 0x05u, 0x10u, 0x11u, 0x12u, 0x13u, 0x14u, 0x15u, 0x16u, 0x17u, 0x3cu})
+      if (at < space.size()) space[at] = device.space[at];
+    if (u32 at = capability_msix(space)) space[at + 3] = u8((space[at + 3] & 0x3f) | is.enabled << 7 | is.masked << 6);
+    made.bytes(3, space);
+    std::vector<std::vector<u8>> queues, vectors;
+    for (const Queue &q : is.queues) {
+      Message queue;
+      queue.number(1, q.size).number(2, q.vector).number(3, q.enabled).number(4, q.desc).number(5, q.avail).number(6, q.used);
+      if (device.runs_queues() && q.enabled) queue.message(7, Message().number(1, q.next_avail).number(2, q.next_used).done());
+      queues.push_back(queue.done());
+    }
+    Message transport(was.transport);
+    transport.number(1, is.device_select).number(2, is.driver_select).number(3, is.driver_features).number(4, is.config_vector);
+    transport.number(5, is.status).number(6, is.generation).number(7, is.queue_select).messages(8, queues);
+    made.message(4, transport.done());
+    for (const Vector &v : is.vectors)
+      vectors.push_back(Message().number(1, v.low).number(2, v.high).number(3, v.data).number(4, v.control).number(5, v.pending).done());
+    made.message(5, Message().number(1, is.enabled).number(2, is.masked).messages(3, vectors).done());
+    all.push_back(made.done());
+  }
+  into.messages(7, all);
+}
+
 void board_restore(const State &state) {
   if (state.irqchips.size() > 2) {
     // chip_id, padding, then kvm_ioapic_state: base, select, id, irr, padding, redirections.
@@ -809,4 +873,15 @@ void board_restore(const State &state) {
   serial.tell();
 }
 
+}  // namespace ferry
+
+namespace ferry {
+std::vector<u8> write_state(const State &came) {
+  Message made(came.raw);
+  processors_save(came, made);
+  board_save(came, made);
+  std::vector<u8> all = {'v', 'i', 'r', 't', 'a', 'x', '-', 's', 1, 0, 0, 0}, body = made.done();
+  all.insert(all.end(), body.begin(), body.end());
+  return all;
+}
 }  // namespace ferry
