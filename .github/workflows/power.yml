@@ -1,0 +1,37 @@
+# A server loses its power during a visit (proof/power). What runs is written in proof/power/plan.json. It begins when the branch
+# power-test is pushed.
+name: power
+on:
+  push: { branches: [power-test] }
+  workflow_dispatch:
+permissions: { contents: read, actions: read }
+env: { CARGO_TERM_COLOR: never, GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+jobs:
+  plan:
+    runs-on: ubuntu-26.04
+    outputs: { all: "${{ steps.read.outputs.all }}", built: "${{ steps.read.outputs.built }}" }
+    steps:
+      - uses: actions/checkout@v5
+      - id: read
+        run: echo "all=$(jq -c .all proof/power/plan.json)" >> "$GITHUB_OUTPUT"; echo "built=$(jq -r .built proof/power/plan.json)" >> "$GITHUB_OUTPUT"
+  build:
+    needs: plan
+    if: needs.plan.outputs.built == 'here'
+    uses: ./.github/workflows/check.yml
+  one:
+    needs: [plan, build]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
+    strategy: { fail-fast: false, matrix: { one: "${{ fromJSON(needs.plan.outputs.all) }}" } }
+    name: "${{ matrix.one.name }}"
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /usr/share/swift /opt/hostedtoolcache/CodeQL /usr/local/.ghcup 2> /dev/null || true
+          grep -m1 'model name' /proc/cpuinfo; built=${{ needs.plan.outputs.built }}; mkdir -p /tmp/ferry /tmp/out
+          [ "$built" = none ] || { from=$([ "$built" = here ] && echo ${{ github.run_id }} || echo "$built"); gh run download "$from" -n ferry -D /tmp/ferry; gh run download "$from" -n machine -D /tmp/ferry; }
+      - run: export OUT=/tmp/out; ${{ matrix.one.run }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "out-${{ matrix.one.name }}", path: /tmp/out, retention-days: 5, if-no-files-found: ignore }
