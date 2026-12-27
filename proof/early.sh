@@ -19,7 +19,7 @@ whole() {
 still_arriving() { kill -0 $landing 2> /dev/null && ! grep -q 'all of it is here' /tmp/said || { wrong "all of it was here already: too fast a line for this test"; return 1; }; }
 nothing_left() {
   local left; left=$(vx --json machine list | jq -r '[.. | objects | select(.labels?.ferry? == "land") | .name] | join(" ")')
-  left=$(tr ' ' '\n' <<<"$left" | grep -- '-empty$' | tr '\n' ' '); [ -z "$left" ] || wrong "machines are left: $left"
+  left=$(tr ' ' '\n' <<<"$left" | grep -- '-empty$' | tr '\n' ' '); [ -z "$left" ] || { wrong "machines are left: $left"; [ -n "${told:-}" ] || { told=1; vx machine list | sed 's/^/    /'; sudo journalctl -u virtax-worker --since '-100s' --no-pager -o short-precise | sed 's/\x1b\[[0-9;]*m//g' | grep -vE 'virtax_network|granted a segment|raft' | cut -c1-420 | tail -70 | sed 's/^/    worker: /'; }; }
   mount | grep -q 'ferry on /run/ferry' && wrong "its file is still shown"
   pgrep -f __guard > /dev/null && wrong "its guard still waits"
   sudo dmesg | grep -iE 'virtax.*(warn|bug|oops)|kernel BUG|Oops|hung task' | tail -3 | grep . && wrong "the server's kernel complains"
