@@ -27,7 +27,7 @@ use super::elsewhere;
 use super::record::{Step, Visit};
 use super::shadow::{PAGE, Shadow};
 use super::shut::Shut;
-use super::tab::{End, Heard, Tab, locked, next};
+use super::tab::{End, Heard, Pages, Tab, locked, next};
 use super::web::{Hub, Socket, WAITING, serve};
 use crate::cluster::{self, Traces};
 use crate::moving::old::{Aside, Follows, Next, again, copy, next as after, undisturbed};
@@ -38,6 +38,8 @@ use crate::{page, push, say};
 
 /// How much of the memory is read and sent at once.
 const PART: u64 = 1 << 20;
+/// The most pages in one message to the tab.
+const MOST_PAGES: usize = 1 << 14;
 /// How long a tab is given for its last round, on a line that may be slow.
 const LAST: Duration = Duration::from_secs(20);
 /// About how long virtax takes from the machine's state to its first step.
@@ -208,36 +210,23 @@ fn lay(shadow: &Shadow, part: usize, write: Written<'_>) -> Result<()> {
 /// Reads these runs of the machine's memory, lays them in the shadow and sends the tab what is not as it was there: until the
 /// machine leaves, the shadow and the tab hold the same. At first both hold zeros.
 fn sent(tab: &Tab, shadow: &Shadow, memory: &Memory, runs: &[(u64, u64)]) -> Result<()> {
-    let (mut holds, mut was) = (vec![0; PART as usize], vec![0; PART as usize]);
+    let (mut holds, mut was, mut goes) = (vec![0; PART as usize], vec![0; PART as usize], Pages::default());
     for &(from, size) in runs {
         for at in (from..from + size).step_by(PART as usize) {
             let some = &mut holds[..(from + size - at).min(PART) as usize];
             memory.read(at, some)?;
-            let differs = &mut was[..some.len()];
-            shadow.memory().0.read_exact_at(differs, at)?;
-            let pages = differs_in(at, some, differs);
-            if pages.is_empty() {
-                continue;
+            let was = &mut was[..some.len()];
+            shadow.memory().0.read_exact_at(was, at)?;
+            if goes.add(at, some, was) {
+                shadow.lay_memory(at, some)?;
             }
-            tab.memory(&pages)?;
-            shadow.lay_memory(at, some)?;
+            // Many small runs go together. Sent one by one each would wait for the line and back.
+            if goes.holds.len() >= PART as usize || goes.numbers.len() >= MOST_PAGES {
+                tab.memory(&std::mem::take(&mut goes))?;
+            }
         }
     }
-    Ok(())
-}
-
-/// The pages from `at` on in which `now` is not as `was`, with what differs, which is put in the place of `was`.
-fn differs_in<'a>(at: u64, now: &[u8], was: &'a mut [u8]) -> Vec<(u32, Option<&'a [u8]>)> {
-    let first = (at / PAGE as u64) as u32;
-    let page = |(number, (now, was)): (usize, (&[u8], &'a mut [u8]))| {
-        if *now == *was {
-            return None;
-        }
-        let zeros = now.iter().all(|byte| *byte == 0);
-        was.iter_mut().zip(now).for_each(|(was, now)| *was ^= now);
-        Some((first + number as u32, (!zeros).then_some(&*was)))
-    };
-    now.chunks(PAGE).zip(was.chunks_mut(PAGE)).enumerate().filter_map(page).collect()
+    if goes.numbers.is_empty() { Ok(()) } else { tab.memory(&goes) }
 }
 
 /// Copies all of a disk into the shadow, where nothing is yet.
@@ -941,6 +930,7 @@ async fn goes_on_here(visit: &mut Visit, client: &Client, with: Option<(&Arc<Car
 
 #[cfg(test)]
 mod tests {
+    use super::super::tab::ZEROS;
     use super::*;
 
     #[test]
@@ -950,17 +940,22 @@ mod tests {
         (was[2 * PAGE..3 * PAGE].fill(9), was[3 * PAGE..].fill(5));
         now[3 * PAGE..].fill(5);
         (now[1], now[4 * PAGE + 9]) = (3, 4);
-        let (mut tab, mut differs) = (was.clone(), was);
-        let pages = differs_in(8 * PAGE as u64, &now, &mut differs);
-        assert_eq!(pages.iter().map(|(page, holds)| (*page, holds.is_some())).collect::<Vec<_>>(), [(8, true), (10, false), (12, true)]);
-        assert_eq!(pages[2].1.unwrap().iter().filter(|byte| **byte != 0).count(), 1);
-        for (page, holds) in pages {
-            let there = &mut tab[(page as usize - 8) * PAGE..][..PAGE];
-            match holds {
-                Some(holds) => there.iter_mut().zip(holds).for_each(|(there, differs)| *there ^= differs),
-                None => there.fill(0),
+        let mut goes = Pages::default();
+        assert!(!goes.add(0, &now[PAGE..2 * PAGE], &was[PAGE..2 * PAGE]));
+        assert!(goes.add(8 * PAGE as u64, &now, &was));
+        assert!(goes.add(90 * PAGE as u64, &[1; PAGE], &[0; PAGE]));
+        assert_eq!(goes.numbers, [8, 10 | ZEROS, 12, 90]);
+        assert_eq!(goes.holds[..2 * PAGE].iter().filter(|byte| **byte != 0).count(), 2);
+        let mut holds = goes.holds.chunks(PAGE);
+        for number in &goes.numbers[..3] {
+            let there = &mut was[((number & !ZEROS) as usize - 8) * PAGE..][..PAGE];
+            if number & ZEROS != 0 {
+                there.fill(0);
+            } else {
+                there.iter_mut().zip(holds.next().unwrap()).for_each(|(there, differs)| *there ^= differs);
             }
         }
-        assert!(tab == now);
+        assert!(was == now);
+        assert_eq!((holds.next().unwrap(), holds.next()), (&[1; PAGE][..], None));
     }
 }

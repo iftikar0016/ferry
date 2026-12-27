@@ -4,7 +4,7 @@
 use std::io::{Seek as _, SeekFrom};
 use std::os::unix::fs::FileExt as _;
 
-use super::shadow::{PAGE, Shadow};
+use super::shadow::Shadow;
 use super::tab::{Heard, Tab, locked, next};
 use super::*;
 
@@ -61,8 +61,8 @@ fn a_visit_without_virtax() {
     for at in (0..size).step_by(1 << 20) {
         memory.read_exact_at(&mut holds, at).unwrap();
         shadow.lay_memory(at, &holds).unwrap();
-        let pages: Vec<(u32, Option<&[u8]>)> = holds.chunks(PAGE).enumerate().map(|(page, holds)| ((at / PAGE as u64) as u32 + page as u32, Some(holds))).filter(|(_, holds)| holds.unwrap().iter().any(|byte| *byte != 0)).collect();
-        if !pages.is_empty() {
+        let mut pages = super::tab::Pages::default();
+        if pages.add(at, &holds, &vec![0; holds.len()]) {
             tab.memory(&pages).unwrap();
         }
     }

@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 
 use super::LOST;
 use super::card::Card;
-use super::shadow::Shadow;
+use super::shadow::{PAGE, Shadow};
 use super::web::Socket;
 use crate::say;
 
@@ -52,6 +52,35 @@ pub enum Heard {
     /// Somebody there wants it to go home.
     Home,
     Gone(String),
+}
+
+/// Stands in a page's number when the page holds zeros.
+pub const ZEROS: u32 = 1 << 31;
+
+/// Pages of the machine's memory on their way to the tab.
+#[derive(Default)]
+pub struct Pages {
+    pub numbers: Vec<u32>,
+    /// What differs in each that does not hold zeros, one after another.
+    pub holds: Vec<u8>,
+}
+
+impl Pages {
+    /// Adds those pages from `at` on in which `now` is not as `was`. Answers whether there are any.
+    pub fn add(&mut self, at: u64, now: &[u8], was: &[u8]) -> bool {
+        let before = self.numbers.len();
+        for (number, (now, was)) in (at / PAGE as u64..).zip(now.chunks(PAGE).zip(was.chunks(PAGE))) {
+            if now == was {
+                continue;
+            }
+            let is_zeros = now.iter().all(|byte| *byte == 0);
+            self.numbers.push(number as u32 | if is_zeros { ZEROS } else { 0 });
+            if !is_zeros {
+                self.holds.extend(now.iter().zip(was).map(|(now, was)| now ^ was));
+            }
+        }
+        self.numbers.len() > before
+    }
 }
 
 /// What only one thread may do at a time: take a round, or decide that no more are taken.
@@ -169,12 +198,11 @@ impl Tab {
     /// Pages of the machine's memory: for each what is not as the tab has it, bit by bit, or nothing when it holds zeros. A
     /// page in which little has changed is nearly all zeros so, and takes next to no room on the line. The tab lays each before
     /// much more is sent.
-    pub fn memory(&self, pages: &[(u32, Option<&[u8]>)]) -> Result<()> {
-        let mut head = (pages.len() as u32).to_le_bytes().to_vec();
-        head.extend(pages.iter().flat_map(|(page, holds)| (page | u32::from(holds.is_none()) << 31).to_le_bytes()));
-        let holds: Vec<&[u8]> = std::iter::once(&head[..]).chain(pages.iter().filter_map(|(_, holds)| *holds)).collect();
+    pub fn memory(&self, pages: &Pages) -> Result<()> {
+        let mut head = (pages.numbers.len() as u32).to_le_bytes().to_vec();
+        head.extend(pages.numbers.iter().flat_map(|number| number.to_le_bytes()));
         self.parts.fetch_add(1, Ordering::Release);
-        self.say(b'm', &holds);
+        self.say(b'm', &[&head, &pages.holds]);
         self.laid_but(WINDOW / (1 << 20))
     }
 
