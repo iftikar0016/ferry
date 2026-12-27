@@ -743,6 +743,9 @@ fn write_sent(sends: &mut Sends, part: u8, write: Written<'_>) -> Result<u64> {
 }
 
 /// What is written to the disks while the machine is copied, read along and kept in a file.
+/// A look at the disks' logs that takes longer is worth a word.
+const SLOW_LOOK: Duration = Duration::from_secs(1);
+
 pub(crate) struct Aside {
     ended: Arc<AtomicBool>,
     reads: std::thread::JoinHandle<Result<(Follows, File)>>,
@@ -757,10 +760,16 @@ impl Aside {
         let reads = std::thread::spawn({
             let ended = Arc::clone(&ended);
             move || loop {
-                let last = ended.load(Ordering::Acquire);
+                let (last, began) = (ended.load(Ordering::Acquire), Instant::now());
                 for (part, (_, follow)) in follows.iter_mut().enumerate() {
                     let part = u8::try_from(part)?;
-                    follow.more(|write| keep(&mut into, part, write))?;
+                    if let Err(error) = follow.more(|write| keep(&mut into, part, write)) {
+                        eprintln!("ferry: the disks' logs are not read any more, {:.1} s after this look began: {error:#}", began.elapsed().as_secs_f64());
+                        return Err(error);
+                    }
+                }
+                if began.elapsed() > SLOW_LOOK {
+                    crate::say::step(&format!("a look at the disks' logs took {:.1} s", began.elapsed().as_secs_f64()));
                 }
                 if last {
                     let mut file = into.into_inner().map_err(|error| anyhow!("what is written meanwhile is not kept: {error}"))?;

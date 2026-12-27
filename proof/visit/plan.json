@@ -43,7 +43,15 @@
    "run": "COMES=600 WRITES=900 LINE='rate 20mbit delay 20ms' proof/visit/trips.sh 3 8 each"
   },
   {
-   "name": "trips-far-line",
+   "name": "trips-far-line-1",
+   "run": "COMES=600 WRITES=900 LINE='delay 60ms' proof/visit/trips.sh 3 8 each"
+  },
+  {
+   "name": "trips-far-line-2",
+   "run": "COMES=600 WRITES=900 LINE='delay 60ms' proof/visit/trips.sh 3 8 each"
+  },
+  {
+   "name": "trips-far-line-3",
    "run": "COMES=600 WRITES=900 LINE='delay 60ms' proof/visit/trips.sh 3 8 each"
   },
   {
