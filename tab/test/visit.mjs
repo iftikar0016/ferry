@@ -21,6 +21,9 @@ try {
   if (clock.how !== 0) { await run("visit.look()"); await wait(1000); said.looks = await run("return visit.notes.slice(-8)"); }
   said.clock = clock.how === 0 ? +(parseFloat(clock.text) - clock.now).toFixed(3) : clock;
   if (folder) await picture(`${folder}/runs.png`);
+  // Who in there keeps the processor busy.
+  const busy = clock.how === 0 ? await asks(["sh", "-c", 'one() { for p in /proc/[0-9]*; do echo "$(cut -d" " -f14,15 $p/stat 2>/dev/null | tr " " "+" | sed "s/^$/0/") ${p#/proc/} $(cut -d" " -f2 $p/stat 2>/dev/null) $(tr "\\0" " " < $p/cmdline 2>/dev/null | cut -c1-50)"; done; }; one > /tmp/a; sleep 2; one > /tmp/b; awk \'{ split($1, n, "+"); t = n[1] + n[2]; if (NR == FNR) was[$2] = t; else if (t - was[$2] > 4) print t - was[$2], $2, $3, $4, $5, $6 }\' /tmp/a /tmp/b | sort -rn | head -8']) : null;
+  said.busy = busy?.text?.trim().split("\n");
   const rows = [];
   for (const end = Date.now() + seconds * 1000; Date.now() < end; await wait(Math.min(500, Math.max(0, end - Date.now())))) {
     const now = await run(`return visit.state === "runs" ? visit.goes : { state: visit.state, why: visit.why, where: visit.where }`);
