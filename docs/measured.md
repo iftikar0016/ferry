@@ -178,7 +178,7 @@ On a visit the machine was held still for 0.03 to 0.05 s on the way in and for 0
 | Right after it was home | 2 | 884 | 0 | 32 to 34 s |
 
 - All 21 are from [one run](https://github.com/iftikar0016/ferry/actions/runs/52125895844). It is red because of another test in it, of clusters with two workers.
-- **That is more than virtax keeps by itself.** Without a visit 12 cuts took 0 to 167 of the last confirmed rows, in 9 of them at least one. virtax [documents](https://docs.virtax.dev/internals/storage) this: it takes a flush for done once its storage server has the write, and a power loss can take what is not on the disk yet. A second Postgres on the same server and the same disk, but without virtax, lost none of 50,099 rows in these cuts. So the test's disk keeps what was flushed.
+- **That is more than virtax keeps by itself.** Without a visit 12 cuts took 0 to 167 of the last confirmed rows, in 8 of them at least one. virtax [documents](https://docs.virtax.dev/internals/storage) this: it takes a flush for done once its storage server has the write, and a power loss can take what is not on the disk yet. A second Postgres on the same server and the same disk, but without virtax, lost none of 50,099 rows in these cuts. So the test's disk keeps what was flushed.
 - So the same goes for a machine before its visit and once it is home again: in one of the cuts on the way home 3 rows were lost that had been confirmed after it was home.
 - **Broken on purpose:** with the server's log only in its memory, 104 to 854 confirmed rows were gone after each cut ([run](https://github.com/iftikar0016/ferry/actions/runs/52123625334)).
 - Until Ferry 0.5.0 the machine started from its disk as it was when it left, and everything written during the visit was lost.
