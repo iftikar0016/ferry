@@ -1,144 +1,178 @@
 {
- "built": "here",
+ "built": "52177250136",
  "least": {
-  "cut, visit": 25,
-  "cut, alone": 12,
-  "new machine, visit": 8,
-  "broken rule noticed": 1,
-  "visit refused": 1
+  "whose, plain": 40,
+  "whose, copied": 40,
+  "whose, ferry": 40
  },
  "all": [
   {
-   "name": "power-1",
-   "run": "proof/power/power.sh away came away away home"
+   "name": "whose-plain-1",
+   "run": "proof/power/whose.sh plain 60"
   },
   {
-   "name": "power-2",
-   "run": "proof/power/power.sh left away away came away"
+   "name": "whose-copied-1",
+   "run": "proof/power/whose.sh copied 60"
   },
   {
-   "name": "power-3",
-   "run": "proof/power/power.sh away home away away left"
+   "name": "whose-ferry-1",
+   "run": "proof/power/whose.sh ferry 60"
   },
   {
-   "name": "power-4",
-   "run": "proof/power/power.sh away left away home away"
+   "name": "whose-plain-2",
+   "run": "proof/power/whose.sh plain 60"
   },
   {
-   "name": "power-5",
-   "run": "proof/power/power.sh away came away away home"
+   "name": "whose-copied-2",
+   "run": "proof/power/whose.sh copied 60"
   },
   {
-   "name": "power-6",
-   "run": "proof/power/power.sh left away away came away"
+   "name": "whose-ferry-2",
+   "run": "proof/power/whose.sh ferry 60"
   },
   {
-   "name": "power-7",
-   "run": "proof/power/power.sh away home away away left"
+   "name": "whose-plain-3",
+   "run": "proof/power/whose.sh plain 60"
   },
   {
-   "name": "power-8",
-   "run": "proof/power/power.sh away left away home away"
+   "name": "whose-copied-3",
+   "run": "proof/power/whose.sh copied 60"
   },
   {
-   "name": "power-9",
-   "run": "proof/power/power.sh away came away away home"
+   "name": "whose-ferry-3",
+   "run": "proof/power/whose.sh ferry 60"
   },
   {
-   "name": "power-10",
-   "run": "proof/power/power.sh left away away came away"
+   "name": "whose-plain-4",
+   "run": "proof/power/whose.sh plain 60"
   },
   {
-   "name": "power-11",
-   "run": "proof/power/power.sh away home away away left"
+   "name": "whose-copied-4",
+   "run": "proof/power/whose.sh copied 60"
   },
   {
-   "name": "power-12",
-   "run": "proof/power/power.sh away left away home away"
+   "name": "whose-ferry-4",
+   "run": "proof/power/whose.sh ferry 60"
   },
   {
-   "name": "alone-1",
-   "run": "proof/power/power.sh alone alone alone alone alone alone"
+   "name": "whose-plain-5",
+   "run": "proof/power/whose.sh plain 60"
   },
   {
-   "name": "alone-2",
-   "run": "proof/power/power.sh alone alone alone alone alone alone"
+   "name": "whose-copied-5",
+   "run": "proof/power/whose.sh copied 60"
   },
   {
-   "name": "alone-3",
-   "run": "proof/power/power.sh alone alone alone alone alone alone"
+   "name": "whose-ferry-5",
+   "run": "proof/power/whose.sh ferry 60"
   },
   {
-   "name": "alone-4",
-   "run": "proof/power/power.sh alone alone alone alone alone alone"
+   "name": "whose-plain-6",
+   "run": "proof/power/whose.sh plain 60"
   },
   {
-   "name": "alone-5",
-   "run": "proof/power/power.sh alone alone alone alone alone alone"
+   "name": "whose-copied-6",
+   "run": "proof/power/whose.sh copied 60"
   },
   {
-   "name": "alone-6",
-   "run": "proof/power/power.sh alone alone alone alone alone alone"
+   "name": "whose-ferry-6",
+   "run": "proof/power/whose.sh ferry 60"
   },
   {
-   "name": "broken-1",
-   "run": "proof/power/broken.sh not-on-the-disk"
+   "name": "whose-plain-7",
+   "run": "proof/power/whose.sh plain 60"
   },
   {
-   "name": "broken-2",
-   "run": "proof/power/broken.sh not-on-the-disk"
+   "name": "whose-copied-7",
+   "run": "proof/power/whose.sh copied 60"
   },
   {
-   "name": "broken-3",
-   "run": "proof/power/broken.sh not-on-the-disk"
+   "name": "whose-ferry-7",
+   "run": "proof/power/whose.sh ferry 60"
   },
   {
-   "name": "workers-refuses-1",
-   "run": "proof/workers/refuses.sh"
+   "name": "whose-plain-8",
+   "run": "proof/power/whose.sh plain 60"
   },
   {
-   "name": "workers-refuses-2",
-   "run": "proof/workers/refuses.sh"
+   "name": "whose-copied-8",
+   "run": "proof/power/whose.sh copied 60"
   },
   {
-   "name": "workers-refuses-3",
-   "run": "proof/workers/refuses.sh"
+   "name": "whose-ferry-8",
+   "run": "proof/power/whose.sh ferry 60"
   },
   {
-   "name": "workers-refuses-4",
-   "run": "proof/workers/refuses.sh"
+   "name": "whose-plain-9",
+   "run": "proof/power/whose.sh plain 60"
   },
   {
-   "name": "first-1",
-   "run": "proof/power/first.sh visit capture visit visit visit capture visit visit visit capture visit visit visit"
+   "name": "whose-copied-9",
+   "run": "proof/power/whose.sh copied 60"
   },
   {
-   "name": "first-2",
-   "run": "proof/power/first.sh visit capture visit visit visit capture visit visit visit capture visit visit visit"
+   "name": "whose-ferry-9",
+   "run": "proof/power/whose.sh ferry 60"
   },
   {
-   "name": "first-3",
-   "run": "proof/power/first.sh visit capture visit visit visit capture visit visit visit capture visit visit visit"
+   "name": "whose-plain-10",
+   "run": "proof/power/whose.sh plain 60"
   },
   {
-   "name": "first-4",
-   "run": "proof/power/first.sh visit capture visit visit visit capture visit visit visit capture visit visit visit"
+   "name": "whose-copied-10",
+   "run": "proof/power/whose.sh copied 60"
   },
   {
-   "name": "first-5",
-   "run": "proof/power/first.sh visit capture visit visit visit capture visit visit visit capture visit visit visit"
+   "name": "whose-ferry-10",
+   "run": "proof/power/whose.sh ferry 60"
   },
   {
-   "name": "first-6",
-   "run": "proof/power/first.sh visit capture visit visit visit capture visit visit visit capture visit visit visit"
+   "name": "whose-plain-11",
+   "run": "proof/power/whose.sh plain 60"
   },
   {
-   "name": "first-7",
-   "run": "proof/power/first.sh visit capture visit visit visit capture visit visit visit capture visit visit visit"
+   "name": "whose-copied-11",
+   "run": "proof/power/whose.sh copied 60"
   },
   {
-   "name": "first-8",
-   "run": "proof/power/first.sh visit capture visit visit visit capture visit visit visit capture visit visit visit"
+   "name": "whose-ferry-11",
+   "run": "proof/power/whose.sh ferry 60"
+  },
+  {
+   "name": "whose-plain-12",
+   "run": "proof/power/whose.sh plain 60"
+  },
+  {
+   "name": "whose-copied-12",
+   "run": "proof/power/whose.sh copied 60"
+  },
+  {
+   "name": "whose-ferry-12",
+   "run": "proof/power/whose.sh ferry 60"
+  },
+  {
+   "name": "whose-plain-13",
+   "run": "proof/power/whose.sh plain 60"
+  },
+  {
+   "name": "whose-copied-13",
+   "run": "proof/power/whose.sh copied 60"
+  },
+  {
+   "name": "whose-ferry-13",
+   "run": "proof/power/whose.sh ferry 60"
+  },
+  {
+   "name": "whose-plain-14",
+   "run": "proof/power/whose.sh plain 60"
+  },
+  {
+   "name": "whose-copied-14",
+   "run": "proof/power/whose.sh copied 60"
+  },
+  {
+   "name": "whose-ferry-14",
+   "run": "proof/power/whose.sh ferry 60"
   }
  ]
 }
