@@ -22,6 +22,8 @@ over() { [[ $(as_root ferry visits 2>&1) = 'No machine'* ]]; }
 
 case ${1:-} in
 make)
+  # The way to its visitor may take the longest, so it is begun first (tunnel.sh).
+  fetched "https://github.com/cloudflare/cloudflared/releases/download/$tunnel/cloudflared-linux-amd64" $cloudflared "$at/cloudflared"; chmod +x "$at/cloudflared"; try/tunnel.sh opens "$at/cloudflared" 7700 "$at"
   # A virtax worker wants 20 GiB free, and these computers come with less. What nobody needs here goes, beside the rest.
   (sudo rm -rf /usr/local/lib/android /usr/share/dotnet /usr/share/swift /opt/hostedtoolcache/CodeQL /usr/local/.ghcup /opt/microsoft /opt/google/{cloud,earth}*) > /dev/null 2>&1 &
   until [ "$(df --output=avail -B1G /var/lib | tail -1)" -ge 28 ] || ! kill -0 $! 2> /dev/null; do sleep 1; done
@@ -43,29 +45,7 @@ opens)
   key=$(as_root ferry visit redis 2> "$at/visit") || { cat "$at/visit"; fail "the visit does not begin"; }; key=${key#*#}
   echo $ends > "$at/ends"; token=$(head -c 24 /dev/urandom | base64 | tr '+/' '-_')
   TOKEN=$token CLIENTS=$at/clients.json STATE=$at/gate.json ENDS=$at/ends nohup node try/gate.mjs 7700 7602 > "$at/gate" 2>&1 &
-  fetched "https://github.com/cloudflare/cloudflared/releases/download/$tunnel/cloudflared-linux-amd64" $cloudflared "$at/cloudflared"; chmod +x "$at/cloudflared"
-  command -v dig > /dev/null || { sudo apt-get update -qq; sudo apt-get install -y -qq bind9-dnsutils; } > /dev/null 2>&1
-  names=$(dig +short NS trycloudflare.com | head -1); names=${names:-kevin.ns.cloudflare.com}
-  # A tunnel has its name at once, but Cloudflare publishes that after a few seconds or after three minutes, as it happens. Now and then
-  # one is not given out at all. So a few are opened one after the other, and the first that is reached is taken. Whoever asks for a
-  # name too soon hears that there is none, and a name server that others share remembers that for a minute, for everybody. So the
-  # one is asked that has the names itself.
-  address= opened=0 ways=() since=$(date +%s)
-  while [ -z "$address" ] && [ $(($(date +%s) - since)) -lt 360 ]; do
-    if [ $opened -lt 4 ] && [ $(($(date +%s) - since)) -ge $((opened * 30)) ]; then
-      opened=$((opened + 1)); nohup "$at/cloudflared" tunnel --no-autoupdate --url http://127.0.0.1:7700 > "$at/tunnel.$opened" 2>&1 & ways+=($!)
-    fi
-    sleep 2
-    for try in $(seq $opened); do
-      grep -aq 'Registered tunnel connection' "$at/tunnel.$try" || continue
-      name=$(grep -aoE 'https://[a-z0-9-]+\.trycloudflare\.com' "$at/tunnel.$try" | head -1); name=${name#https://}
-      there=$(dig +short +time=3 +tries=1 A "$name" @"$names" 2> /dev/null | grep -m1 -E '^[0-9.]+$') || continue
-      [ "$(curl -s -m 8 --resolve "$name:443:$there" "https://$name/numbers" | jq -r '.clients // 0' 2> /dev/null)" = $clients ] || continue
-      address=https://$name; say "tunnel $try is reached, $(($(date +%s) - since)) s after the first was opened"; break
-    done
-  done
-  [ -n "$address" ] || { for try in $(seq $opened); do echo "tunnel $try:"; tail -n 4 "$at/tunnel.$try" | cut -c1-220; done; fail "no tunnel was reached in six minutes. Start the workflow again"; }
-  for one in "${!ways[@]}"; do [ $((one + 1)) = "$try" ] || kill "${ways[one]}" 2> /dev/null; done
+  address=$(try/tunnel.sh reaches /numbers "$at" 840) || fail "Cloudflare did not publish the name of any of three tunnels in fourteen minutes. Start the workflow again later"
   # However long that took, its visitor has time.
   [ $((ends - $(date +%s))) -ge 720 ] || ends=$(($(date +%s) + 720)); echo $ends > "$at/ends"
   link="$address/$token#$key"; echo "$link" > "$at/link"
