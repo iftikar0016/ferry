@@ -1,6 +1,7 @@
 Rule: An answer goes out only once everything changed before it is safe here.
 Broken: it goes out half a second before
 Seen: writes that were confirmed are lost when the browser is killed
+Sign: [1-9][0-9]* lost
 
 diff --git a/crates/ferry/src/visiting/tab.rs b/crates/ferry/src/visiting/tab.rs
 --- a/crates/ferry/src/visiting/tab.rs

@@ -4,8 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       version: { description: Version of virtax, default: 0.1.24, type: string }
-permissions: { contents: read }
-env: { CARGO_TERM_COLOR: never }
+      run: { description: Run of `check` to take ferry from; empty for the newest release, default: '', type: string }
+permissions: { contents: read, actions: read }
+env: { CARGO_TERM_COLOR: never, GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
 jobs:
   make:
     strategy: { fail-fast: false, matrix: { n: [1, 2, 3, 4] } }
@@ -15,7 +16,7 @@ jobs:
       - uses: actions/checkout@v5
       - run: |
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /usr/share/swift /opt/hostedtoolcache/CodeQL /usr/local/.ghcup /opt/microsoft /opt/google
-          proof/cluster.sh ${{ inputs.version }} 2>&1 | tail -3; curl -fsSL https://github.com/${{ github.repository }}/releases/latest/download/install.sh | sudo sh
+          proof/cluster.sh ${{ inputs.version }} 2>&1 | tail -3; proof/install.sh '${{ inputs.run }}'
       - run: . ~/virtax/env; proof/virtax/make.sh
       - uses: actions/upload-artifact@v4
         with: { name: "found-${{ matrix.n }}", path: /srv/found, retention-days: 1, compression-level: 0 }
@@ -38,6 +39,18 @@ jobs:
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /usr/share/swift /opt/hostedtoolcache/CodeQL /usr/local/.ghcup /opt/microsoft /opt/google
           sudo mv /tmp/found /srv/found; sudo apt-get install -y -qq musl-tools >/dev/null; rustup target add x86_64-unknown-linux-musl
           git apply proof/virtax/registers.patch && cargo build --release --target x86_64-unknown-linux-musl --bin ferry && sudo install -m 755 target/x86_64-unknown-linux-musl/release/ferry /usr/local/bin/ferry-leaves-them
-          proof/cluster.sh ${{ inputs.version }} 2>&1 | tail -3; curl -fsSL https://github.com/${{ github.repository }}/releases/latest/download/install.sh | sudo sh
+          proof/cluster.sh ${{ inputs.version }} 2>&1 | tail -3; proof/install.sh '${{ inputs.run }}'
       - if: env.OTHER
-        run: . ~/virtax/env; proof/virtax/registers.sh "$(cat /srv/found/link)" ferry-leaves-them
+        run: . ~/virtax/env; proof/virtax/registers.sh "$(cat /srv/found/link)" ferry-leaves-them; echo "${{ matrix.n }}" > /tmp/tested
+      - if: env.OTHER
+        uses: actions/upload-artifact@v4
+        with: { name: "tested-${{ matrix.n }}", path: /tmp/tested, retention-days: 1 }
+  # A computer that got no machine from the other maker has tested nothing. At least one has to have.
+  counted:
+    needs: registers
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { pattern: tested-*, path: /tmp/all }
+      - run: n=$(ls /tmp/all | wc -l); echo "$n of 6 computers tested it" | tee -a "$GITHUB_STEP_SUMMARY"; [ "$n" -gt 0 ]

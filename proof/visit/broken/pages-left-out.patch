@@ -1,6 +1,7 @@
 Rule: Every page the machine writes in the tab goes home.
 Broken: one page in twenty is left out
 Seen: the machine that comes home is broken
+Sign: ^WRONG
 
 diff --git a/tab/machine/memory.cc b/tab/machine/memory.cc
 index 38f48e1..5b303c2 100644

@@ -1,6 +1,7 @@
 Rule: What comes for the machine goes after it into the tab.
 Broken: it is not passed on
 Seen: every connection of a client breaks
+Sign: [1-9][0-9]* broke|waited_or_slow
 
 diff --git a/crates/ferry/src/visiting/stay.rs b/crates/ferry/src/visiting/stay.rs
 --- a/crates/ferry/src/visiting/stay.rs

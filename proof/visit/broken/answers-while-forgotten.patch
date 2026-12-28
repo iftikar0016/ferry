@@ -1,6 +1,7 @@
 Rule: Nothing the machine says goes out while virtax has forgotten its connections.
 Broken: it does, and virtax is told a second later
 Seen: connections break inside, and whoever is outside waits for ever
+Sign: [1-9][0-9]* broke|waited_or_slow
 
 diff --git a/crates/ferry/src/visiting/stay.rs b/crates/ferry/src/visiting/stay.rs
 --- a/crates/ferry/src/visiting/stay.rs

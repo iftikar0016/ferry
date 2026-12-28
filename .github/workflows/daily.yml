@@ -1,0 +1,43 @@
+# Every day: does the newest release of ferry still work with the newest virtax? Whoever last changed the time below gets a
+# letter from GitHub when it does not. GitHub stops such tests when a repository is quiet for 60 days.
+name: daily
+on:
+  schedule: [{ cron: '17 5 * * *' }]
+  push: { branches: [daily-test] }
+  workflow_dispatch:
+    inputs:
+      run: { description: Run of `check` to take ferry from; empty for the newest release, default: '', type: string }
+      virtax: { description: Version of virtax, default: latest, type: string }
+permissions: { contents: read, actions: read }
+env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}", VERSION: "${{ inputs.virtax || 'latest' }}" }
+jobs:
+  one:
+    strategy: { fail-fast: false, matrix: { what: [push and land, land early, visit, visit again] } }
+    name: "${{ matrix.what }}"
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /usr/share/swift /opt/hostedtoolcache/CodeQL /usr/local/.ghcup /opt/microsoft /opt/google/{cloud,earth}* 2> /dev/null || true
+          grep -m1 'model name' /proc/cpuinfo; proof/move/lay.sh; CARD=out0 ADDR=198.51.100.1 proof/cluster.sh "$VERSION" 2>&1 | tail -3
+      - run: proof/install.sh '${{ inputs.run }}'
+      - run: . ~/virtax/env; echo "**${{ matrix.what }}**, $(ferry --version), $(vx version 2>&1 | head -1)" | tee -a "$GITHUB_STEP_SUMMARY"
+      - run: |
+          . ~/virtax/env; export OUT=/tmp/out; mkdir -p $OUT; set -o pipefail; case '${{ matrix.what }}' in
+            'push and land') proof/round.sh 3 2>&1 | tee /tmp/said; [ "$(grep -c 'log whole' /tmp/said)" -ge 3 ];;
+            'land early') proof/early.sh 60 2>&1 | tee /tmp/said; [ "$(grep -c ' is whole: ' /tmp/said)" -ge 8 ];;
+            *) proof/visit/new.sh 6; left=$(sudo journalctl -u 'ferry-visit-*' --no-pager -o cat | grep -c 'runs in the tab, and was held still' || true); echo "$left visits"; [ "$left" -ge 6 ];; esac
+      - if: failure()
+        run: sudo journalctl -u 'virtax-*' -n 400 --no-pager -o cat | sed 's/\x1b\[[0-9;]*m//g' | grep -vE ' INFO | DEBUG ' | cut -c1-400 | tail -30; sudo dmesg | grep -v apparmor | tail -10
+  build:
+    runs-on: ubuntu-26.04
+    steps:
+      - run: |
+          if [ -n '${{ inputs.run }}' ]; then gh run download '${{ inputs.run }}' -n ferry -D /tmp/new; else gh release download -R "$GH_REPO" -p ferry.tar.gz -D /tmp/new; fi; ls -l /tmp/new
+      - uses: actions/upload-artifact@v4
+        with: { name: ferry, path: /tmp/new/ferry.tar.gz, retention-days: 3 }
+  move:
+    needs: build
+    uses: ./.github/workflows/move-part.yml
+    with: { what: "talk 1" }

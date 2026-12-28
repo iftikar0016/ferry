@@ -1,6 +1,7 @@
 Rule: The machine's time goes on with it.
 Broken: its processor and its clock come home with the count they left with, and the server does not put it right
 Seen: what its processor has counted, and its kernel's log, lack the whole visit
+Sign: not so: right
 
 diff --git a/crates/ferry/src/visiting/stay.rs b/crates/ferry/src/visiting/stay.rs
 --- a/crates/ferry/src/visiting/stay.rs
