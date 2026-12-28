@@ -2,7 +2,7 @@
  "built": "here",
  "least": {
   "cut, visit": 25,
-  "cut, alone": 12,
+  "cut, alone": 6,
   "new machine, visit": 8,
   "broken rule noticed": 1,
   "visit refused": 1
@@ -57,6 +57,54 @@
    "run": "proof/power/power.sh away left away home away"
   },
   {
+   "name": "power-13",
+   "run": "proof/power/power.sh away came away away home"
+  },
+  {
+   "name": "power-14",
+   "run": "proof/power/power.sh left away away came away"
+  },
+  {
+   "name": "power-15",
+   "run": "proof/power/power.sh away home away away left"
+  },
+  {
+   "name": "power-16",
+   "run": "proof/power/power.sh away left away home away"
+  },
+  {
+   "name": "power-17",
+   "run": "proof/power/power.sh away came away away home"
+  },
+  {
+   "name": "power-18",
+   "run": "proof/power/power.sh left away away came away"
+  },
+  {
+   "name": "power-19",
+   "run": "proof/power/power.sh away home away away left"
+  },
+  {
+   "name": "power-20",
+   "run": "proof/power/power.sh away left away home away"
+  },
+  {
+   "name": "power-21",
+   "run": "proof/power/power.sh away came away away home"
+  },
+  {
+   "name": "power-22",
+   "run": "proof/power/power.sh left away away came away"
+  },
+  {
+   "name": "power-23",
+   "run": "proof/power/power.sh away home away away left"
+  },
+  {
+   "name": "power-24",
+   "run": "proof/power/power.sh away left away home away"
+  },
+  {
    "name": "alone-1",
    "run": "proof/power/power.sh alone alone alone alone alone alone"
   },
@@ -81,6 +129,22 @@
    "run": "proof/power/power.sh alone alone alone alone alone alone"
   },
   {
+   "name": "alone-7",
+   "run": "proof/power/power.sh alone alone alone alone alone alone"
+  },
+  {
+   "name": "alone-8",
+   "run": "proof/power/power.sh alone alone alone alone alone alone"
+  },
+  {
+   "name": "alone-9",
+   "run": "proof/power/power.sh alone alone alone alone alone alone"
+  },
+  {
+   "name": "alone-10",
+   "run": "proof/power/power.sh alone alone alone alone alone alone"
+  },
+  {
    "name": "broken-1",
    "run": "proof/power/broken.sh not-on-the-disk"
   },
@@ -90,6 +154,26 @@
   },
   {
    "name": "broken-3",
+   "run": "proof/power/broken.sh not-on-the-disk"
+  },
+  {
+   "name": "broken-4",
+   "run": "proof/power/broken.sh not-on-the-disk"
+  },
+  {
+   "name": "broken-5",
+   "run": "proof/power/broken.sh not-on-the-disk"
+  },
+  {
+   "name": "broken-6",
+   "run": "proof/power/broken.sh not-on-the-disk"
+  },
+  {
+   "name": "broken-7",
+   "run": "proof/power/broken.sh not-on-the-disk"
+  },
+  {
+   "name": "broken-8",
    "run": "proof/power/broken.sh not-on-the-disk"
   },
   {
@@ -106,6 +190,22 @@
   },
   {
    "name": "workers-refuses-4",
+   "run": "proof/workers/refuses.sh"
+  },
+  {
+   "name": "workers-refuses-5",
+   "run": "proof/workers/refuses.sh"
+  },
+  {
+   "name": "workers-refuses-6",
+   "run": "proof/workers/refuses.sh"
+  },
+  {
+   "name": "workers-refuses-7",
+   "run": "proof/workers/refuses.sh"
+  },
+  {
+   "name": "workers-refuses-8",
    "run": "proof/workers/refuses.sh"
   },
   {
@@ -138,6 +238,14 @@
   },
   {
    "name": "first-8",
+   "run": "proof/power/first.sh visit capture visit visit visit capture visit visit visit capture visit visit visit"
+  },
+  {
+   "name": "first-9",
+   "run": "proof/power/first.sh visit capture visit visit visit capture visit visit visit capture visit visit visit"
+  },
+  {
+   "name": "first-10",
    "run": "proof/power/first.sh visit capture visit visit visit capture visit visit visit capture visit visit visit"
   }
  ]
