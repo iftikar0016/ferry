@@ -23,12 +23,15 @@ began=$(date +%s); here=old
 while :; do
   k=$((k + 1))
   if [ $here = $role ]; then
-    code=$(heard $it code$k); free; t=$(date +%T); ferry move shop "$other#${code#*#}" --port 41642 > /tmp/move 2>&1 || wrong "ferry move: $(tail -1 /tmp/move)"; tell moved$k; heard $it open$k > /dev/null; through=$(cat /tmp/came.now); rm /tmp/port
+    code=$(heard $it code$k); free; t=$(date +%T); ferry move shop "$other#${code#*#}" --port 41642 > /tmp/move 2>&1; moved=$?
+    # Never made ready, it may lack something at the other one that Linux does not name. That is for asis.sh to test.
+    if [ $k = 1 ] && [ "${3:-}" = asis ]; then grep -q 'nothing of it was copied' /tmp/move && fits=no || fits=yes; tell fits $fits; [ $fits = yes ] || { sed 's/^/  said: /' /tmp/move; echo "NOT TESTED: this machine cannot go to the other processor as it is"; exit 0; }; fi
+    [ $moved = 0 ] || wrong "ferry move: $(tail -1 /tmp/move)"; tell moved$k; heard $it open$k > /dev/null; through=$(cat /tmp/came.now); rm /tmp/port
     for _ in $(seq 900); do [ "$(cat /tmp/came.now)" = 0 ] && break; sleep .1; done; [ "$(cat /tmp/came.now)" = 0 ] || wrong "clients are still there"
     ferry moves > /tmp/moves; ferry moves --end shop > /dev/null 2>&1; keep; gone shop; echo "MOVE | $k | $t | from $cpu | $(cat /tmp/move /tmp/moves | grep -oE 'held still for [0-9.]+ s' | head -1) | $through clients finished through the old place"; tell ended$k
     go=$(heard $it next$k)
   else
-    receives code$k; heard $it moved$k > /dev/null; m=$(which shop); [ "$(phase shop)" = running ] || wrong "it is $(phase shop)"; [ "$(boot)" = "$first" ] || wrong "it started anew"
+    receives code$k; [ $k != 1 ] || [ "${3:-}" != asis ] || [ "$(heard $it fits)" = yes ] || { echo "NOT TESTED: this machine cannot come as it is"; exit 0; }; heard $it moved$k > /dev/null; m=$(which shop); [ "$(phase shop)" = running ] || wrong "it is $(phase shop)"; [ "$(boot)" = "$first" ] || wrong "it started anew"
     off=$(awk "BEGIN { print $(timeout 20 vx machine exec "$m" -- date +%s.%N < /dev/null) - $(date +%s.%N) }"); awk "BEGIN { exit !($off < .5 && $off > -.5) }" || wrong "its clock is $off s off"
     p=$(public "$m" 5432); for _ in $(seq 100); do world bash -c "exec 3<> /dev/tcp/198.51.100.1/$p" 2> /dev/null && break; sleep .1; done; world python3 db.py 198.51.100.1 "$p" wait; echo "$p" > /tmp/port; tell open$k; heard $it ended$k > /dev/null
     for _ in $(seq 60); do ferry moves | grep -q '^No machine' && break; sleep .5; done; ferry moves | grep -q '^No machine' || wrong "the move is not over: $(ferry moves | head -2)"; keep
