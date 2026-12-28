@@ -1,38 +1,38 @@
 {
  "built": "here",
- "pairs": [
-  "tab 3"
- ],
+ "pairs": [],
  "all": [
   {
-   "name": "new-now",
-   "run": "proof/visit/new.sh 6"
+   "name": "trials-held-1",
+   "run": "proof/visit/trials.sh 1 1 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill'"
   },
   {
-   "name": "new-before",
-   "virtax": "0.1.23",
-   "run": "proof/visit/new.sh 6"
+   "name": "trials-held-2",
+   "run": "proof/visit/trials.sh 1 1 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill'"
   },
   {
-   "name": "early",
-   "run": "proof/early.sh 60"
+   "name": "trials-held-3",
+   "run": "proof/visit/trials.sh 1 1 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill'"
   },
   {
-   "name": "early-2",
-   "run": "proof/early.sh 60"
+   "name": "trials-held-4",
+   "run": "proof/visit/trials.sh 1 1 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill'"
   },
   {
-   "name": "early-before",
-   "virtax": "0.1.23",
-   "run": "proof/early.sh 60"
+   "name": "trials-row-1",
+   "run": "proof/visit/trials.sh 1 1 'visit-came kill' 'visit-sent kill' 'visit-away kill' 'visit-stays kill' 'home-held kill' 'visit-came kill' 'visit-sent kill' 'visit-away kill' 'visit-stays kill' 'home-held kill' 'visit-came kill' 'visit-sent kill' 'visit-away kill' 'visit-stays kill' 'home-held kill'"
   },
   {
-   "name": "trials-1",
-   "run": "proof/visit/trials.sh 1 6"
+   "name": "trials-row-2",
+   "run": "proof/visit/trials.sh 1 1 'visit-came kill' 'visit-sent kill' 'visit-away kill' 'visit-stays kill' 'home-held kill' 'visit-came kill' 'visit-sent kill' 'visit-away kill' 'visit-stays kill' 'home-held kill' 'visit-came kill' 'visit-sent kill' 'visit-away kill' 'visit-stays kill' 'home-held kill'"
   },
   {
-   "name": "trips-1",
-   "run": "proof/visit/trips.sh 6 8 each"
+   "name": "trials-row-3",
+   "run": "proof/visit/trials.sh 1 1 'visit-came kill' 'visit-sent kill' 'visit-away kill' 'visit-stays kill' 'home-held kill' 'visit-came kill' 'visit-sent kill' 'visit-away kill' 'visit-stays kill' 'home-held kill' 'visit-came kill' 'visit-sent kill' 'visit-away kill' 'visit-stays kill' 'home-held kill'"
+  },
+  {
+   "name": "trials-row-4",
+   "run": "proof/visit/trials.sh 1 1 'visit-came kill' 'visit-sent kill' 'visit-away kill' 'visit-stays kill' 'home-held kill' 'visit-came kill' 'visit-sent kill' 'visit-away kill' 'visit-stays kill' 'home-held kill' 'visit-came kill' 'visit-sent kill' 'visit-away kill' 'visit-stays kill' 'home-held kill'"
   }
  ]
 }

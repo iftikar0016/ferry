@@ -13,6 +13,8 @@ trials=(); for s in "${steps[@]}"; do trials+=("$s kill" "$s run pkill -9 chrome
 [ $# = 0 ] || trials=("$@")
 inside() { timeout 20 vx machine exec "$machine" -- sh -c "$1" < /dev/null 2>&1; }
 postgres shop; first=$(inside 'cat /proc/sys/kernel/random/boot_id')
+# What virtax's worker said of its machines meanwhile.
+worker() { sudo journalctl -u virtax-worker --since '-150s' --no-pager -o cat | sed 's/\x1b\[[0-9;]*m//g' | grep -vE 'virtax_worker::link|packet programs|segment' | cut -c1-420 | tail -60 | sed 's/^/  worker: /'; }
 # Switched off in the tab: what was written before is on its disk, and it starts as any machine does.
 switched() {
   local how=${1%% *} at=${1#* } good=0 why= link tab phase; not() { good=1 why="$why; $*"; }; sudo rm -f $FERRY_TRIAL; [ "$at" = "$1" ] || echo "$at" | sudo tee $FERRY_TRIAL > /dev/null
@@ -41,6 +43,6 @@ for ((t = part - 1; t < ${#trials[@]}; t += of)); do
   [ "$(inside 'pg_amcheck -h 127.0.0.1 -U postgres -d bench --heapallindexed > /dev/null 2>&1 && echo whole')" = whole ] || not "tables broken"
   sudo nft delete table inet cut 2> /dev/null; grep -q '^No machine' /tmp/now || not "the visit is not over"; ls /dev/shm/ferry-visit-* > /dev/null 2>&1 && not "something is left"; ip -br link | grep -q ferryt && not "a device is left"
   [ $good = 0 ] && word=OK || { word=WRONG; fails=$((fails + 1)); }; echo "$word | $(cut -c1-40 <<< "$trial") | $(sed -n 's/^  the last, //p' /tmp/now) | $(tail -1 /tmp/db)${why:+ | $why}"
-  [ $word = OK ] || { sudo journalctl -u 'ferry-visit-*' --since '-90s' --no-pager -o cat | tail -50 | sed 's/^/  said: /'; echo "  tab: $(tail -1 /tmp/tab)"; }
+  [ $word = OK ] || { sudo journalctl -u 'ferry-visit-*' --since '-90s' --no-pager -o cat | tail -50 | sed 's/^/  said: /'; echo "  tab: $(tail -1 /tmp/tab)"; worker; }
 done
 echo "TRIALS done, $fails wrong"; [ $fails = 0 ]

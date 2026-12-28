@@ -6,8 +6,7 @@
 //! When a worker wants a monitor gone it asks the kernel which process listens on the socket, and ends *that process*.
 //! So ferry's sockets are listened on by a process of their own, the [`post`], which does nothing else and may be
 //! ended at any time. The worker lets the machine go only when that process is gone, and one that has ended is still there
-//! until its parent, ferry, has asked how it ended. So ferry asks at once, whatever else it does. And a socket that still takes
-//! connections counts as a monitor that is there, so ferry's is closed as soon as its berth is given up: see [`Berth::take`].
+//! until its parent, ferry, has asked how it ended. So ferry asks at once, whatever else it does.
 
 use std::io::Read as _;
 use std::os::fd::{AsRawFd as _, OwnedFd};
@@ -21,7 +20,6 @@ use anyhow::{Context as _, Result, ensure};
 use nix::sys::signal::{Signal, kill};
 use nix::sys::socket::{AddressFamily, SockFlag, SockType, UnixAddr, bind, socket};
 use nix::unistd::Pid;
-use tokio::sync::oneshot;
 
 /// The argument that makes ferry's own program a [`post`].
 pub const POST: &str = "__post";
@@ -37,8 +35,6 @@ pub struct Berth {
     pub aside: PathBuf,
     post: Arc<Mutex<Child>>,
     left: bool,
-    /// Gone with the berth, which is how whoever serves its socket learns that it is to be closed.
-    _open: oneshot::Sender<()>,
 }
 
 /// Listens on the socket that is this process's standard input, says so, and waits to be ended.
@@ -75,10 +71,8 @@ fn waited_for(post: Child) -> Arc<Mutex<Child>> {
 }
 
 impl Berth {
-    /// Puts ferry's socket under `path`, where a spare monitor listens, and the monitor's own aside. The socket is to be
-    /// closed when what comes with it ends. It must not be shut down instead: the kernel then calls it ready for ever and
-    /// hands out nothing, and tokio asks again and again without a pause.
-    pub fn take(path: &Path) -> Result<(Self, UnixListener, oneshot::Receiver<()>)> {
+    /// Puts ferry's socket under `path`, where a spare monitor listens, and the monitor's own aside.
+    pub fn take(path: &Path) -> Result<(Self, UnixListener)> {
         let (aside, making) = (path.with_extension(ASIDE), path.with_extension(MAKING));
         for old in [&aside, &making] {
             let _ = std::fs::remove_file(old);
@@ -105,8 +99,7 @@ impl Berth {
         std::fs::rename(&making, path)?;
         let listener = UnixListener::from(fd);
         listener.set_nonblocking(true)?;
-        let (open, closes) = oneshot::channel();
-        Ok((Self { path: path.to_owned(), aside, post: waited_for(post), left: false, _open: open }, listener, closes))
+        Ok((Self { path: path.to_owned(), aside, post: waited_for(post), left: false }, listener))
     }
 
     /// Puts the monitor's own socket back under its path.
