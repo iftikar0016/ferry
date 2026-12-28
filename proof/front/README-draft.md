@@ -50,7 +50,7 @@ What it costs, and what it cannot do:
 
 ## In "What was measured"
 
-**A front, and an old server that is ended for good** ([`proof/front`](proof/front)), virtax 0.1.25. Three of GitHub's computers, a front, an old and a new server, joined over the open internet. In the machine Postgres was at full work. By the front came 20 conversations, 3 large downloads, 8 clients that wrote, one long question that Postgres answers only after 3 minutes of silence, clients that came and went, and questions over UDP. Two connections did not come by the front: a silent one to the old server's own address, and one that the machine had opened itself. After the move the test asked `ferry moves --off`. It had to name those two and say no. Once they had ended it had to say yes. Then all of virtax and Ferry on the old server was killed and its lines were cut, while the clients went on.
+**A front, and an old server that is ended for good** ([`proof/front`](proof/front)), virtax 0.1.25. Three of GitHub's computers, a front, an old and a new server, joined over the open internet. In the machine Postgres was at full work. By the front came 20 conversations, 3 large downloads, 8 clients that wrote, one long question that Postgres answers only after 3 minutes of silence (95 seconds in the third run), clients that came and went, and questions over UDP. Two connections did not come by the front: a silent one to the old server's own address, and one that the machine had opened itself. After the move the test asked `ferry moves --off`. It had to name those two and say no. Once they had ended it had to say yes. Then all of virtax and Ferry on the old server was killed and its lines were cut, while the clients went on.
 
 | From | To | Held still | Went on without the old server | Long connections broken | Clients that came and went, broken | Confirmed writes lost |
 |---|---|---|---|---|---|---|
@@ -59,7 +59,7 @@ What it costs, and what it cannot do:
 | AMD EPYC 9V45 | EPYC 7763 | 0.43 s | 37 s | 0 of 32 | 0 of 46 | 0 of 22,488 |
 
 - **The third is a red run,** the first of all: Ferry never said that the old server can be switched off, and the test ended it all the same. The cause was Ferry's own: it asked the machine about each old connection twice a second, and by the rules of TCP each question begins the last minute of an ending connection anew. Now it asks once. The second is from a run in which a rule about something else was broken on purpose (below).
-- **The longest wait** of a client on a long connection was 0.58 s, and of one that was just connecting 1.31 s. Of about 23,700 questions over UDP 13 got no answer.
+- **The longest wait** of a client on a long connection was 0.58 s, and of one that came and went 1.31 s. Of about 23,700 questions over UDP 13 got no answer.
 - **The delay:** a short question to Postgres took 0.2 to 0.6 ms at the server itself, and 17 to 46 ms by the front, which was as far away as that: a packet needed 20 to 46 ms there and back.
 - **Killed and cut on purpose** ([`proof/front/trials.sh`](proof/front/trials.sh)): TRIALS
 - **Back and forth:** AGAIN
