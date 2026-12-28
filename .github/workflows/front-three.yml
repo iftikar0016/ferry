@@ -42,6 +42,6 @@ jobs:
           if [ "$ME" != front ]; then CARD=out0 ADDR=198.51.100.1 proof/cluster.sh latest 2>&1 | tail -3; . ~/virtax/env; echo "virtax: $(vx version 2>&1 | paste -sd" " -)"; fi
           curl -fsSL https://github.com/${{ github.repository }}/releases/latest/download/install.sh | sudo sh; sudo install -m 755 /tmp/new/ferry /usr/local/bin/ferry
       - if: steps.ways.outputs.lost != 'yes'
-        run: set -- $WHAT; case $1 in trials) timeout 4800 proof/front/trials.sh "$ME" $2 $3;; *) timeout 2400 proof/front/front.sh "$ME" $1 $2;; esac
+        run: set -- $WHAT; case $1 in trials) timeout 4800 proof/front/trials.sh "$ME" $2 $3;; again) timeout 5400 proof/front/again.sh "$ME" $2;; *) timeout 2400 proof/front/front.sh "$ME" $1 $2;; esac
       - if: always() && steps.ways.outputs.lost != 'yes'
         run: sudo journalctl -u 'virtax-*' -n 300 --no-pager -o cat | sed 's/\x1b\[[0-9;]*m//g' | grep -E ' WARN | ERROR ' | cut -c1-300 | tail -15; sudo journalctl -u 'ferry-*' -n 60 --no-pager -o short-precise | cut -c1-260; sudo dmesg | tail -5

@@ -3,6 +3,8 @@
 // the line.
 //   relay PORT THERE THERE-PORT takes HERE HERE-PORT    what a program sends to HERE goes there, and what comes from there goes to it
 //   relay PORT THERE THERE-PORT gives HERE HERE-PORT    what comes from there goes to a program that listens at HERE
+//   relay PORT THERE THERE-PORT both HERE HERE-PORT     as `takes`, and when no program here has sent anything for a while, what
+//                                                       comes from there goes to one that listens at the same port of 127.0.0.1
 #include <arpa/inet.h>
 #include <poll.h>
 #include <stdio.h>
@@ -32,13 +34,18 @@ int main(int count, char **words)
 {
 	if (count != 7) return 2;
 	struct sockaddr_in any = at("0.0.0.0", words[1]), there = at(words[2], words[3]), here = at(words[5], words[6]), who = here;
-	int takes = !strcmp(words[4], "takes"), out = opened(&any), in = opened(takes ? &here : NULL), known = !takes;
+	int both_ways = !strcmp(words[4], "both"), takes = both_ways || !strcmp(words[4], "takes");
+	int out = opened(&any), in = opened(takes ? &here : NULL), known = !takes || both_ways;
+	struct sockaddr_in listens = at("127.0.0.1", words[6]);
 	static char packet[65536];
-	time_t said = 0;
+	time_t said = 0, heard = 0;
+	if (both_ways) who = listens;
 	for (;;) {
 		struct pollfd both[2] = { { out, POLLIN, 0 }, { in, POLLIN, 0 } };
 		poll(both, 2, 1000);
 		if (time(NULL) - said >= 3) { said = time(NULL); sendto(out, "", 1, 0, (void *)&there, sizeof there); }
+		// Every line of ferry's says something each 5 s.
+		if (both_ways && time(NULL) - heard > 12) who = listens;
 		for (int i = 0; i < 64 && both[0].revents; i++) {
 			ssize_t size = recv(out, packet, sizeof packet, MSG_DONTWAIT);
 			if (size < 0) break;
@@ -49,7 +56,7 @@ int main(int count, char **words)
 			socklen_t length = sizeof from;
 			ssize_t size = recvfrom(in, packet, sizeof packet, MSG_DONTWAIT, (void *)&from, &length);
 			if (size < 0) break;
-			if (takes) { who = from; known = 1; }
+			if (takes) { who = from; known = 1; heard = time(NULL); }
 			sendto(out, packet, size, 0, (void *)&there, sizeof there);
 		}
 	}

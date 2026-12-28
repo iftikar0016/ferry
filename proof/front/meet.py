@@ -22,7 +22,7 @@ def seen(s, server, tries=6):
             i += 4 + n + (-n % 4)
 os.makedirs('/tmp/meet', exist_ok=True); says = {'key': os.environ['KEY'], 'cpu': os.environ.get('CPU', ''), 'at': {}}
 for way, s in at.items():
-    one, two = seen(s, 'stun.l.google.com:19302'), seen(s, 'stun.cloudflare.com:3478'); says['at'][way] = one or two; print(way, 'is seen as', one, two, '' if one == two else '- different: a way is unlikely', flush=True)
+    one, two = seen(s, 'stun.l.google.com:19302'), seen(s, 'stun.cloudflare.com:3478'); says['at'][way] = one if one == two else None; print(way, 'is seen as', one, two, '' if one == two else '- different to each: nobody can call it', flush=True)
 json.dump(says, open(f'/tmp/meet/{me}.json', 'w')); open('/tmp/ready', 'w').write('1')
 there, end = {}, time.time() + 900
 while time.time() < end and len(there) < 2:
@@ -34,6 +34,7 @@ while time.time() < end and len(there) < 2:
 if len(there) < 2: sys.exit('the others never came')
 found = {}
 def punch(way):
+    if not there[other[way]]['at'][way] or not says['at'][way]: print(way, 'NO WAY: one end is seen differently by everybody', flush=True); return
     s, to = at[way], tuple(there[other[way]]['at'][way]); s.settimeout(.2); got, since, end = False, None, time.time() + 90
     while time.time() < end and not (since and time.time() - since > 4):
         s.sendto(b'ferry ' + (b'heard' if got else b'hello'), to)

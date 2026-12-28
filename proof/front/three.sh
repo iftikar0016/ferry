@@ -2,13 +2,13 @@
 # and the new one .2, and those two reach each other through the front's computer. Ferry's own lines take three other ways, which
 # `cut` cuts and `way` opens again: line-old and line-new from the servers to the front, and `move` from the old to the new.
 me=$1; share=/srv/front; sudo mkdir -p $share; sudo chmod 777 $share; id() { jq -r .id; }; case $me in front) mine=10.99.0.3;; old) mine=10.99.0.1;; new) mine=10.99.0.2;; esac
-F=10.99.0.3 O=10.99.0.1 N=10.99.0.2 FRONT=192.0.2.7 NEW=192.0.2.2; export FERRY_STEPS=1
+F=10.99.0.3 O=10.99.0.1 N=10.99.0.2 FRONT=192.0.2.7 NEW=192.0.2.2 BACK=192.0.2.1; export FERRY_STEPS=1
 [ $me = front ] && outside=203.0.113 || outside=198.51.100
 tell() { echo "${2:-1}" > $share/.t; mv $share/.t "$share/$1"; }
 heard() { for _ in $(seq "${3:-4000}"); do curl -fsS -m 3 "http://$1:8000/$2" 2> /dev/null && return; sleep .1; done; echo "never heard $2 from $1" >&2; return 1; }
 world() { sudo ip netns exec world "$@"; }
 way() { local port to; read -r port to < <(jq -r ".ways[\"$1\"] | \"\(.port) \(.to[0]) \(.to[1])\"" /tmp/ways.json); case $me/$1 in
-  front/line-*) set -- "$1" gives 127.0.0.1 7700;; */line-*) set -- "$1" takes $FRONT 7700;; new/move) set -- "$1" gives 127.0.0.1 7600;; *) set -- "$1" takes $NEW 7600;; esac
+  front/line-*) set -- "$1" gives 127.0.0.1 7700;; */line-*) set -- "$1" takes $FRONT 7700;; new/move) set -- "$1" both $BACK 7600;; *) set -- "$1" both $NEW 7600;; esac
   # shellcheck disable=SC2086 # an address and a port
   sudo setsid nohup /tmp/relay "$port" $to "$2" "$3" "$4" > /tmp/relay."$1" 2>&1 < /dev/null & sleep .1; }
 severed() { local port; port=$(jq -r ".ways[\"$1\"].port" /tmp/ways.json); sudo pkill -f "^/tmp/relay $port "; }

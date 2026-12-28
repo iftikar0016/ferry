@@ -8,7 +8,7 @@ sudo ip -n world addr add $outside.2/24 dev eth0; sudo ip -n world link set dev 
 card=$(ip -4 route get 1.1.1.1 | awk '{for(i=1;i<NF;i++)if($i=="dev")print $(i+1)}'); sudo nft add table ip ferry_test; sudo nft 'add chain ip ferry_test out { type nat hook postrouting priority srcnat; }'; sudo nft add rule ip ferry_test out oifname "$card" ip saddr 10.64.0.0/10 masquerade
 sudo modprobe -a wireguard geneve sch_plug 2> /dev/null; sudo sysctl -qw net.ipv4.ip_forward=1; sudo iptables -I FORWARD -s 10.99.0.0/24 -j ACCEPT
 line() { sudo ip link add "$1" type wireguard; sudo wg set "$1" listen-port "$(jq -r ".ways[\"$2\"].port" /tmp/ways.json)" private-key /etc/wireguard/key peer "$(jq -r ".keys.$3" /tmp/ways.json)" allowed-ips "$4" endpoint "$(jq -r ".ways[\"$2\"].to | join(\":\")" /tmp/ways.json)" persistent-keepalive 5; sudo ip addr add $mine/32 dev "$1"; sudo ip link set dev "$1" mtu 1420 up; sudo ip route add "$4" dev "$1"; }
-if [ $me = front ]; then line wgo test-old old $O/32; line wgn test-new new $N/32; else line wg0 test-$me front 10.99.0.0/24; for a in $FRONT $NEW; do [ $me/$a = new/$NEW ] || sudo ip addr add $a/32 dev lo; done; fi
+if [ $me = front ]; then line wgo test-old old $O/32; line wgn test-new new $N/32; else line wg0 test-$me front 10.99.0.0/24; for a in $FRONT $NEW $BACK; do sudo ip addr add $a/32 dev lo; done; fi
 if [[ $(tail -1 /tmp/meet.log) = *'ended with 0' ]]; then whole=yes; else whole=no; fi
 tell ways $whole; (cd $share && exec setsid nohup python3 -m http.server 8000 > /dev/null 2>&1 < /dev/null) &
 for who in $F $O $N; do [ "$(heard $who ways 400 2> /dev/null)" = yes ] || { echo "$who does not have all its ways, or is not reached"; whole=no; }; done
