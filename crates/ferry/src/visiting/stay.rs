@@ -826,14 +826,20 @@ async fn starts(visit: &mut Visit, client: &Client) -> Result<()> {
 }
 
 /// Has virtax let go of the machine. That it is stopped is not enough: when ferry was killed while it had the machine, virtax
-/// still wants it to run, and would start it from its disk a few seconds later.
+/// still wants it to run, and would start it from its disk a few seconds later. Nor is it enough that virtax wants it stopped:
+/// its worker may still be ending what ferry had, and what it reports of that a moment later would call off a new start. It is
+/// done with it when the machine is on no worker any more.
 async fn stopped(client: &Client, id: &MachineId) -> Result<()> {
     let machine = client.machine(id);
     let since = Instant::now();
     loop {
         let now = machine.get().await?;
         if now.phase == Phase::Stopped && now.wanted == Phase::Stopped {
-            return Ok(());
+            if now.on.is_none() || since.elapsed() > LETS_GO {
+                return Ok(());
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+            continue;
         }
         let done = machine.stop().force().wait().await;
         if let Err(error) = done
@@ -844,6 +850,10 @@ async fn stopped(client: &Client, id: &MachineId) -> Result<()> {
         tokio::time::sleep(Duration::from_millis(20)).await;
     }
 }
+
+/// How long virtax's worker is given to let go of a machine that is stopped. After that it is started all the same, and
+/// `taken` looks whether that lasts.
+const LETS_GO: Duration = Duration::from_secs(8);
 
 /// Opens ferry's dock for the machine, and finds out whether somebody let the old one go on meanwhile.
 async fn opens(visit: &mut Visit, client: &Client, follows: &mut Follows) -> Result<Dock> {
@@ -879,9 +889,12 @@ async fn taken(visit: &Visit, client: &Client, mut dock: Dock) -> Result<(Dock, 
     let elsewhere = async {
         loop {
             tokio::time::sleep(Duration::from_millis(100)).await;
-            if let Ok(now) = machine.get().await
-                && let Some(on) = now.on.filter(|on| on.as_str() != here)
-            {
+            let Ok(now) = machine.get().await else { continue };
+            if now.wanted == Phase::Stopped {
+                // A late report of the machine's last end has called the start off.
+                say::step("virtax took the start back, and is asked again");
+                let _ = machine.start().await;
+            } else if let Some(on) = now.on.filter(|on| on.as_str() != here) {
                 return on;
             }
         }
@@ -938,15 +951,32 @@ impl Place {
                 shadow.away(number, |at, holds| disk.write(at, holds))?;
                 continue;
             }
-            let mut is = vec![0; PART as usize];
-            for at in (0..disk.size()).step_by(PART as usize) {
-                let size = (disk.size() - at).min(PART) as usize;
-                shadow.read_disk(number, at, &mut holds[..size])?;
-                disk.read(at, &mut is[..size])?;
-                if holds[..size] != is[..size] {
-                    disk.write(at, &holds[..size])?;
+            // Two at a time, one reading what has to be there and one what is: the machine stands still meanwhile.
+            let size = disk.size();
+            std::thread::scope(|both| -> Result<()> {
+                let (has_to_be, next) = std::sync::mpsc::sync_channel::<Result<(u64, Vec<u8>)>>(4);
+                both.spawn(move || {
+                    for at in (0..size).step_by(PART as usize) {
+                        let mut holds = vec![0; (size - at).min(PART) as usize];
+                        let read = shadow.read_disk(number, at, &mut holds).map(|()| (at, holds));
+                        let failed = read.is_err();
+                        if has_to_be.send(read.map_err(Into::into)).is_err() || failed {
+                            return;
+                        }
+                    }
+                });
+                let (mut is, mut whole) = (vec![0; PART as usize], 0);
+                for part in next {
+                    let (at, holds) = part?;
+                    disk.read(at, &mut is[..holds.len()])?;
+                    if holds != is[..holds.len()] {
+                        disk.write(at, &holds)?;
+                    }
+                    whole += holds.len() as u64;
                 }
-            }
+                ensure!(whole == size, "only {whole} of {size} bytes of a disk were looked at");
+                Ok(())
+            })?;
         }
         Ok(())
     }
