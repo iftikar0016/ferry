@@ -32,5 +32,5 @@ x G python3 talk.py serve nobody & machine=$!; sleep 1; x C env PATIENCE=20 pyth
 lines() { local d; for d in $(ip -n $1 -br link | grep -oE '^ferry[a-z]?[0-9a-f]{8}'); do ip -n $1 link del $d; done; }
 echo "killed on the server"; pkill -9 -f '^ferry __behind'; sleep 3; echo "killed on the front"; pkill -9 -f '^ferry __front'; sleep 3
 echo "the server's line is gone"; lines O; sleep 5; echo "the front's lines and programs are gone"; on F sh -c 'rm -rf /sys/fs/bpf/ferry*'; lines F; sleep 6
-wait $asks || true; cat /tmp/said; sed 's/^/front: /' /tmp/F.log; sed 's/^/server: /' /tmp/O.log; kill -9 $machine; pkill -9 -f 'ferry __' || true; kill $pidF $pidO
-grep -q '^chat *20 open, 0 broke' /tmp/said && grep -q '^bulk *3 open, 0 broke' /tmp/said
+wait $asks || true; cat /tmp/said; on O ferry fronts --end shop > /tmp/ended 2>&1 || true; cat /tmp/ended; sleep 4; on F ferry fronts; peers=$(x F wg show all peers 2> /dev/null | wc -l); echo "$peers lines are left at the front"; sed 's/^/front: /' /tmp/F.log; sed 's/^/server: /' /tmp/O.log; kill -9 $machine; pkill -9 -f 'ferry __' || true; kill $pidF $pidO
+[ "$peers" = 0 ] && grep -q 'behind the front no more' /tmp/ended && grep -q '^chat *20 open, 0 broke' /tmp/said && grep -q '^bulk *3 open, 0 broke' /tmp/said

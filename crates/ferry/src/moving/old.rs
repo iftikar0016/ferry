@@ -695,6 +695,8 @@ fn needs(record: &Record, passage: Option<&Passage>, asked: &mut Asked) -> Resul
         std::thread::sleep(Duration::from_secs(1));
         all = record.line().through()?;
     }
+    // In an order that does not change, so that the same is said once.
+    all.sort_by_key(key);
     needs.extend(all.iter().take(5).map(ToString::to_string));
     if all.len() > 5 {
         needs.push(format!("and {} more", all.len() - 5));

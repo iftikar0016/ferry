@@ -280,7 +280,12 @@ pub fn is_there(number: u32) -> bool {
 struct Told {
     front: ferry_way::Front,
     of: Mutex<Option<Stand>>,
+    /// The seats whose servers have just said that they leave. Their lines stay for a moment, or they would not hear the answer.
+    leaving: Mutex<Vec<(u16, Instant)>>,
 }
+
+/// How long such a line stays.
+const LEAVING: Duration = Duration::from_secs(3);
 
 impl Told {
     /// Has the kernel do what is written down. When this returns, the very next packet goes by it.
@@ -299,10 +304,18 @@ impl Told {
             self.front.lets(Seat(one.seat), one.server, one.from)?;
         }
         self.front.knows(&now.behinds())?;
+        let mut leaving = self.leaving.lock().unwrap_or_else(PoisonError::into_inner);
+        leaving.retain(|(_, since)| since.elapsed() < LEAVING);
+        let mut known = now.clone();
         for one in before.iter().filter(|one| !now.seats.iter().any(|is| is.is(one))) {
-            self.front.lets_no_more(Seat(one.seat), one.server);
+            if leaving.iter().any(|(seat, _)| *seat == one.seat) {
+                // Told apart from what is written down, it is looked at again.
+                known.seats.push(one.clone());
+            } else {
+                self.front.lets_no_more(Seat(one.seat), one.server);
+            }
         }
-        *told = Some(now);
+        *told = Some(known);
         Ok(())
     }
 
@@ -328,7 +341,12 @@ impl Told {
             let Ok(asks) = reads.words::<Asks>() else { return Ok(()) };
             let device = self.front.device();
             let is_here = matches!(asks, Asks::Here { .. });
+            let leaves = matches!(asks, Asks::Leaves | Asks::Ends);
             trial::on(if is_here { "front-here" } else { "front-asked" }, &device);
+            if leaves {
+                let seat = Stand::read()?.and_then(|stand| stand.seats.iter().map(|one| one.seat).find(|seat| Seat(*seat).server() == from));
+                self.leaving.lock().unwrap_or_else(PoisonError::into_inner).extend(seat.map(|seat| (seat, Instant::now())));
+            }
             let said = changed(|stand| {
                 let address = stand.address;
                 let is_free = |open: Open| match open.protocol {
@@ -397,7 +415,7 @@ pub fn stands(number: u32) -> Result<()> {
     if !front.is_laid() {
         front.lay(stand.own, stand.port, &stand.card, stand.address)?;
     }
-    let told = Arc::new(Told { front, of: Mutex::default() });
+    let told = Arc::new(Told { front, of: Mutex::default(), leaving: Mutex::default() });
     told.tells()?;
     let listener = listens(&front.device())?;
     eprintln!("This front stands, reached at {}", stand.at);

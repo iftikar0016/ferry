@@ -52,7 +52,7 @@ for n in $(seq "$times"); do
     inside "$m" "$(cat ../check-postgres.sh)" 2>&1 | sed 's/^/db inside: /' | tee /tmp/inside; for w in 'sums agree' 'clients at work: 8' 'tables and indexes whole' 'bad words in the log: 0'; do must grep -q "$w" /tmp/inside; done
     pg=$(public "$m" 5432); sleep 1; echo "DELAY | at the new server, without the front: $(world python3 delay.py 198.51.100.1 "$pg")"
     heard $F done$n > /dev/null; must grep -q 'the front sends its packets here' <<< "$(ferry fronts)"; [ "$(ferry moves)" = "$(ferry moves | grep '^No machine')" ] || must false "nothing of the move is left"
-    ferry fronts --end $name; gone $name; tell done$n;;
+    ferry fronts --end $name > /tmp/ended 2>&1 || must false "it is taken from behind the front"; cat /tmp/ended; gone $name; tell done$n;;
   esac
 done
 [ $me = new ] || heard $N done"$times" > /dev/null; echo "FRONT done, $fails wrong"; tell fails $fails; sleep 15; [ $fails = 0 ]
