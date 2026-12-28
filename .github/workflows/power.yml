@@ -25,13 +25,26 @@ jobs:
     name: "${{ matrix.one.name }}"
     runs-on: ubuntu-26.04
     timeout-minutes: 90
+    # Two of three computers here have no processor this test works on. Such a job is red, and `counted` says whether enough was tested.
+    continue-on-error: true
     steps:
       - uses: actions/checkout@v5
       - run: |
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /usr/share/swift /opt/hostedtoolcache/CodeQL /usr/local/.ghcup 2> /dev/null || true
           grep -m1 'model name' /proc/cpuinfo; built=${{ needs.plan.outputs.built }}; mkdir -p /tmp/ferry /tmp/out
           [ "$built" = none ] || { from=$([ "$built" = here ] && echo ${{ github.run_id }} || echo "$built"); gh run download "$from" -n ferry -D /tmp/ferry; gh run download "$from" -n machine -D /tmp/ferry; }
-      - run: export OUT=/tmp/out; ${{ matrix.one.run }}
+      - run: |
+          export OUT=/tmp/out; set +e; ( ${{ matrix.one.run }} ) 2>&1 | tee /tmp/out/said; code=${PIPESTATUS[0]}; echo "$code" > /tmp/out/code; exit "$code"
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "out-${{ matrix.one.name }}", path: /tmp/out, retention-days: 5, if-no-files-found: ignore }
+  # Whether all that was tested went well, and whether enough of it was tested at all.
+  counted:
+    needs: one
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with: { pattern: out-*, path: /tmp/all }
+      - run: proof/power/counted.py proof/power/plan.json /tmp/all | tee -a "$GITHUB_STEP_SUMMARY"; exit "${PIPESTATUS[0]}"

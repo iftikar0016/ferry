@@ -1,5 +1,12 @@
 {
  "built": "here",
+ "least": {
+  "cut, visit": 25,
+  "cut, alone": 12,
+  "new machine, visit": 8,
+  "broken rule noticed": 1,
+  "visit refused": 1
+ },
  "all": [
   {
    "name": "power-1",
