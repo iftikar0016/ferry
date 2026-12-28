@@ -4,18 +4,11 @@ Noticed by: front
 
 --- a/crates/ferry/src/moving/old.rs
 +++ b/crates/ferry/src/moving/old.rs
-@@ -634,9 +634,12 @@
- fn expected(record: &Record, passage: Option<&Passage>) {
-     let seeds = (|| -> Result<()> {
-         let address = record.address.context("the machine has no address")?;
--        let fronted = passage.map(|passage| passage.served().known()).transpose()?.unwrap_or_default();
--        let flows: Vec<_> = Known::note(address)?.flows().into_iter().filter(|flow| !fronted.contains(flow)).collect();
+@@ -639,7 +639,7 @@
+             None => Default::default(),
+         };
+         let flows: Vec<_> = Known::note(address)?.flows().into_iter().chain(others).filter(|flow| !fronted.contains(flow)).collect();
 -        record.line().expects(&flows)
-+        let (fronted, others) = match passage.map(Passage::served) {
-+            Some(served) => (served.known()?, served.others()?),
-+            None => Default::default(),
-+        };
-+        let flows: Vec<_> = Known::note(address)?.flows().into_iter().chain(others).filter(|flow| !fronted.contains(flow)).collect();
 +        record.line().expects(&flows[..0])
      })();
      if let Err(error) = seeds {

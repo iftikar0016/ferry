@@ -13,17 +13,3 @@ Noticed by: front
          }
          sends.say(&Old::Last { proof })?;
          sends.whole(Kind::State, &state)?;
-@@ -634,8 +634,11 @@
- fn expected(record: &Record, passage: Option<&Passage>) {
-     let seeds = (|| -> Result<()> {
-         let address = record.address.context("the machine has no address")?;
--        let fronted = passage.map(|passage| passage.served().known()).transpose()?.unwrap_or_default();
--        let flows: Vec<_> = Known::note(address)?.flows().into_iter().filter(|flow| !fronted.contains(flow)).collect();
-+        let (fronted, others) = match passage.map(Passage::served) {
-+            Some(served) => (served.known()?, served.others()?),
-+            None => Default::default(),
-+        };
-+        let flows: Vec<_> = Known::note(address)?.flows().into_iter().chain(others).filter(|flow| !fronted.contains(flow)).collect();
-         record.line().expects(&flows)
-     })();
-     if let Err(error) = seeds {
