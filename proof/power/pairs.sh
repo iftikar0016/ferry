@@ -11,11 +11,11 @@ if [ -n "${ONE_BY_ONE:-}" ]; then
   one() { case $1 in aside) set -- aside /tmp/vm-b 198.51.100.3 "${@:2}";; *) set -- ordinary /tmp/vm-a 198.51.100.1 "${@:2}";; esac; RAM=$1 VM=$2 ADDRESS=$3 ./first.sh "${@:4}" 2>&1 | sed -u "s/^/[$1] /" | tee "/tmp/$1.said"; sed 's/^\[[a-z]*\] //' "/tmp/$1.said" > "/tmp/$1"; gone "$2"; }
   one "$ONE_BY_ONE" "$@"; one "$([ "$ONE_BY_ONE" = aside ] && echo ordinary || echo aside)" "$@"; a=0 o=0; grep -q '^FIRST done' /tmp/aside || a=1; grep -q '^FIRST done' /tmp/ordinary || o=1
 else
-export TURNS=/tmp/turns MEMORY=${MEMORY:-5000M}
-RAM=aside VM=/tmp/vm-b ADDRESS=198.51.100.3 ./first.sh "$@" > /tmp/aside 2>&1 & aside=$!
+: > /tmp/aside; : > /tmp/ordinary; export TURNS=/tmp/turns MEMORY=${MEMORY:-5000M}
+RAM=aside VM=/tmp/vm-b ADDRESS=198.51.100.3 ./first.sh "$@" >> /tmp/aside 2>&1 & aside=$!
 # Its memory is set aside first, before anything has cut this computer's memory into pieces.
 for _ in $(seq 300); do grep -q 'is set aside' /tmp/aside && break; kill -0 $aside 2> /dev/null || break; sleep 1; done
-RAM=ordinary VM=/tmp/vm-a ADDRESS=198.51.100.1 ./first.sh "$@" > /tmp/ordinary 2>&1 & ordinary=$!
+RAM=ordinary VM=/tmp/vm-a ADDRESS=198.51.100.1 ./first.sh "$@" >> /tmp/ordinary 2>&1 & ordinary=$!
 (tail -q -n +1 -F /tmp/aside | sed -u 's/^/[aside] /' & tail -q -n +1 -F /tmp/ordinary | sed -u 's/^/[ordinary] /' & wait) 2> /dev/null & tails=$!
 if [ -n "${DISTURB:-}" ]; then
   lies() { for v in a b; do echo "$(cat /tmp/vm-$v/qemu.pid),$(tr ' ' , < /tmp/vm-$v/lies)"; done; }
