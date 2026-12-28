@@ -38,6 +38,8 @@ use crate::{page, push, say};
 
 /// How much of the memory is read and sent at once.
 const PART: u64 = 1 << 20;
+/// How much of a disk is compared at once: 32 requests of the most that one may carry.
+const MANY: u64 = 32 << 20;
 /// The most pages in one message to the tab.
 const MOST_PAGES: usize = 1 << 14;
 /// How long a tab is given for its last round, on a line that may be slow.
@@ -951,13 +953,14 @@ impl Place {
                 shadow.away(number, |at, holds| disk.write(at, holds))?;
                 continue;
             }
-            // Two at a time, one reading what has to be there and one what is: the machine stands still meanwhile.
+            // One reads what has to be there and one what is, as much at once as virtax's storage server takes: the machine
+            // stands still meanwhile.
             let size = disk.size();
             std::thread::scope(|both| -> Result<()> {
-                let (has_to_be, next) = std::sync::mpsc::sync_channel::<Result<(u64, Vec<u8>)>>(4);
+                let (has_to_be, next) = std::sync::mpsc::sync_channel::<Result<(u64, Vec<u8>)>>(1);
                 both.spawn(move || {
-                    for at in (0..size).step_by(PART as usize) {
-                        let mut holds = vec![0; (size - at).min(PART) as usize];
+                    for at in (0..size).step_by(MANY as usize) {
+                        let mut holds = vec![0; (size - at).min(MANY) as usize];
                         let read = shadow.read_disk(number, at, &mut holds).map(|()| (at, holds));
                         let failed = read.is_err();
                         if has_to_be.send(read.map_err(Into::into)).is_err() || failed {
@@ -965,12 +968,14 @@ impl Place {
                         }
                     }
                 });
-                let (mut is, mut whole) = (vec![0; PART as usize], 0);
+                let (mut is, mut whole) = (vec![0; MANY as usize], 0);
                 for part in next {
                     let (at, holds) = part?;
                     disk.read(at, &mut is[..holds.len()])?;
-                    if holds != is[..holds.len()] {
-                        disk.write(at, &holds)?;
+                    for (piece, (holds, is)) in holds.chunks(PART as usize).zip(is.chunks(PART as usize)).enumerate() {
+                        if holds != &is[..holds.len()] {
+                            disk.write(at + piece as u64 * PART, holds)?;
+                        }
                     }
                     whole += holds.len() as u64;
                 }

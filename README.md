@@ -28,6 +28,30 @@ All of it was run, on real clusters, most of it on GitHub's public computers. [A
 - **When the server loses its power during a visit:** in 21 cuts not one row was lost that had been confirmed from the tab ([more](docs/measured.md#power-measured)).
 - **Things go wrong on purpose:** we killed Ferry or the browser, or cut the line, at every step of a move and a visit. Each time exactly one machine went on.
 
+## Which virtax
+
+**Ferry 0.5.1 is tested with virtax 0.1.24.** Use that version if you can. Ferry works beside virtax and relies on parts of it that nobody promised to keep, so a newer virtax can break it: 0.1.24 broke Ferry 0.5.0 within hours. [A test](https://github.com/iftikar0016/ferry/actions/workflows/daily.yml) tries the newest virtax every day; when it is red, stay with 0.1.24.
+
+To install exactly this version, take the installer of 0.1.24 and name the version in your `cluster.toml` as well:
+
+```
+curl -fsSLO https://storage.googleapis.com/virtax-releases/releases/0.1.24/virtax-install-linux-x86_64
+curl -fsSL https://storage.googleapis.com/virtax-releases/releases/0.1.24/SHA256SUMS | sha256sum -c --ignore-missing
+chmod +x virtax-install-linux-x86_64
+```
+
+```
+[release]
+url = "https://storage.googleapis.com/virtax-releases"
+version = "0.1.24"
+```
+
+```
+./virtax-install-linux-x86_64 up cluster.toml
+```
+
+On a Linux computer that you can throw away afterwards, `proof/cluster.sh 0.1.24` in this repository does all of it and makes a cluster of one server.
+
 ## Try it on your own cluster
 
 You need a virtax worker on x86-64 and a machine that runs on it. Here the machine is called `shop`. Do all of this on the worker.
