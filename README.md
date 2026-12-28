@@ -24,7 +24,7 @@ No program starts again. A counter counts on, a database keeps its clients, an o
 
 - **Start:** [What is new](#what-is-new) · [Which virtax](#which-virtax) · [Try it on your own cluster](#try-it-on-your-own-cluster)
 - **Use:** [A move](#moving-a-machine-to-another-cluster) · [A visit](#a-visit-to-a-browser-tab) · [A link gives everything away](#a-link-gives-everything-away) · [What it cannot do](#what-it-cannot-do) · [Starting early](#starting-early-in-a-cluster)
-- **Proof:** [What was measured](#what-was-measured): [links](#links-measured), [in a tab](#tab-measured), [moves](#moving-measured), [visits](#visit-measured), [programs nobody changed](#programs-measured), [one hour](#hours-measured), [power cuts](#power-measured), [more than one worker](#workers-measured) · [Safety rules, broken on purpose](#its-safety-rules-broken-on-purpose)
+- **Proof:** [What was measured](#what-was-measured): [the final test](#final-measured), [links](#links-measured), [in a tab](#tab-measured), [moves](#moving-measured), [visits](#visit-measured), [programs nobody changed](#programs-measured), [one hour](#hours-measured), [power cuts](#power-measured), [more than one worker](#workers-measured) · [Safety rules, broken on purpose](#its-safety-rules-broken-on-purpose)
 - **Inside:** [How it works](#how-it-works) · [What we found in virtax](#what-we-found-in-virtax) · [Earlier work](#earlier-work) · [Build it](#build-it) · [Licences](#licences)
 
 ## For judges
@@ -230,6 +230,25 @@ The files themselves are encrypted. The key is only in the link, after the `#`, 
 
 Everything here was run, not estimated. The [proof](proof) and [tab/test](tab/test) folders have the programs. A number is linked to the public run on GitHub's computers that it comes from, or, where it was measured elsewhere, to the program that measured it. Among [all runs](https://github.com/iftikar0016/ferry/actions) are failed ones: the earlier ones are from development, and where a red one counts here, it says so. GitHub keeps the logs for 90 days.
 
+<a id="final-measured"></a>**The final test of 0.5.1, on virtax 0.1.24.** Before the release everything was run once more on exactly its code. This counts what the logs show, not how many jobs were green.
+
+| What | How much | Broke or lost | Run |
+|---|---|---|---|
+| Visits, with Postgres at work: short ones, three of 10 minutes, on a slow line and on a far one | 65 | 0 of 260 connections, 0 of 2,601,493 writes | [visits, red](https://github.com/iftikar0016/ferry/actions/runs/52243474419) |
+| First visits of machines that had only just been made | 72 | 0 of 288 connections, 0 of 1,258,366 writes | the same |
+| Visits in which Ferry, the browser or the line was killed or cut, or the machine switched off | 51 | 0 of 188 connections, 0 of 633,647 writes | the same |
+| From the tab on to another cluster, 7 of them killed or cut | 14 | 0 of 56 connections, 0 of 393,126 writes | the same |
+| Visits and moves of nginx, Redis and OpenSSH as they come | 24 and 12 | 0 of 228 clients | the same |
+| Moves to another cluster, three of them compared byte for byte ([how](#moving-measured)) | 21 | 0 of 608 connections, 0 of 363,273 writes | [moves](https://github.com/iftikar0016/ferry/actions/runs/52243488662) |
+| Moves in which Ferry was killed or its line cut | 44 | 0 of 176 connections, 0 of 856,456 writes | the same |
+| Power cuts during a visit | 34 | 0 of 15,272 rows | [power, red](https://github.com/iftikar0016/ferry/actions/runs/52243480913) |
+| Commands in a tab and on the server | 138 | all the same | [commands](https://github.com/iftikar0016/ferry/actions/runs/52243883905) |
+
+- **Also green:** landings that began early, on [0.1.24](https://github.com/iftikar0016/ferry/actions/runs/52243888543) and [0.1.23](https://github.com/iftikar0016/ferry/actions/runs/52244637572); [the whole way](https://github.com/iftikar0016/ferry/actions/runs/52243893416); [the 23 rules](https://github.com/iftikar0016/ferry/actions/runs/52243483880) and five more of a visit, each broken on purpose and noticed; the demo in [five browsers](https://github.com/iftikar0016/ferry/actions/runs/52244625342) and on [bad lines](https://github.com/iftikar0016/ferry/actions/runs/52244629987); and on virtax 0.1.23 another 25 visits.
+- **Why the visits are red:** on the far line a client sometimes waits 6 s or longer, which the test does not allow. It was so in 3 of 33 trips, here and in [24 more](https://github.com/iftikar0016/ferry/actions/runs/52250747247), with 7.05 s at most.
+- **Why the power cuts are red:** machines that had only just been made failed on one model of processor ([see below](#power-measured)). And 47 of the 60 jobs got a computer without a processor of Intel's, and tested nothing.
+- **Moves were held still a little longer** than in the older run below: 0.52 s from Intel to AMD with Postgres at full work, 49 ms apart, the middle one of five. The worst of ten such moves was 0.56 s.
+
 <a id="links-measured"></a>**Into another cluster.** A server of ours at Google (Intel Cascade Lake) pushed running machines at different moments: test machines, and Postgres 17 with eight clients of pgbench at full work. They were landed in 14 clusters that `proof/cluster.sh` had just made on computers of GitHub's.
 
 | virtax there | Landed on | Test machines | Postgres under load | Run |
@@ -371,7 +390,7 @@ Without learning at the push, the same three fetched 27, 36 and 44 MB in 94, 131
 - **The test for the clock did not notice a clock that stood still.** Linux goes on from the time in its memory, and hides what the processor has not counted. The test now reads the processor's own count.
 - A review of the code found faults that no test had shown. Ferry could forget, for one, that a machine had switched itself off in the tab, when it was killed in that moment. They are fixed, and there are trials for that now.
 - **On a far line a visit sometimes did not begin** ([run](https://github.com/iftikar0016/ferry/actions/runs/52107691108), [another](https://github.com/iftikar0016/ferry/actions/runs/52116155705)). The machine ran on at home, and nobody noticed. The copy took over three minutes there, and more than 2 GB were written meanwhile. While Ferry laid those, for about ten seconds, it did not read on in the disk's log. virtax removes a part of that log as soon as everything in it has been written over. Now Ferry holds each part open until it is read. `ferry move` could give up the same way since 0.4.0, and say "try again". Our first explanation was another one: a write that had only just come, taken for one that was missing before it. That fault was real too, and is gone, but it was not the cause here.
-- **When Ferry was killed while it was getting the machine's place at home ready, all clients could lose their connections:** in 7 of 60 kills at that step ([run](https://github.com/iftikar0016/ferry/actions/runs/52227104845)), and in 10 of 60 with older code ([run](https://github.com/iftikar0016/ferry/actions/runs/52227295763)). Ferry came back within a moment and started the machine, and virtax's late report that the last start had ended called the new start off. Nobody tried again for a minute. Now Ferry waits until virtax is done with the last one. After that no client broke in 152 more kills ([run](https://github.com/iftikar0016/ferry/actions/runs/52231521408), red because clients waited 12 to 15 s in 27 of them). No confirmed write was lost; in one of the 17 failures the test ended before the machine was back, and could not count them.
+- **When Ferry was killed while it was getting the machine's place at home ready, all clients could lose their connections:** in 7 of 60 kills at that step ([run](https://github.com/iftikar0016/ferry/actions/runs/52227104845)), and in 10 of 60 with older code ([run](https://github.com/iftikar0016/ferry/actions/runs/52227295763)). Ferry came back within a moment and started the machine, and virtax's late report that the last start had ended called the new start off. Nobody tried again for a minute. Now Ferry waits until virtax is done with the last one. After that no client broke in 456 more kills, and in the last 152 of them none waited longer than 8.6 s ([run](https://github.com/iftikar0016/ferry/actions/runs/52239665849)). No confirmed write was lost; in one of the 17 failures the test ended before the machine was back, and could not count them.
 - One kill trial took longer than the test waited. virtax lets about 6 s pass before it starts a machine whose monitor was killed.
 
 **Not tested:** other browsers than Chrome, a real home line, and more than one visit at a time on one server.
@@ -390,10 +409,11 @@ On a visit the machine was held still for 0.03 to 0.05 s on the way in and for 0
 
 | | Times in one hour | Clients that came and went | Broke | Rows confirmed to them | Lost | Longest wait |
 |---|---|---|---|---|---|---|
-| [`ferry move`](proof/move/hour.sh) between two clusters over the internet ([run](https://github.com/iftikar0016/ferry/actions/runs/52116524270)) | 22 | 1,147 | 0 | 890,470 | 0 | 0.75 s |
-| [`ferry visit`](proof/visit/hour.sh), 70 to 93 s in the tab each time ([run](https://github.com/iftikar0016/ferry/actions/runs/52110306683)) | 22 | 1,031 | 0 | 463,007 | 0 | 9.2 s |
+| [`ferry move`](proof/move/hour.sh) between two clusters over the internet ([run](https://github.com/iftikar0016/ferry/actions/runs/52243474419)) | 22 | 1,127 | 0 | 907,132 | 0 | 0.59 s |
+| [`ferry visit`](proof/visit/hour.sh) ([run](https://github.com/iftikar0016/ferry/actions/runs/52243474419)) | 22 | 990 | 0 | 467,173 | 0 | 7.45 s |
 
-- Four more clients stayed connected through all 22 visits, and 1,118,164 of their rows were confirmed and there. Their longest wait was 9.1 s. In earlier runs such waits in a tab came from Postgres making a new file for its log ([see](#visit-measured)); here it was not looked into.
+- Four more clients stayed connected through all 22 visits, and 1,123,543 of their rows were confirmed and there. Their longest wait was 7.45 s. In earlier runs such waits in a tab came from Postgres making a new file for its log ([see](#visit-measured)); here it was not looked into.
+- Both are from the final test. The same hours with virtax 0.1.23 ([moves](https://github.com/iftikar0016/ferry/actions/runs/52116524270), [visits](https://github.com/iftikar0016/ferry/actions/runs/52110306683)) went as well: 22 of each, 2,178 clients, 1,353,477 rows, nothing broken or lost.
 - The machine that moved had been running for one hour without a restart at the end, and Postgres's own checker found every table whole both times.
 - **A move back needs the old forwarding to end first.** The paused rest of the machine holds its address at the old place. So new clients went to where the machine was, those that were there finished through the old server, and then `ferry moves --end` made room. A client that never goes would have kept the machine from moving back.
 
@@ -401,27 +421,28 @@ On a visit the machine was held still for 0.03 to 0.05 s on the way in and for 0
 
 | When the power went | Cuts | Rows confirmed from the tab | Of these lost | Postgres answers again, after the server |
 |---|---|---|---|---|
-| While the machine was in the tab | 26 | 11,062 | 0 | 32 to 51 s |
-| Right after it left | 6 | 53 | 0 | 32 to 47 s |
-| On its way home | 6 | 1,713 | 0 | 15 to 33 s |
-| Right after it was home | 2 | 638 | 0 | 15 to 20 s |
+| While the machine was in the tab | 20 | 12,754 | 0 | 22 to 42 s |
+| Right after it left | 7 | 34 | 0 | 23 to 40 s |
+| On its way home | 4 | 1,246 | 0 | 14 to 35 s |
+| Right after it was home | 3 | 1,238 | 0 | 32 to 35 s |
 
-- These 40 cuts are from [one run](https://github.com/iftikar0016/ferry/actions/runs/52133662497) and [another](https://github.com/iftikar0016/ferry/actions/runs/52138066652), with virtax 0.1.23. Both are red. In two of the 26 cuts no row had been confirmed from the tab yet, and the test counts that as a failure: they say nothing about rows. And five times the virtual server itself did not start again after a cut; those are not among the 40.
+- These 34 cuts are from [the final test](https://github.com/iftikar0016/ferry/actions/runs/52243480913), with virtax 0.1.24. One more cut says nothing: a new machine had stopped answering in the tab (see "not explained" below).
+- **40 more with virtax 0.1.23** ([one run](https://github.com/iftikar0016/ferry/actions/runs/52133662497), [another](https://github.com/iftikar0016/ferry/actions/runs/52138066652)) lost none of 13,466 rows either. Both are red: in two cuts no row had been confirmed from the tab yet, and five times the virtual server itself did not start again, which is not counted here.
 - **That is more than virtax keeps by itself.** We cut the power 663 more times while the machine was at home, with virtax 0.1.24 ([run](https://github.com/iftikar0016/ferry/actions/runs/52232321220)):
 
   | Where the machine was | Cuts | Cuts that lost confirmed rows | The most in one cut |
   |---|---|---|---|
-  | In the tab, or just leaving or coming home: rows confirmed from the tab (the 40 cuts above) | 40 | 0 | 0 |
+  | In the tab, or just leaving or coming home: rows confirmed from the tab (the cuts above) | 74 | 0 | 0 |
   | At home, and Ferry not even installed | 201 | 75 | 181 |
   | At home, while virtax captured and copied it, without Ferry | 402 | 214 | 228 |
   | At home, while Ferry copied it for a visit (a build of ours with a fault: none of its visits began) | 60 | 22 | 804 |
 
   virtax [documents](https://docs.virtax.dev/internals/storage) this: it takes a flush for done once its storage server has the write, and a power loss can take what is not on the disk yet. A second Postgres on the same server and the same disk, but without virtax, lost none of 3,033,217 rows in these 663 cuts. So the test's disk keeps what was flushed.
 - **One damaged database, not explained:** the night before, in 23 cuts with that same faulty build, Postgres did not start again after one, with the machine at home ([run](https://github.com/iftikar0016/ferry/actions/runs/52177518660)). In the 663 cuts it did not happen again, but none of the 60 with Ferry was on that model of processor, a Xeon Platinum 8573C. So we do not know whose fault it was.
-- So the same goes for a machine before its visit and once it is home again: in three of the cuts on the way home or right after, 20 rows were lost that had been confirmed when it was home.
+- So the same goes for a machine before its visit and once it is home again: with 0.1.23, in three of the cuts on the way home or right after, 20 rows were lost that had been confirmed when it was home.
 - **Broken on purpose:** with the server's log only in its memory, 104 to 854 confirmed rows were gone after each cut ([run](https://github.com/iftikar0016/ferry/actions/runs/52123625334), red because of other tests in it).
 - Until Ferry 0.5.0 the machine started from its disk as it was when it left, and everything written during the visit was lost.
-- **Not explained:** in these virtual servers, three layers of virtualization deep, a machine that had only just been made sometimes stopped answering after its first visit: 18 of 148, on three of four models of Intel's processors ([one run](https://github.com/iftikar0016/ferry/actions/runs/52141066863), [another](https://github.com/iftikar0016/ferry/actions/runs/52156192118)). It also happened to 1 of 32 machines after a push, and to 1 of 45 that virtax alone had captured and copied. On GitHub's ordinary computers, one layer less, 60 of 60 new machines went on ([run](https://github.com/iftikar0016/ferry/actions/runs/52171380610)). We do not know the cause.
+- **Not explained:** in these virtual servers, three layers of virtualization deep, a machine that had only just been made sometimes breaks on its first visit: 18 of 148 ([one run](https://github.com/iftikar0016/ferry/actions/runs/52141066863), [another](https://github.com/iftikar0016/ferry/actions/runs/52156192118)), and in the final test 5 of 10 on one computer and 0 of 10 on another. In all of these the clients got no more answers while the machine was still at home and was being copied. In two of the last five the machine's own kernel had noted crashes by then: programs came upon wrong contents in memory, in one of them in the middle of Postgres's program. It comes in clusters on single computers. It also happened to 1 of 32 machines after a push, and to 1 of 45 that virtax alone had captured and copied. It was never seen on a Xeon 6975P-C, nor one layer less deep: on GitHub's ordinary computers 140 of 140 new machines went on ([run](https://github.com/iftikar0016/ferry/actions/runs/52171380610), [final test](https://github.com/iftikar0016/ferry/actions/runs/52243474419)). We do not know whether it is Ferry's fault, virtax's, or that of these computers.
 - **Not tested:** a real server with a real power cut, and a disk that says something is flushed when it is not. Only Intel's processors could be used here: three layers of virtualization were too slow on AMD's.
 
 <a id="workers-measured"></a>**Clusters with more than one worker: tried, and refused.** On the way home virtax stops the machine and starts it into Ferry's hands. A stopped machine has no worker. With its own worker full, virtax started it on the other one ([run](https://github.com/iftikar0016/ferry/actions/runs/52112848351)), where nothing of the visit is.
