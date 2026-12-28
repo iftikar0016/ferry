@@ -1,0 +1,9 @@
+The line between the two servers with packets of up to 1420 and 1380 bytes, by iperf3 over WireGuard, 4 connections, 6 s, in turn.
+Below 1 MB/s is written as 0.
+
+1420: 0 MB/s   2938 packets cut
+1380: 143 MB/s 0
+1420: 0 MB/s   2922
+1380: 355 MB/s 0
+1420: 0 MB/s   2932
+1380: 344 MB/s 0

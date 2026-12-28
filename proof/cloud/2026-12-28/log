@@ -1,0 +1,25 @@
+16:39:50 --- update
+      3 ferry 0.6.0
+16:40:01 --- moves
+16:42:17 MOVE | 1 | Intel(R) Xeon(R) CPU @ 2.80GHz to AMD EPYC 9B45 | held still for 0.34 s | chat 20 open, 0 broke longest wait 3.74 s bulk 3 open, 0 broke longest wait 0.52 s outward 1 open, 0 broke longest wait 0.53 s | db: 8 connections, 0 broke, 8 still the same; 10934 writes confirmed, 0 lost, 0 that nobody wrote; longest wait 0.55 s 
+16:44:14 MOVE | 2 | AMD EPYC 9B45 to Intel(R) Xeon(R) CPU @ 2.80GHz | held still for 0.69 s | chat 20 open, 0 broke longest wait 0.78 s bulk 3 open, 0 broke longest wait 0.78 s outward 0 open, 0 broke longest wait 0.00 s | db: 8 connections, 0 broke, 8 still the same; 14988 writes confirmed, 0 lost, 0 that nobody wrote; longest wait 0.95 s 
+16:46:11 MOVE | 3 | Intel(R) Xeon(R) CPU @ 2.80GHz to AMD EPYC 9B45 | held still for 0.40 s | chat 20 open, 0 broke longest wait 0.60 s bulk 3 open, 0 broke longest wait 0.61 s outward 0 open, 0 broke longest wait 0.00 s | db: 8 connections, 0 broke, 8 still the same; 10961 writes confirmed, 0 lost, 0 that nobody wrote; longest wait 0.63 s 
+16:48:08 MOVE | 4 | AMD EPYC 9B45 to Intel(R) Xeon(R) CPU @ 2.80GHz | held still for 0.69 s | chat 20 open, 0 broke longest wait 0.75 s bulk 3 open, 0 broke longest wait 0.75 s outward 0 open, 0 broke longest wait 0.00 s | db: 8 connections, 0 broke, 8 still the same; 16322 writes confirmed, 0 lost, 0 that nobody wrote; longest wait 0.92 s 
+16:50:04 MOVE | 5 | Intel(R) Xeon(R) CPU @ 2.80GHz to AMD EPYC 9B45 | held still for 0.66 s | chat 20 open, 0 broke longest wait 1.98 s bulk 3 open, 0 broke longest wait 0.84 s outward 0 open, 0 broke longest wait 0.00 s | db: 8 connections, 0 broke, 8 still the same; 11867 writes confirmed, 0 lost, 0 that nobody wrote; longest wait 0.87 s 
+16:52:01 MOVE | 6 | AMD EPYC 9B45 to Intel(R) Xeon(R) CPU @ 2.80GHz | held still for 1.01 s | chat 20 open, 0 broke longest wait 1.07 s bulk 3 open, 0 broke longest wait 1.08 s outward 0 open, 0 broke longest wait 0.00 s | db: 8 connections, 0 broke, 8 still the same; 16247 writes confirmed, 0 lost, 0 that nobody wrote; longest wait 1.26 s 
+16:53:58 MOVE | 7 | Intel(R) Xeon(R) CPU @ 2.80GHz to AMD EPYC 9B45 | held still for 0.58 s | chat 20 open, 0 broke longest wait 0.75 s bulk 3 open, 0 broke longest wait 0.76 s outward 0 open, 0 broke longest wait 0.00 s | db: 8 connections, 0 broke, 8 still the same; 12149 writes confirmed, 0 lost, 0 that nobody wrote; longest wait 0.80 s 
+16:55:57 MOVE | 8 | AMD EPYC 9B45 to Intel(R) Xeon(R) CPU @ 2.80GHz | held still for 0.69 s | chat 20 open, 0 broke longest wait 0.76 s bulk 3 open, 0 broke longest wait 0.77 s outward 0 open, 0 broke longest wait 0.00 s | db: 8 connections, 0 broke, 8 still the same; 17424 writes confirmed, 0 lost, 0 that nobody wrote; longest wait 0.80 s 
+16:57:55 MOVE | 9 | Intel(R) Xeon(R) CPU @ 2.80GHz to AMD EPYC 9B45 | held still for 0.60 s | chat 20 open, 0 broke longest wait 0.81 s bulk 3 open, 0 broke longest wait 0.79 s outward 0 open, 0 broke longest wait 0.00 s | db: 8 connections, 0 broke, 8 still the same; 12047 writes confirmed, 0 lost, 0 that nobody wrote; longest wait 0.86 s 
+16:59:53 MOVE | 10 | AMD EPYC 9B45 to Intel(R) Xeon(R) CPU @ 2.80GHz | held still for 0.87 s | chat 20 open, 0 broke longest wait 0.92 s bulk 3 open, 0 broke longest wait 1.12 s outward 0 open, 0 broke longest wait 0.00 s | db: 8 connections, 0 broke, 8 still the same; 17507 writes confirmed, 0 lost, 0 that nobody wrote; longest wait 1.13 s 
+16:59:55 --- front
+17:03:02 FRONT | 1 | Intel(R) Xeon(R) CPU @ 2.80GHz to AMD EPYC 9B45 | held still for 0.37 s | could be switched off 79 s later
+17:03:47 FRONT | 2 | AMD EPYC 9B45 to Intel(R) Xeon(R) CPU @ 2.80GHz | held still for 0.86 s | could be switched off 3 s later
+17:06:00 FRONT | 3 | Intel(R) Xeon(R) CPU @ 2.80GHz to AMD EPYC 9B45 | held still for 0.44 s | could be switched off 4 s later
+17:07:54 FRONT | 4 | AMD EPYC 9B45 to Intel(R) Xeon(R) CPU @ 2.80GHz | held still for 0.87 s | could be switched off 3 s later
+17:09:57 FRONT | 5 | Intel(R) Xeon(R) CPU @ 2.80GHz to AMD EPYC 9B45 | held still for 0.62 s | could be switched off 4 s later
+the old server is deleted now
+17:10:56 OFF | the old server is gone
+17:21:50 FRONT | went on for 654 s after the old server was gone | chat 20 open, 0 broke longest wait 1.12 s bulk 3 open, 0 broke longest wait 1.13 s outward 0 open, 0 broke longest wait 0.00 s | db: 8 connections, 0 broke, 8 still the same; 376016 writes confirmed, 0 lost, 0 that nobody wrote; longest wait 1.09 s 
+This server is a front, reached at <front>:7700
+  shop (10.64.7.2) at ports 17000:7000, 17001:7001, 5432, on the server at <new>:49836
+CLOUD done, 0 wrong

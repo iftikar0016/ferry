@@ -1,0 +1,84 @@
+== front, move 1
+shop is held still for a moment, to see what it needs
+shop runs, and the new server is asked whether it can go on there
+shop can move as it is, to AMD EPYC 9B45: it was made ready to travel. Its kernel keeps the guards against faults of processors that it chose for its old one, until it is started anew
+shop is copied while it runs
+shop is held still for its last changes
+shop is given to the new server
+mch_261edfb9a5fa3ad37568
+shop runs on the new server, and was held still for 0.37 s. This server sends on what still comes for it here, and has to stay on until its old connections end
+shop (4a1b7a91): shop runs on the new server, and was held still for 0.37 s. This server sends on what still comes for it here, and has to stay on until its old connections end
+  3 connections go on through this server
+    151.101.194.132:80 with its port 42724, silent for 0 s
+    151.101.3.52:80 with its port 55242, silent for 0 s
+    151.101.2.132:80 with its port 53840, silent for 0 s
+  469 MiB went over while it ran, 2.0 MiB while it was held still for 0.37 s
+  the handover here, in seconds: paused 0.014, state taken 0.007, last changes laid there 0.181, new server ready 0.110, asked virtax whether nobody touched it 0.001, written that it is gone 0.004, told, and it runs there 0.054
+== ferry moves --off, after move 1
+shop runs on the new server, and was held still for 0.37 s. This server sends on what still comes for it here, and has to stay on until its old connections end
+shop still needs this server: 151.101.2.132:80 with its port 53840; 151.101.3.52:80 with its port 55242; 151.101.194.132:80 with its port 42724
+Nothing of shop goes through this server any more, and as far as shop goes it can be switched off now. What shop left here is stopped, an old copy; to remove it say `vx machine remove mch_261edfb9a5fa3ad37568`
+== front, move 2
+shop is held still for a moment, to see what it needs
+shop runs, and the new server is asked whether it can go on there
+shop can move as it is, to Intel(R) Xeon(R) CPU @ 2.80GHz: it was made ready to travel
+shop is copied while it runs
+shop is held still for its last changes
+mch_9e55562ab1e12cf5d110
+shop is given to the new server
+shop runs on the new server, and was held still for 0.86 s. This server sends on what still comes for it here, and has to stay on until its old connections end
+shop (d20584e3): shop runs on the new server, and was held still for 0.86 s. This server sends on what still comes for it here, and has to stay on until its old connections end
+  nothing goes through this server any more: `ferry moves --off shop` ends the forwarding and says when it can be switched off
+  519 MiB went over while it ran, 1.2 MiB while it was held still for 0.86 s
+  the handover here, in seconds: paused 0.011, state taken 0.004, last changes laid there 0.124, new server ready 0.658, asked virtax whether nobody touched it 0.001, written that it is gone 0.003, told, and it runs there 0.060
+== ferry moves --off, after move 2
+shop runs on the new server, and was held still for 0.86 s. This server sends on what still comes for it here, and has to stay on until its old connections end
+Nothing of shop goes through this server any more, and as far as shop goes it can be switched off now. What shop left here is stopped, an old copy; to remove it say `vx machine remove mch_9e55562ab1e12cf5d110`
+== front, move 3
+shop is held still for a moment, to see what it needs
+shop runs, and the new server is asked whether it can go on there
+shop can move as it is, to AMD EPYC 9B45: it was made ready to travel. Its kernel keeps the guards against faults of processors that it chose for its old one, until it is started anew
+shop is copied while it runs
+shop is held still for its last changes
+shop is given to the new server
+mch_46c07d746c7dd1f16d5c
+shop runs on the new server, and was held still for 0.44 s. This server sends on what still comes for it here, and has to stay on until its old connections end
+shop (ea84ce6b): shop runs on the new server, and was held still for 0.44 s. This server sends on what still comes for it here, and has to stay on until its old connections end
+  nothing goes through this server any more: `ferry moves --off shop` ends the forwarding and says when it can be switched off
+  634 MiB went over while it ran, 2.6 MiB while it was held still for 0.44 s
+  the handover here, in seconds: paused 0.017, state taken 0.007, last changes laid there 0.199, new server ready 0.148, asked virtax whether nobody touched it 0.001, written that it is gone 0.003, told, and it runs there 0.068
+== ferry moves --off, after move 3
+shop runs on the new server, and was held still for 0.44 s. This server sends on what still comes for it here, and has to stay on until its old connections end
+Nothing of shop goes through this server any more, and as far as shop goes it can be switched off now. What shop left here is stopped, an old copy; to remove it say `vx machine remove mch_46c07d746c7dd1f16d5c`
+== front, move 4
+shop is held still for a moment, to see what it needs
+shop runs, and the new server is asked whether it can go on there
+shop can move as it is, to Intel(R) Xeon(R) CPU @ 2.80GHz: it was made ready to travel
+shop is copied while it runs
+shop is held still for its last changes
+shop is given to the new server
+mch_1e7d1eafc362a247c36b
+shop runs on the new server, and was held still for 0.87 s. This server sends on what still comes for it here, and has to stay on until its old connections end
+shop (126d80e1): shop runs on the new server, and was held still for 0.87 s. This server sends on what still comes for it here, and has to stay on until its old connections end
+  nothing goes through this server any more: `ferry moves --off shop` ends the forwarding and says when it can be switched off
+  691 MiB went over while it ran, 1.1 MiB while it was held still for 0.87 s
+  the handover here, in seconds: paused 0.012, state taken 0.004, last changes laid there 0.133, new server ready 0.652, asked virtax whether nobody touched it 0.001, written that it is gone 0.004, told, and it runs there 0.066
+== ferry moves --off, after move 4
+shop runs on the new server, and was held still for 0.87 s. This server sends on what still comes for it here, and has to stay on until its old connections end
+Nothing of shop goes through this server any more, and as far as shop goes it can be switched off now. What shop left here is stopped, an old copy; to remove it say `vx machine remove mch_1e7d1eafc362a247c36b`
+== front, move 5
+shop is held still for a moment, to see what it needs
+shop runs, and the new server is asked whether it can go on there
+shop can move as it is, to AMD EPYC 9B45: it was made ready to travel. Its kernel keeps the guards against faults of processors that it chose for its old one, until it is started anew
+shop is copied while it runs
+shop is held still for its last changes
+shop is given to the new server
+mch_b98e7e51f726f12a17de
+shop runs on the new server, and was held still for 0.62 s. This server sends on what still comes for it here, and has to stay on until its old connections end
+shop (c17fbae4): shop runs on the new server, and was held still for 0.62 s. This server sends on what still comes for it here, and has to stay on until its old connections end
+  nothing goes through this server any more: `ferry moves --off shop` ends the forwarding and says when it can be switched off
+  825 MiB went over while it ran, 2.5 MiB while it was held still for 0.62 s
+  the handover here, in seconds: paused 0.013, state taken 0.006, last changes laid there 0.184, new server ready 0.124, asked virtax whether nobody touched it 0.001, written that it is gone 0.003, told, and it runs there 0.294
+== ferry moves --off, after move 5
+shop runs on the new server, and was held still for 0.62 s. This server sends on what still comes for it here, and has to stay on until its old connections end
+Nothing of shop goes through this server any more, and as far as shop goes it can be switched off now. What shop left here is stopped, an old copy; to remove it say `vx machine remove mch_b98e7e51f726f12a17de`

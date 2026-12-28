@@ -5,7 +5,7 @@ Ferry takes a running [virtax](https://virtax.dev) machine out of its cluster, w
 **[Try it now: a running server, inside your browser](https://iftikar0016.github.io/ferry/).** It is a small made-up web shop: its own program picks the customers. It ran on a server until Ferry took a copy, and in your tab it goes on: its badge, drawn at random when it started and kept only in memory, is still `amber-gull-548`. Buy something, look around in its shell, or break it: it is yours alone. That is a copy. To have a live server itself visit your tab takes [three steps](#try-a-visit-yourself-in-three-steps).
 
 - **A link** (`ferry push`): a copy of the machine goes on wherever the link is opened. In a browser that is right there in the tab, with nothing to install and no server behind it. In another virtax cluster it is at full speed.
-- **A move** (`ferry move`): the machine itself goes to another cluster. It keeps its address, and whoever is connected to it stays connected ([how](#moving-a-machine-to-another-cluster)).
+- **A move** (`ferry move`): the machine itself goes to another cluster. It keeps its address, and whoever is connected to it stays connected ([how](#moving-a-machine-to-another-cluster)). Behind a front, a small server of its own, its old server can be switched off afterwards ([how](#switching-the-old-server-off)).
 - **A visit** (`ferry visit`): the live server itself runs in a browser tab for a while, its users stay connected, and then it comes home ([how](#a-visit-to-a-browser-tab)).
 
 No program starts again. A counter counts on, a database keeps its clients, an open file stays open. Nothing of virtax is changed.
@@ -13,18 +13,19 @@ No program starts again. A counter counts on, a database keeps its clients, an o
 ## The strongest points
 
 - **From Intel to AMD, live.** A server with a busy Postgres moved from an Intel to an AMD server over the internet: held still for 0.41 s, the middle one of five moves, and no connection broke ([measured](#moving-measured)). The machine is restarted once beforehand, to make it ready. Moving a machine with its connections is no world first: that was done [in 2007](#earlier-work).
+- **The old server can go.** On rented servers at Google a machine with a busy Postgres moved five times between Intel and AMD behind a [front](#switching-the-old-server-off). Then its old server was deleted for good, and the same 31 connections went on ([measured](#google-measured)).
 - **Through a browser tab into another cluster.** A live server went into a tab and straight on to another cluster: 33 trips, 14 of them between Intel and AMD, and no connection broke ([measured](#visit-measured)).
 - **22 visits in one hour, the same four clients.** They stayed connected through all of them ([measured](#hours-measured)).
 - **A test for everyone:** open the [demo](https://iftikar0016.github.io/ferry/), look at its shop, and buy nothing. After #42 Lars the next "random" customers are Ada, Ada, Jun, Kaya, Ivo, Dana and Mina, for every visitor ([the next ones too](#the-customers), if you come to its shop later). The shop had drawn its random numbers in advance, and they came along in its memory.
 - **What was hard:** getting a running machine out of a virtax that nobody changed, our own versions of virtax's devices in the tab, and keeping connections that virtax has forgotten ([how it works](#how-it-works)).
-- **We broke 23 safety rules on purpose,** and the tests notice every one ([the list](#its-safety-rules-broken-on-purpose)).
+- **We broke 37 safety rules on purpose,** and the tests notice every one ([the list](#its-safety-rules-broken-on-purpose)).
 - **We found something in virtax:** it refuses machines that could go on ([what we found](#what-we-found-in-virtax)).
 
 ## Contents
 
 - **Start:** [Try a visit yourself](#try-a-visit-yourself-in-three-steps) · [What is new](#what-is-new) · [Which virtax](#which-virtax) · [Try it on your own cluster](#try-it-on-your-own-cluster)
-- **Use:** [A move](#moving-a-machine-to-another-cluster) · [A visit](#a-visit-to-a-browser-tab) · [A link gives everything away](#a-link-gives-everything-away) · [What it cannot do](#what-it-cannot-do) · [Starting early](#starting-early-in-a-cluster)
-- **Proof:** [What was measured](#what-was-measured): [the final test](#final-measured), [links](#links-measured), [in a tab](#tab-measured), [moves](#moving-measured), [visits](#visit-measured), [programs nobody changed](#programs-measured), [one hour](#hours-measured), [power cuts](#power-measured), [more than one worker](#workers-measured) · [Safety rules, broken on purpose](#its-safety-rules-broken-on-purpose)
+- **Use:** [A move](#moving-a-machine-to-another-cluster) · [Switching the old server off](#switching-the-old-server-off) · [A visit](#a-visit-to-a-browser-tab) · [A link gives everything away](#a-link-gives-everything-away) · [What it cannot do](#what-it-cannot-do) · [Starting early](#starting-early-in-a-cluster)
+- **Proof:** [What was measured](#what-was-measured): [the final test](#final-measured), [links](#links-measured), [in a tab](#tab-measured), [moves](#moving-measured), [without a restart](#asis-measured), [an old server that is gone](#front-measured), [at Google](#google-measured), [visits](#visit-measured), [programs nobody changed](#programs-measured), [one hour](#hours-measured), [power cuts](#power-measured), [more than one worker](#workers-measured) · [Safety rules, broken on purpose](#its-safety-rules-broken-on-purpose)
 - **Inside:** [How it works](#how-it-works) · [What we found in virtax](#what-we-found-in-virtax) · [Earlier work](#earlier-work) · [Build it](#build-it) · [Licences](#licences)
 
 ## For judges
@@ -50,15 +51,16 @@ No program starts again. A counter counts on, a database keeps its clients, an o
 A live server comes from a computer of GitHub's into your own browser tab, while clients outside stay connected to it. Then it goes home. You need a GitHub account and nothing else.
 
 1. **[Fork this repository](https://github.com/iftikar0016/ferry/fork).** In your fork open *Actions*, and allow workflows with the green button.
-2. **Choose *try* on the left, then *Run workflow*.** After about three minutes the page of that run shows a link, under *your link*.
+2. **Choose *try* on the left, then *Run workflow*.** After about three minutes, or up to fifteen when Cloudflare is slow ([why](#link-takes)), the page of that run shows a link, under *your link*.
 3. **Open the link and press the button.** The server comes into your tab. *Send it home* takes it back, and so does closing the tab.
 
 The page shows how many clients are connected, how many of their writes were confirmed, and how many are lost: that has to stay 0. Type `redis-cli monitor` in the shell there, and you see each write arrive in your browser.
 
 - **What it is:** Redis as it comes from its own image, in a machine of virtax 0.1.25. Eight clients on the same computer, but outside of virtax, each count over one connection ([`try`](try)). Redis answers each write with the new count, so a lost one shows at once.
 - **The link works once,** for whoever presses the button first, because others can read the log of a public run. If somebody is faster than you, start the workflow again.
-- **It ends by itself** about 20 minutes after the start, and calls the server home before that. Nothing is kept.
+- **It ends by itself** about 20 minutes after the start, and calls the server home before that. You have 12 minutes at least. Nothing is kept.
 - **The way to you** is a [Quick Tunnel](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/) of Cloudflare's, as nobody can reach GitHub's computers from outside. Cloudflare sees your address, the page and those numbers. The server itself, with its memory and its disk, goes through it encrypted, and the key is behind the `#` of the link, which your browser sends to nobody. But the key is in the run's public log too, and the page comes through Cloudflare. So you trust Cloudflare not to read the one or change the other. There is nothing in this server but the counting.
+- <a id="link-takes"></a>**How long the link takes** depends on Cloudflare. It gives a tunnel its name at once, but publishes that later: on 28 December after a few seconds in the morning, after 79 to 167 seconds in the afternoon, and after more than seven minutes in the evening ([test](https://github.com/iftikar0016/ferry/actions/runs/52344480067)). Up to 0.5.2 we waited one minute for each tunnel, and so a try could end without a link ([run](https://github.com/iftikar0016/ferry/actions/runs/52330200510)). Now three are opened before anything else, and waited for up to 14 minutes. If even that is not enough, the run says so: start it again later.
 
 ## Which virtax
 
@@ -168,19 +170,79 @@ What happens then:
 2. **It is held still only for the last changes,** 0.14 to 1.64 seconds in our tests ([measured](#moving-measured)). Then it goes on at the new server, with its address, its memory and its disks as they were.
 3. **The old server sends its packets after it.** The world still looks for the machine at its old place. What comes for it there goes over an encrypted line to its new place, and its answers go back the same way. New connections the machine opens itself leave by the new server.
 
-**The old server has to stay on until its old connections end.** The same goes for the new ones that still come to the old address or its public ports. `ferry moves` says how many go on through it. Once you have pointed your names at the new cluster and none is left, `ferry moves --end shop` ends the forwarding and stops what is left there.
+**Without a front the old server has to stay on until its old connections end.** The same goes for the new ones that still come to the old address or its public ports. `ferry moves` says how many go on through it. Once you have pointed your names at the new cluster and none is left, `ferry moves --off shop` ends the forwarding, stops what is left there, and says that this server can be switched off. `ferry moves --end shop` does it at once, whoever still goes through.
 
-**There are never two of it.** The new server gets the machine held still and may not let it go on before the old one says so. The old one first writes down for good that the machine is gone. If Ferry is killed or the line is cut before that, the machine goes on at its old place. After that it goes on at the new one, as soon as the new server hears it. Until it is known to run there, the old one stays paused, and what it would send reaches nobody even if somebody resumed it. If one of the two servers is lost for ever in that very moment, only you can know: `ferry moves --take-back shop` on the old one, or `ferry moves --take-over shop` on the new one, lets it go on there.
+### Without a restart, or made ready first
+
+**Between servers with similar processors the machine moves as it is.** Before anything is copied, Ferry holds it still for a moment (0.02 to 0.04 s in our tests), reads what its processor was shown to have, and asks the new server. That one compares every feature, and gives the machine's state to a processor of its own that never runs. Then `ferry move` says one of three things:
+
+- `shop can move as it is, to AMD EPYC 9V45: all that its processor was shown to have is there`, and the move goes on.
+- It lacks something there. Ferry names it, says that nothing was copied, and that `ferry ready shop` helps, which restarts it once. The machine runs on where it is. The new server still waits, so the same `ferry move` can be said again after that.
+- It lacks something that `ferry ready` would not help with either. Then it can go to another server only.
+
+`ferry ready` stays the way for a move between Intel and AMD, or to a server with an older processor.
+
+### There are never two of it
+
+The new server gets the machine held still and may not let it go on before the old one says so. The old one first writes down for good that the machine is gone. If Ferry is killed or the line is cut before that, the machine goes on at its old place. After that it goes on at the new one, as soon as the new server hears it. Until it is known to run there, the old one stays paused, and what it would send reaches nobody even if somebody resumed it. If one of the two servers is lost for ever in that very moment, only you can know: `ferry moves --take-back shop` on the old one, or `ferry moves --take-over shop` on the new one, lets it go on there.
 
 What it needs, and what it cannot do:
 
-- The machine has to be made ready first (`ferry ready`), like for a link.
+- **What counts is what the machine was shown when it was last started,** and that is all its server's processor can do. So it goes to the same model, or to one that has more, in the same maker's line. Clouds hide different things on the same model, so only the check knows.
+- **What Ferry does not know, it refuses.** A leaf of the processor's description that this Ferry has no rule for has to be the same on both servers.
+- **The machine's kernel keeps the guards it chose.** Linux looks once, when it starts, which faults of its processor it has to guard against, such as Meltdown. After a move to another model it goes on with the old choice, and may lack a guard that the new processor needs, until it is started anew. Ferry says so when the models differ. The same is true after `ferry ready`, and was before.
+- Both servers need the same version of Ferry. 0.6.0 and 0.5.x do not move machines to each other, and say so.
+- A machine that waits for its tab (`ferry visit`) does not move before that visit is ended.
 - Both servers run Linux 6.6 or newer with systemd. The old one reaches the new one at one UDP port, 7600 if you name no other.
 - The new cluster needs the machine's address to be free, in a network that has it. Ferry makes one with the same range when there is none.
 - Machines with one network card, for now. Its public ports and names in the old cluster stay there; set them anew in the other.
 - A machine that writes faster than the line carries is slowed down for the last moments.
 - What goes through the old server waits while that is off, and breaks if it stays off. After a restart Ferry takes the forwarding up again by itself, and virtax brings the old machine back paused, so leave it so.
 - While Ferry copies it, virtax's own move of the same machine would take changes from it. Ferry notices, and the machine stays where it is.
+
+### Switching the old server off
+
+After a move the old server has to stay on, because the old connections still come to its address. If the machine stands behind a **front** from the start, that ends. A front is one more small Linux server. Clients connect to its address, and it sends their packets on to whatever server the machine is on. It needs no virtax.
+
+On the front:
+
+```
+ferry front --at 198.51.100.7
+```
+
+It prints one line to say on the machine's server, with the ports that are to be open:
+
+```
+ferry behind shop '198.51.100.7:7700#0000165e.…' --open 5432 --open 443:8443
+```
+
+From then on clients reach the machine at `198.51.100.7:5432`. A move is the same as before (`ferry receive` on the new server, `ferry move` on the old one), and then, on the old server:
+
+```
+ferry moves --off shop
+```
+
+It says what still needs this server, waits until nothing does, and then says that it can be switched off. A connection that is just ending counts until Linux in the machine has forgotten it, so that takes a minute or a little more.
+
+What happens:
+
+1. **The front changes one address and nothing else.** It writes the machine's address over its own, leaves the client's address as it is, and sends the packet through an encrypted line. So the machine sees who its clients are, and the front has no connections to remember. It can be started anew and they go on.
+2. **Before the machine is copied, the new server gets a line of its own to the front.** If it does not reach the front, nothing is moved.
+3. **The front follows, it does not decide.** Whose the machine is, the two servers settle between them, as with every move. Once it runs at the new server, that one tells the front, and the front sends there from the next packet on. Until then the old server passes on what still comes to it. So nothing waits for the front, and Ferry can be killed or a line cut at any step.
+4. **The old server is asked for only as long as it is needed.** Two kinds of connections do not come by the front: those that clients opened to the old server's own address, and those that the machine opened itself. They go on through the old server, as before. Ferry counts them, also the ones that say nothing. It asks the machine about each of them, with an empty packet, so that one that ended long ago does not count.
+
+What it costs, and what it cannot do:
+
+- **Clients have to use the front's address from the start.** Whoever connects to the server itself needs that server.
+- **The front has to stay on.** If it is off, those who come by it wait, and after some time their connections break. It is one more server to look after.
+- **Every packet takes a detour** over the front and back. A short question to Postgres takes about as much longer as a packet needs between the front and the server and back: 1.0 ms in place of 0.2 where the front was 0.8 ms away, and 17 to 50 ms where it was 20 to 46 ms away. So the front belongs near its servers or near its clients.
+- **Connections that the machine opened itself end with the old server.** Most programs open them again. `ferry moves` lists them, so that you can decide.
+- The front has to be reached at one UDP port (7700) by every server the machine moves to, and at the ports you name by the clients. Everything else on it stays as it was.
+- IPv4, TCP and UDP. A UDP packet that is too large for one piece (more than 1,422 bytes) does not get through.
+- One machine for one line of `ferry front`. Several machines can stand behind the same front, with other ports.
+- A connection between the machine and a neighbour in its old cluster that began before `ferry behind`, and has said nothing since, is not known to Ferry.
+- **The front follows Ferry's moves only.** If virtax itself moves the machine to another worker of its cluster, those who come by the front do not reach it there.
+- **A machine behind a front cannot visit a browser tab yet.** `ferry visit` refuses it, and `ferry behind` refuses one that is on a visit or waits for its tab. When a machine comes home from a tab it gets a new port, and until the front's programs are there again its clients would lose their connections.
 
 ## A visit to a browser tab
 
@@ -223,7 +285,7 @@ The files themselves are encrypted. The key is only in the link, after the `#`, 
 
 ## What it cannot do
 
-- **For another cluster the machine has to be made ready first**, which restarts it once. Without that it goes on only where the processor is much like its own. A browser tab takes it as it is.
+- **Between Intel and AMD, or to an older processor, the machine has to be made ready first**, which restarts it once ([more](#without-a-restart-or-made-ready-first)). A browser tab takes it as it is.
 - **In a tab, only machines with one processor run.** They have no network to the outside, and they are 30 to 60 times slower than on the server: four small jobs that took 0.09 to 0.26 s there took 3.4 to 10 s in the tab. A shell, a small web server and a database answer well. Building a large program does not.
 - **The tab needs a browser from the last few years:** Chrome or Edge 112, Firefox 121, Safari 18.2, or newer.
 - **Its rules for what it may send to the outside come along** since 0.3.7. A link made before does not have them: `land` says so and asks, or needs `--yes`.
@@ -380,6 +442,67 @@ Without learning at the push, the same three fetched 27, 36 and 44 MB in 94, 131
 - One began too early: its clients got "connection refused" before the move had started, though the test had seen Postgres ready inside the machine. We could not find out why. The same beginning, repeated [445 times](https://github.com/iftikar0016/ferry/actions/runs/52054704866), was never refused, and 200 of 200 [newly routed ports](https://github.com/iftikar0016/ferry/actions/runs/52053289949) answered at once. The test now begins only when Postgres has answered a query from outside, and says so when it had to wait. In the run above it never had to.
 - Before that run a review of the code, not a test, had found that an invitation used a second time could have removed a machine that had already moved. It cannot any more, and a program test stands guard.
 
+<a id="found-at-google"></a>Found later, the first three [at Google](#google-measured), and right since 0.6.0:
+
+- **`ferry ready` was not enough at Google.** Its AMD servers hide one word about their processors, `erms`. It only says that one way to copy memory is fast. But a machine made ready was shown it, and so it was refused there: `ferry move` said so, nothing was copied, and nobody noticed anything. There was just no way out. Now a machine made ready is not shown that word. Of one made ready before 0.6.0 `ferry move` says that it needs `ferry ready` once more. Machines in older links have the same trouble there.
+- **At Google a move crawled.** The packets of its encrypted line had up to 1,480 bytes. The internet usually takes 1,500, but Google's servers send no more than 1,460, so every full one was cut in two, and Google lets hardly any such pieces through. Between two of its servers the line carried less than 1 MB/s, three times in three, and 143 to 355 MB/s with shorter packets. One move hung for over two minutes, with the machine slowed down to 10 %, until we made its packets shorter by hand; another took a minute. Now none is longer than 1,460. Other networks that take less than 1,480 may have had the same trouble.
+- **A move was given up because the machine wrote too much in its first seconds.** virtax removes a part of a disk's log, 64 MiB, as soon as everything in it has been written over. Ferry keeps each part open until it has read it, but began with that only after virtax had made the copies. On a fast server at Google a busy Postgres had filled the first part by then: one of seven moves ended with "try again", and the machine ran on where it was, with all its clients. Now Ferry begins before the copies. `ferry visit` could meet the same.
+- **A move could begin while a visit still waited for its tab.** Had somebody opened the tab in the middle of it, both would have taken the machine for theirs. A review of the code found this, not a test. Now it is refused.
+- **Two moments in which Ferry was killed:** right after the machine was given away, the old server did not always keep the old copy from being heard, if somebody woke it. And when a move was being ended, the new server could go on sending into a line that was gone.
+
+<a id="asis-measured"></a>**Moving without a restart** ([`proof/move/asis.sh`](proof/move/asis.sh)), virtax 0.1.25, two of GitHub's computers with a cluster each and the open internet between them. In each machine Postgres was at full work, beside a program that uses every feature its processor was shown to have, again and again, and compares what comes out ([`uses.c`](proof/move/uses.c)). Outside were 24 connections and 8 clients that wrote. What has to happen does not come from Ferry: the test compares the two computers itself, and fails when Ferry decides otherwise. Which computers one gets is luck.
+
+| From | To | What happened | Held still | Connections broken |
+|---|---|---|---|---|
+| Intel Xeon 8573C | the same model | moved as it is | 0.38 s | 0 of 32 |
+| AMD EPYC 7763 | the same model | moved as it is | 0.47 s | 0 of 32 |
+| AMD EPYC 7763 | EPYC 9V74, newer | moved as it is | 0.57 s | 0 of 32 |
+| AMD EPYC 9V74 | EPYC 9V45, newer | moved as it is | 0.41 s | 0 of 32 |
+| AMD EPYC 9V45 | EPYC 7763, older: no AVX-512 | refused, then moved after `ferry ready` | 0.41 s | 0 of 32, twice |
+| AMD EPYC 9V74 | EPYC 7763, older | refused, though Linux names nothing that is missing; then moved after `ferry ready` | 0.45 s | 0 of 32, twice |
+| AMD EPYC 9V45 | Intel Xeon 8573C | refused, then moved after `ferry ready` | 0.57 s | 0 of 32, twice |
+| AMD EPYC 7763 | Intel Xeon 8573C | refused, then moved after `ferry ready` | 0.78 s | 0 of 32, twice |
+| Intel Xeon 8370C | AMD EPYC 9V45 | refused, then moved after `ferry ready` | 0.32 s | 0 of 32, twice |
+
+- **After each move without a restart every feature still worked:** 37 or 38 kinds on the newer models, among them AVX-512. None of 480,089 confirmed writes of these tests was lost, and Postgres's own checker found every table whole.
+- **Back and forth without ever being made ready** ([`proof/move/hour.sh`](proof/move/hour.sh)): between an EPYC 9V74 and a 9V45 the same machine with Postgres moved four times in 11 minutes, held still for 0.28 to 0.49 s, while 212 clients came and went. None broke, of 173,054 confirmed rows none was lost, and the machine had been up all the time.
+- **One refusal looks strict and is right:** from EPYC 9V74 to the older 7763 one bit was missing, which only says that an old mode of the processor is absent. No program would notice. But virtax compares it too, and would not take the machine.
+- **The look beforehand** held the machine still for 0.03 to 0.04 s. A refusal came 1.1 to 1.6 s after the command. Nothing of the try was left on either server, and the machine had not been started anew.
+- **Killed and cut on purpose** ([`proof/move/trials.sh`](proof/move/trials.sh)), now at 21 steps, with the look and the answer among them: 48 trials, all right. Of 1,012,243 confirmed writes none was lost, and no connection broke. The clients waited at most 0.7 s when Ferry was killed and 14 s when the line was cut for 8.
+- Runs: [1](https://github.com/iftikar0016/ferry/actions/runs/52272501323), [2](https://github.com/iftikar0016/ferry/actions/runs/52275091222), [3](https://github.com/iftikar0016/ferry/actions/runs/52277165475), [4](https://github.com/iftikar0016/ferry/actions/runs/52284878043), [5](https://github.com/iftikar0016/ferry/actions/runs/52298966207), [6](https://github.com/iftikar0016/ferry/actions/runs/52300198084), [7](https://github.com/iftikar0016/ferry/actions/runs/52303516478). In 6 the back and forth is red, because the test took a right refusal for a fault; 7 has it right. In them some pairs of computers found no path to each other, and nothing was tested on those.
+- **These numbers are from several runs,** while small things were still changed. The final code ran all of it once more in [the final test](#final-measured).
+
+<a id="front-measured"></a>**A front, and an old server that is ended for good** ([`proof/front`](proof/front)), virtax 0.1.25. Three of GitHub's computers, a front, an old and a new server, joined over the open internet. In the machine Postgres was at full work. By the front came 20 conversations, 3 large downloads, 8 clients that wrote, one long question that Postgres answers only after 3 minutes of silence (95 seconds in the third run), clients that came and went, and questions over UDP. Two connections did not come by the front: a silent one to the old server's own address, and one that the machine had opened itself. After the move the test asked `ferry moves --off`. It had to name those two and say no. Once they had ended it had to say yes. Then all of virtax and Ferry on the old server was killed and its lines were cut, while the clients went on.
+
+| From | To | Held still | Went on without the old server | Long connections broken | Clients that came and went, broken | Confirmed writes lost |
+|---|---|---|---|---|---|---|
+| AMD EPYC 9V45 | EPYC 7763 | 0.52 s | 109 s | 0 of 32 | 0 of 61 | 0 of 46,232 |
+| AMD EPYC 9V45 | EPYC 9V74 | 0.38 s | 87 s | 0 of 32 | 0 of 59 | 0 of 59,962 |
+| Intel Xeon 8370C | AMD EPYC 9V45 | 0.31 s | 110 s | 0 of 32 | 0 of 67 | 0 of 72,314 |
+| AMD EPYC 9V45 | EPYC 7763 | 0.43 s | 37 s | 0 of 32 | 0 of 46 | 0 of 22,488 |
+
+- **The first** is from [the last round](https://github.com/iftikar0016/ferry/actions/runs/52309241664), which was green as a whole, and the second from [an earlier one](https://github.com/iftikar0016/ferry/actions/runs/52299403526). The third is from a run in which a rule about something else was broken on purpose (below).
+- **The last is [a red run](https://github.com/iftikar0016/ferry/actions/runs/52282908855),** the first in which all of this worked: Ferry never said that the old server can be switched off, and the test ended it all the same. The cause was Ferry's own. It asked the machine about each old connection twice a second, and by the rules of TCP each question begins the last minute of an ending connection anew. Now it asks once, and again only after 75 seconds.
+- **The longest wait** of a client on a long connection was 0.64 s, and of one that came and went 1.31 s. Of 32,967 questions over UDP 28 got no answer.
+- **"It can be switched off"** came 67 to 91 s after the last connection that needed the old server had ended, because of others that were just ending. Where there were none it came after 2 s.
+- **Killed and cut on purpose** ([`proof/front/trials.sh`](proof/front/trials.sh)): 55 trials with Postgres in the machine and four clients that write by the front. Ferry was killed, and in another move a line cut for 8 seconds, at each of 23 steps, on all three servers. Nine more: one without any trouble; a front that lost its services, lines and programs in the middle; one that was off when the move was to begin, so that nothing moved; one that was deaf after the machine had been given away, so that Ferry had to say no until it heard again; an old server that was started anew; a new one that lost its lines; an old machine that somebody woke up; one taken back by hand; and a front killed while the machine was put behind it. All 55 were right. After each move the old server was cut off from everything as soon as Ferry said that it may be switched off, and the clients went on. No connection broke, and of 369,047 confirmed writes none was lost. The clients waited at most 0.8 s when Ferry was killed, and 16 s when a line was cut for 8.
+- **Back and forth on the same connections** ([`proof/front/again.sh`](proof/front/again.sh), [run](https://github.com/iftikar0016/ferry/actions/runs/52307683249)): a machine moved between two clusters 6 times in 9 minutes, and another 8 times in 12. After each move Ferry said that the server it had left can be switched off, and that one was cut off from the front and from the other until it was to get the machine again. The same 31 connections went on through all of it, 20 conversations, 3 downloads and 8 clients that wrote. None broke, nor did any of 361 clients that came and went, and of 317,419 confirmed writes none was lost. The machine was held still for 0.31 to 0.63 s each time, and nobody waited longer than 0.89 s. One part of that run is red: the test took an empty line for a packet.
+- **Without virtax,** on one computer ([`proof/front/alone.sh`](proof/front/alone.sh)): the services of a front and of a server are killed, and then all their lines and packet programs are taken away, while 23 clients talk. None broke, and the longest wait was 2 s.
+- **These numbers are from several runs,** while small things were still changed. The final code ran all of it once more in [the final test](#final-measured).
+
+<a id="google-measured"></a>**On real servers, at Google Cloud** ([`proof/cloud`](proof/cloud)), virtax 0.1.25, on 28 December 2026. GitHub's computers are lent for an hour and join by a trick. These were four rented servers with addresses of their own: an Intel one in Iowa (n2-standard-8, Cascade Lake), an AMD one in South Carolina (n4d-standard-8, EPYC 9B45), 33 ms apart, and in Virginia a front and a computer for the clients. In one machine Postgres was at full work, and it moved back and forth, made ready once at the beginning. Each time 20 conversations, 3 downloads and 8 clients that write came over the internet.
+
+| From | To | Moves | Held still, the middle one | The worst | Longest wait of any client | Connections broken | Confirmed writes lost |
+|---|---|---|---|---|---|---|---|
+| Intel | AMD | 5 | 0.58 s | 0.66 s | 3.74 s | 0 of 156 | 0 of 57,958 |
+| AMD | Intel | 5 | 0.69 s | 1.01 s | 1.26 s | 0 of 155 | 0 of 82,488 |
+
+- **Then a front, and an old server that is really gone.** The machine moved five times behind the front, held still for 0.37 to 0.87 s, while the same 31 connections stayed. After each move Ferry said that the server it had left can be switched off: 3 to 4 s later, and once 79 s, for connections that were just ending. After the fifth the Intel server was deleted at Google, with its disk. The same 31 connections went on for 654 s more. None broke, and of 376,016 writes confirmed over them none was lost.
+- **The wait of 3.74 s** was that of one conversation in the first move. We did not look into why. All others waited 1.98 s at most.
+- **Afterwards** the machine had been up all the time, and Postgres's own checker found every table whole after each of the ten moves and at the end.
+- **No program crashed there,** in a machine or outside. So what is [not explained](#power-measured) in virtual servers on GitHub's computers did not show on these.
+- **It took four tries,** as three faults of Ferry's came to light there that GitHub's computers had not shown. They are [above](#found-at-google).
+- **There is no public run.** The logs of the last try are in [`proof/cloud/2026-12-28`](proof/cloud/2026-12-28). It can be done again with the scripts, for about $3, as [`servers.sh`](proof/cloud/servers.sh) says.
 <a id="visit-measured"></a>**A visit to a browser tab** ([`proof/visit`](proof/visit)). Real Chrome on GitHub's computers, each with a virtax 0.1.23 cluster of its own. Inside the machine Postgres 17 is at work for a client of its own, and four clients outside write to it as fast as they can, each over one connection. The test fails when a connection breaks, a confirmed write is missing, the machine has started anew, a clock in it is off by a quarter of a second, or Postgres's own checker finds a table broken. The numbers are from [one whole run](https://github.com/iftikar0016/ferry/actions/runs/52095327020) of the final code and [80 more visits](https://github.com/iftikar0016/ferry/actions/runs/52097638125) with the same build: 139 home to the old cluster, 116 of them on AMD and 23 on Intel.
 
 | The visits | How many | Held still on the way in: the middle one, the worst | On the way home | Connections broken |
@@ -474,7 +597,7 @@ On a visit the machine was held still for 0.03 to 0.05 s on the way in and for 0
 
 ## Its safety rules, broken on purpose
 
-A test that never fails proves little. So we broke 23 rules that keep a machine or its secrets safe, one at a time, and looked whether a test notices ([`proof/rules.sh`](proof/rules.sh), [`rules.yml`](.github/workflows/rules.yml)). Of the first 19 that the programs' own tests can see, only 6 were noticed, and 13 were not ([red run](https://github.com/iftikar0016/ferry/actions/runs/51981559327)). Those 13 have a test now. The cluster test, [`proof/early.sh`](proof/early.sh), overlooked three of the five that it was meant to see ([red run](https://github.com/iftikar0016/ferry/actions/runs/51982807659)): each time a second safeguard had caught the machine, so nothing was harmed and nothing was said. It looks closer now. Every one of the 23 breaks is noticed ([run](https://github.com/iftikar0016/ferry/actions/runs/51995227316)). The rule about what a machine may send was not only untested but missing: until 0.3.6 a machine that was allowed to reach nothing outside could reach everything once it had landed. That is mended in 0.3.7.
+A test that never fails proves little. So we broke 37 rules that keep a machine or its secrets safe, one at a time, and looked whether a test notices ([`proof/rules.sh`](proof/rules.sh), [`rules.yml`](.github/workflows/rules.yml)). Of the first 19 that the programs' own tests can see, only 6 were noticed, and 13 were not ([red run](https://github.com/iftikar0016/ferry/actions/runs/51981559327)). Those 13 have a test now. The cluster test, [`proof/early.sh`](proof/early.sh), overlooked three of the five that it was meant to see ([red run](https://github.com/iftikar0016/ferry/actions/runs/51982807659)): each time a second safeguard had caught the machine, so nothing was harmed and nothing was said. It looks closer now. Every one of the 23 breaks is noticed ([run](https://github.com/iftikar0016/ferry/actions/runs/51995227316)). The rule about what a machine may send was not only untested but missing: until 0.3.6 a machine that was allowed to reach nothing outside could reach everything once it had landed. That is mended in 0.3.7.
 
 | The rule | How it was broken | Noticed by |
 |---|---|---|
@@ -501,6 +624,20 @@ A test that never fails proves little. So we broke 23 rules that keep a machine 
 | [What a machine may send to the outside is the same after a landing.](proof/rules/may-send-as-before.patch) | it may send everything | program tests, new |
 | [Without somebody to say yes, or `--yes`, no link is made.](proof/rules/asks-first.patch) | it is made all the same | program tests, new |
 | [The keys of the links are readable by root alone.](proof/rules/keys-for-root-alone.patch) | everybody can read them | program tests, new |
+| [Nothing of a machine is copied before the new server has said that it can go on there.](proof/rules/asked-before-copied.patch) | it is copied whatever the new server says | program tests, new |
+| [Asking whether a machine could go on there begins nothing.](proof/rules/who-asks-begins-nothing.patch) | the invitation is used up by it | program tests, new |
+| [What KVM itself does for a machine has to be done for it on the new server as well.](proof/rules/what-kvm-does.patch) | it is not compared | program tests, new |
+| [What Ferry does not know of a processor has to be the same on the new server.](proof/rules/unknown-is-the-same.patch) | it is passed over | program tests, new |
+| [A machine goes only where its vector registers are saved in the same places.](proof/rules/vector-registers-lie-the-same.patch) | that is not looked at | program tests, new |
+| [A front sends a machine's packets to the server that says last that it runs there, and never back by something older.](proof/rules/front-follows-the-newest.patch) | it believes whoever says so | program tests, new |
+| [Only the server that has the machine lets another one in at the front.](proof/rules/only-who-has-it-lets-in.patch) | any server of the machine may | program tests, new |
+| [Only the server that has the machine takes it from behind the front.](proof/rules/only-who-has-it-ends-it.patch) | any server of the machine may | program tests, new |
+| [A port of a front leads to one machine alone.](proof/rules/a-door-is-one-machines.patch) | the last machine that asks for it gets it | program tests, new |
+| [At a front a machine is heard from one place alone, once it has said where it runs, even if somebody lets a copy go on elsewhere.](proof/rules/only-one-is-heard-at-the-front.patch) | it is heard from wherever it was before | program tests, new |
+| [An old server may be switched off only once the front sends to the new one.](proof/rules/off-once-the-front-sends-elsewhere.patch) | the front is not asked | three computers ([red run](https://github.com/iftikar0016/ferry/actions/runs/52302470550)) |
+| [A connection that came to the old server itself counts as needing it, also when it says nothing.](proof/rules/silent-connections-count.patch) | only what says something counts | three computers ([red run](https://github.com/iftikar0016/ferry/actions/runs/52301697623)) |
+| [The new server is told which connections came by the front.](proof/rules/who-came-by-the-front-is-told.patch) | it is told of none | three computers ([red run](https://github.com/iftikar0016/ferry/actions/runs/52303589605)) |
+| [Nothing that the machine at its old place says goes to the front once it runs elsewhere.](proof/rules/the-old-one-is-not-heard-at-the-front.patch) | it goes there: both programs that stop it let it pass | three computers ([red run](https://github.com/iftikar0016/ferry/actions/runs/52309216157)) |
 
 ## How it works
 
@@ -536,6 +673,9 @@ We suspected two more things and could not prove them, so they are no findings: 
 - **Switching a running system between a hypervisor and an emulator** is not new either. In 2006 Ho and others moved one back and forth between Xen and QEMU on one computer, to follow data from the network through it ([Practical taint-based protection using demand emulation](https://doi.org/10.1145/1218063.1217939), EuroSys). In 2015 Wei, Yan and Hakim moved live machines from KVM into an emulator, which may be on another computer, to look into them there, and back again ([MOSE: Live Migration Based On-the-Fly Software Emulation](https://doi.org/10.1145/2818000.2818022), ACSAC; [their page](https://webpages.charlotte.edu/jwei8/Jinpeng_Homepage_files/MOSE.html)). `ferry visit` does it between a virtax server and a browser tab, and whoever is connected to the machine stays connected.
 - **Holding answers back until a checkpoint is safe** is how [Remus](https://www.usenix.org/legacy/event/nsdi08/tech/full_papers/cully/cully_html/index.html) of 2008 keeps a second server ready to take over. A visit uses the same rule, so that a closed tab loses nothing.
 - **Running before the memory has arrived** is known as post-copy, and moving a machine's whole state over a network goes back at least to Internet Suspend/Resume of 2002. `ferry land --early` does it between two virtax clusters.
+- **An address that stays while the machine goes** is the idea of [Mobile IP](https://www.rfc-editor.org/rfc/rfc5944) of 1996: a home agent takes the packets and sends them through a tunnel to wherever the computer is. Hirofuchi and others used it in 2012 to move running machines over long distances without preparing them ([Kagemusha](https://hidemotonakada.github.io/publications/dataDir/cloudman12hirofuchi.pdf)). Ferry's front is such an agent for one machine and the ports you name.
+- **virtax's own ingress nodes** do the same within one cluster: they leave the client's address as it is and send its packets to the worker the machine is on, also after a move. They know the workers of their own cluster only, so between two clusters they cannot do it.
+- [Cleave](https://github.com/VuBui6667/cleave), another entry of this hackathon, hands open connections to a copy of a machine within one cluster. Its `split --edge` puts a small program on an ingress node, so that the original's worker has no part in them any more. That is the same thought for a copy, and it was public before Ferry's front.
 
 ## Build it
 

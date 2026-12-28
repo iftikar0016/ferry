@@ -1,0 +1,180 @@
+== move 1
+shop is held still for a moment, to see what it needs
+shop runs, and the new server is asked whether it can go on there
+shop can move as it is, to AMD EPYC 9B45: it was made ready to travel. Its kernel keeps the guards against faults of processors that it chose for its old one, until it is started anew
+shop is copied while it runs
+shop is held still for its last changes
+shop is given to the new server
+mch_69260071c2dd88a9d6db
+shop runs on the new server, and was held still for 0.34 s. This server sends on what still comes for it here, and has to stay on until its old connections end
+shop (e4056a1b): shop runs on the new server, and was held still for 0.34 s. This server sends on what still comes for it here, and has to stay on until its old connections end
+  36 connections go on through this server
+    <clients>:35642 with its port 5432, silent for 0 s
+    <clients>:38452 with its port 7000, silent for 0 s
+    <clients>:38474 with its port 7000, silent for 0 s
+    <clients>:35704 with its port 5432, silent for 0 s
+    <clients>:38364 with its port 7000, silent for 0 s
+  461 MiB went over while it ran, 2.1 MiB while it was held still for 0.34 s
+  the handover here, in seconds: paused 0.013, state taken 0.011, last changes laid there 0.156, new server ready 0.105, asked virtax whether nobody touched it 0.001, written that it is gone 0.003, told, and it runs there 0.052
+== move 2
+shop is held still for a moment, to see what it needs
+shop runs, and the new server is asked whether it can go on there
+shop can move as it is, to Intel(R) Xeon(R) CPU @ 2.80GHz: it was made ready to travel
+shop is copied while it runs
+shop is held still for its last changes
+mch_1438f309698b3997a35c
+shop is given to the new server
+shop runs on the new server, and was held still for 0.69 s. This server sends on what still comes for it here, and has to stay on until its old connections end
+shop (fc68df34): shop runs on the new server, and was held still for 0.69 s. This server sends on what still comes for it here, and has to stay on until its old connections end
+  32 connections go on through this server
+    <clients>:39430 with its port 7000, silent for 0 s
+    <clients>:39474 with its port 7000, silent for 0 s
+    <clients>:59808 with its port 7001, silent for 0 s
+    <clients>:59794 with its port 7001, silent for 0 s
+    <clients>:42566 with its port 5432, silent for 0 s
+  486 MiB went over while it ran, 1.4 MiB while it was held still for 0.69 s
+  the handover here, in seconds: paused 0.013, state taken 0.007, last changes laid there 0.137, new server ready 0.471, asked virtax whether nobody touched it 0.001, written that it is gone 0.004, told, and it runs there 0.061
+== move 3
+shop is held still for a moment, to see what it needs
+shop runs, and the new server is asked whether it can go on there
+shop can move as it is, to AMD EPYC 9B45: it was made ready to travel. Its kernel keeps the guards against faults of processors that it chose for its old one, until it is started anew
+shop is copied while it runs
+shop is held still for its last changes
+shop is given to the new server
+mch_e22795d4b6402cef5ff2
+shop runs on the new server, and was held still for 0.40 s. This server sends on what still comes for it here, and has to stay on until its old connections end
+shop (c40c57b4): shop runs on the new server, and was held still for 0.40 s. This server sends on what still comes for it here, and has to stay on until its old connections end
+  32 connections go on through this server
+    <clients>:35646 with its port 7001, silent for 0 s
+    <clients>:35660 with its port 7001, silent for 0 s
+    <clients>:56384 with its port 7000, silent for 0 s
+    <clients>:59472 with its port 5432, silent for 0 s
+    <clients>:59476 with its port 5432, silent for 0 s
+  574 MiB went over while it ran, 2.4 MiB while it was held still for 0.40 s
+  the handover here, in seconds: paused 0.014, state taken 0.012, last changes laid there 0.191, new server ready 0.120, asked virtax whether nobody touched it 0.001, written that it is gone 0.003, told, and it runs there 0.059
+== move 4
+shop is held still for a moment, to see what it needs
+shop runs, and the new server is asked whether it can go on there
+shop can move as it is, to Intel(R) Xeon(R) CPU @ 2.80GHz: it was made ready to travel
+shop is copied while it runs
+shop is held still for its last changes
+mch_7122092c4d6fbbd4290c
+shop is given to the new server
+shop runs on the new server, and was held still for 0.69 s. This server sends on what still comes for it here, and has to stay on until its old connections end
+shop (716e5c99): shop runs on the new server, and was held still for 0.69 s. This server sends on what still comes for it here, and has to stay on until its old connections end
+  32 connections go on through this server
+    <clients>:40230 with its port 7001, silent for 0 s
+    <clients>:44092 with its port 5432, silent for 0 s
+    <clients>:40258 with its port 7001, silent for 0 s
+    <clients>:48810 with its port 7000, silent for 0 s
+    <clients>:48832 with its port 7000, silent for 0 s
+  693 MiB went over while it ran, 1.5 MiB while it was held still for 0.69 s
+  the handover here, in seconds: paused 0.011, state taken 0.006, last changes laid there 0.140, new server ready 0.482, asked virtax whether nobody touched it 0.001, written that it is gone 0.004, told, and it runs there 0.050
+== move 5
+shop is held still for a moment, to see what it needs
+shop runs, and the new server is asked whether it can go on there
+shop can move as it is, to AMD EPYC 9B45: it was made ready to travel. Its kernel keeps the guards against faults of processors that it chose for its old one, until it is started anew
+shop is copied while it runs
+shop is held still for its last changes
+shop is given to the new server
+mch_8194429eab2c1cfd6b16
+shop runs on the new server, and was held still for 0.66 s. This server sends on what still comes for it here, and has to stay on until its old connections end
+shop (5f14d24d): shop runs on the new server, and was held still for 0.66 s. This server sends on what still comes for it here, and has to stay on until its old connections end
+  32 connections go on through this server
+    <clients>:42504 with its port 7000, silent for 0 s
+    <clients>:42634 with its port 7000, silent for 0 s
+    <clients>:50162 with its port 7001, silent for 0 s
+    <clients>:50172 with its port 7001, silent for 0 s
+    <clients>:42488 with its port 7000, silent for 0 s
+  790 MiB went over while it ran, 2.4 MiB while it was held still for 0.66 s
+  the handover here, in seconds: paused 0.011, state taken 0.010, last changes laid there 0.199, new server ready 0.209, asked virtax whether nobody touched it 0.001, written that it is gone 0.003, told, and it runs there 0.230
+== move 6
+shop is held still for a moment, to see what it needs
+shop runs, and the new server is asked whether it can go on there
+shop can move as it is, to Intel(R) Xeon(R) CPU @ 2.80GHz: it was made ready to travel
+shop is copied while it runs
+shop is held still for its last changes
+mch_23107c618cefc25a5469
+shop is given to the new server
+shop runs on the new server, and was held still for 1.01 s. This server sends on what still comes for it here, and has to stay on until its old connections end
+shop (af0b4bb5): shop runs on the new server, and was held still for 1.01 s. This server sends on what still comes for it here, and has to stay on until its old connections end
+  32 connections go on through this server
+    <clients>:44948 with its port 7001, silent for 0 s
+    <clients>:44970 with its port 7001, silent for 0 s
+    <clients>:50598 with its port 7000, silent for 0 s
+    <clients>:50582 with its port 7000, silent for 0 s
+    <clients>:50570 with its port 7000, silent for 0 s
+  859 MiB went over while it ran, 1.6 MiB while it was held still for 1.01 s
+  the handover here, in seconds: paused 0.012, state taken 0.006, last changes laid there 0.139, new server ready 0.788, asked virtax whether nobody touched it 0.001, written that it is gone 0.003, told, and it runs there 0.062
+== move 7
+shop is held still for a moment, to see what it needs
+shop runs, and the new server is asked whether it can go on there
+shop can move as it is, to AMD EPYC 9B45: it was made ready to travel. Its kernel keeps the guards against faults of processors that it chose for its old one, until it is started anew
+shop is copied while it runs
+shop is held still for its last changes
+shop is given to the new server
+mch_02a8cd2b4e0a09dc6aad
+shop runs on the new server, and was held still for 0.58 s. This server sends on what still comes for it here, and has to stay on until its old connections end
+shop (64faf7ac): shop runs on the new server, and was held still for 0.58 s. This server sends on what still comes for it here, and has to stay on until its old connections end
+  32 connections go on through this server
+    <clients>:45600 with its port 5432, silent for 0 s
+    <clients>:45608 with its port 5432, silent for 0 s
+    <clients>:45612 with its port 5432, silent for 0 s
+    <clients>:47750 with its port 7001, silent for 0 s
+    <clients>:47768 with its port 7001, silent for 0 s
+  891 MiB went over while it ran, 2.4 MiB while it was held still for 0.58 s
+  the handover here, in seconds: paused 0.013, state taken 0.011, last changes laid there 0.184, new server ready 0.137, asked virtax whether nobody touched it 0.001, written that it is gone 0.003, told, and it runs there 0.230
+== move 8
+shop is held still for a moment, to see what it needs
+shop runs, and the new server is asked whether it can go on there
+shop can move as it is, to Intel(R) Xeon(R) CPU @ 2.80GHz: it was made ready to travel
+shop is copied while it runs
+shop is held still for its last changes
+mch_edfab55511c2f231284c
+shop is given to the new server
+shop runs on the new server, and was held still for 0.69 s. This server sends on what still comes for it here, and has to stay on until its old connections end
+shop (b49f0a0d): shop runs on the new server, and was held still for 0.69 s. This server sends on what still comes for it here, and has to stay on until its old connections end
+  32 connections go on through this server
+    <clients>:34966 with its port 7000, silent for 0 s
+    <clients>:34992 with its port 7000, silent for 0 s
+    <clients>:43064 with its port 7001, silent for 0 s
+    <clients>:34844 with its port 7000, silent for 0 s
+    <clients>:34976 with its port 7000, silent for 0 s
+  900 MiB went over while it ran, 1.7 MiB while it was held still for 0.69 s
+  the handover here, in seconds: paused 0.013, state taken 0.006, last changes laid there 0.144, new server ready 0.473, asked virtax whether nobody touched it 0.001, written that it is gone 0.003, told, and it runs there 0.052
+== move 9
+shop is held still for a moment, to see what it needs
+shop runs, and the new server is asked whether it can go on there
+shop can move as it is, to AMD EPYC 9B45: it was made ready to travel. Its kernel keeps the guards against faults of processors that it chose for its old one, until it is started anew
+shop is copied while it runs
+shop is held still for its last changes
+shop is given to the new server
+mch_a8a2f68aba21950cdc30
+shop runs on the new server, and was held still for 0.60 s. This server sends on what still comes for it here, and has to stay on until its old connections end
+shop (389101fa): shop runs on the new server, and was held still for 0.60 s. This server sends on what still comes for it here, and has to stay on until its old connections end
+  32 connections go on through this server
+    <clients>:38206 with its port 5432, silent for 0 s
+    <clients>:38216 with its port 5432, silent for 0 s
+    <clients>:38232 with its port 5432, silent for 0 s
+    <clients>:47958 with its port 7000, silent for 0 s
+    <clients>:47994 with its port 7000, silent for 0 s
+  926 MiB went over while it ran, 2.5 MiB while it was held still for 0.60 s
+  the handover here, in seconds: paused 0.011, state taken 0.010, last changes laid there 0.200, new server ready 0.140, asked virtax whether nobody touched it 0.001, written that it is gone 0.003, told, and it runs there 0.233
+== move 10
+shop is held still for a moment, to see what it needs
+shop runs, and the new server is asked whether it can go on there
+shop can move as it is, to Intel(R) Xeon(R) CPU @ 2.80GHz: it was made ready to travel
+shop is copied while it runs
+shop is held still for its last changes
+mch_0b9d912fae04c20ca1f8
+shop is given to the new server
+shop runs on the new server, and was held still for 0.87 s. This server sends on what still comes for it here, and has to stay on until its old connections end
+shop (92e6ab2b): shop runs on the new server, and was held still for 0.87 s. This server sends on what still comes for it here, and has to stay on until its old connections end
+  32 connections go on through this server
+    <clients>:38854 with its port 7001, silent for 0 s
+    <clients>:57896 with its port 7000, silent for 0 s
+    <clients>:57910 with its port 7000, silent for 0 s
+    <clients>:57964 with its port 7000, silent for 0 s
+    <clients>:38840 with its port 7001, silent for 0 s
+  913 MiB went over while it ran, 1.5 MiB while it was held still for 0.87 s
+  the handover here, in seconds: paused 0.011, state taken 0.007, last changes laid there 0.150, new server ready 0.626, asked virtax whether nobody touched it 0.001, written that it is gone 0.004, told, and it runs there 0.069
