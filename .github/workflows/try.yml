@@ -18,7 +18,7 @@ jobs:
         run: try/run.sh make
       - name: YOUR LINK IS IN HERE
         run: try/run.sh opens
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: link, path: /tmp/try/link, retention-days: 1 }
       - name: the visit
         run: try/run.sh waits
@@ -34,4 +34,5 @@ jobs:
             gh run download ${{ github.run_id }} -n link -D /tmp/link 2> /dev/null && break
             gone=$(gh api "repos/$GH_REPO/actions/runs/${{ github.run_id }}/jobs" --jq '.jobs[] | select(.name == "the server") | .conclusion // ""' 2> /dev/null); [ -z "$gone" ] || { echo "the server was not made: see its job"; exit 1; }; sleep 5
           done
-          link=$(cat /tmp/link/link); { echo "## [Open your live server]($link)"; echo; echo "It works once, for whoever presses the button first, and ends by itself about 20 minutes after the start."; } >> "$GITHUB_STEP_SUMMARY"; echo "$link"
+          link=$(cat /tmp/link/link); { echo "## [Open your live server]($link)"; echo; echo "It works once, for whoever presses the button first, and ends by itself about 20 minutes after the start."; } >> "$GITHUB_STEP_SUMMARY"
+          echo "::notice title=Your live server. It works once::$link"

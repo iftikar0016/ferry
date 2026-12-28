@@ -1,7 +1,7 @@
 //! The web server of one visit: the page, the parts of the machine the tab asks for one by one, and the line to it, which is
 //! a WebSocket. Everything of the machine is sealed (`ferry_bill::channel`); this only carries it.
 
-use std::io::{BufRead as _, BufReader, Read, Write};
+use std::io::{BufRead as _, BufReader, ErrorKind, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::PathBuf;
 use std::sync::mpsc::SyncSender;
@@ -88,14 +88,34 @@ fn talk(stream: TcpStream, hub: &Hub) -> Result<()> {
     }
 }
 
-/// What lies at `path`: a file of the page, or `/piece/VISIT/PART/AT`.
+/// The most pieces that are given out at once.
+const PIECES: u32 = 32;
+
+/// What lies at `path`: a file of the page, or `/piece/VISIT/PART/AT/MANY`, which is that piece and those after it, each with
+/// its size before it.
 fn file(path: &str, hub: &Hub) -> Option<(&'static str, Vec<u8>)> {
     if let Some(asked) = path.strip_prefix("/piece/") {
         let mut words = asked.split('/');
-        let (visit, part, at) = (words.next()?, words.next()?.parse().ok()?, words.next()?.parse().ok()?);
+        let (visit, part, at): (_, u32, u32) = (words.next()?, words.next()?.parse().ok()?, words.next()?.parse().ok()?);
+        let many: u32 = words.next()?.parse().ok()?;
         let pieces = hub.pieces.lock().unwrap_or_else(PoisonError::into_inner).clone();
         let (_, pieces) = pieces.filter(|(name, _)| name == visit)?;
-        return Some(("application/octet-stream", pieces(part, at).inspect_err(|error| eprintln!("ferry: a piece: {error:#}")).ok()?));
+        let mut all = Vec::new();
+        for next in 0..many.clamp(1, PIECES) {
+            match at.checked_add(next).context("there is no such piece").and_then(|at| pieces(part, at)) {
+                Ok(sealed) => {
+                    all.extend((sealed.len() as u32).to_le_bytes());
+                    all.extend(sealed);
+                }
+                // The first was asked for. Those after it are there or not.
+                Err(error) if next == 0 => {
+                    eprintln!("ferry: a piece: {error:#}");
+                    return None;
+                }
+                Err(_) => break,
+            }
+        }
+        return Some(("application/octet-stream", all));
     }
     let name = match path.strip_prefix('/')? {
         "" => "visit.html",
@@ -130,6 +150,19 @@ impl Socket {
     /// One that says nothing for `patience` is taken for lost.
     pub fn patience(&self, patience: Duration) -> Result<()> {
         Ok(self.reads.get_ref().set_read_timeout(Some(patience))?)
+    }
+
+    /// Waits until something comes. When nothing does for as long as `patience` allows, `goes_on` says whether to wait on. Nothing
+    /// is taken from the line yet, so no message is torn by that.
+    pub fn waits(&mut self, mut goes_on: impl FnMut() -> bool) -> Result<()> {
+        loop {
+            match self.reads.fill_buf() {
+                Ok(_) => return Ok(()),
+                Err(error) if matches!(error.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut) && goes_on() => {}
+                Err(error) if error.kind() == ErrorKind::Interrupted => {}
+                Err(error) => return Err(error.into()),
+            }
+        }
     }
 
     /// Another hold of the same line, to end it from elsewhere.
@@ -212,7 +245,7 @@ mod tests {
         std::fs::write(folder.path().join("visit.html"), "page").unwrap();
         std::fs::write(folder.path().join("key"), "secret").unwrap();
         let (lines, came) = std::sync::mpsc::sync_channel(WAITING);
-        let pieces: Pieces = Arc::new(|part, at| Ok(vec![part as u8, at as u8]));
+        let pieces: Pieces = Arc::new(|part, at| if at < 100 { Ok(vec![part as u8, at as u8]) } else { bail!("there is no such piece") });
         let hub = Hub { page: folder.path().to_owned(), lines, pieces: Mutex::new(Some(("abc".to_owned(), pieces))) };
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let at = listener.local_addr().unwrap();
@@ -233,8 +266,12 @@ mod tests {
     fn it_gives_the_page_and_the_pieces_of_this_visit_and_nothing_else() {
         let (at, _came, _folder) = begins();
         assert!(asked(at, "/").ends_with("\r\n\r\npage"));
-        assert!(asked(at, "/piece/abc/1/2").ends_with("\r\n\r\n\u{1}\u{2}"));
-        for bad in ["/key", "/../visit.html", "/piece/abd/1/2", "/piece/abc/1", "//etc/passwd", "/.html", "/nothing.js", "/line"] {
+        assert!(asked(at, "/piece/abc/1/2/1").ends_with("\r\n\r\n\u{2}\0\0\0\u{1}\u{2}"));
+        // The ones after it come with it, as far as there are any; and never more than so many.
+        assert!(asked(at, "/piece/abc/1/2/3").ends_with("\r\n\r\n\u{2}\0\0\0\u{1}\u{2}\u{2}\0\0\0\u{1}\u{3}\u{2}\0\0\0\u{1}\u{4}"));
+        assert!(asked(at, "/piece/abc/1/98/9").ends_with("\r\n\r\n\u{2}\0\0\0\u{1}b\u{2}\0\0\0\u{1}c"));
+        assert!(asked(at, "/piece/abc/1/0/4000000000").contains(&format!("content-length: {}\r\n", 6 * PIECES)));
+        for bad in ["/key", "/../visit.html", "/piece/abd/1/2/1", "/piece/abc/1", "/piece/abc/1/2", "/piece/abc/1/100/1", "/piece/abc/1/4294967296/1", "//etc/passwd", "/.html", "/nothing.js", "/line"] {
             assert!(asked(at, bad).starts_with("HTTP/1.1 404"), "{bad}");
         }
     }
@@ -267,6 +304,28 @@ mod tests {
         }
         tab.write_all(&frame(0x88, b"")).unwrap();
         assert!(here.next(0).unwrap().is_none());
+    }
+
+    #[test]
+    fn a_line_that_is_silent_is_waited_for_as_long_as_there_is_a_reason() {
+        let (at, came, _folder) = begins();
+        let mut tab = TcpStream::connect(at).unwrap();
+        write!(tab, "GET /line HTTP/1.1\r\nSec-WebSocket-Key: x\r\n\r\n").unwrap();
+        let mut here = came.recv().unwrap();
+        here.patience(Duration::from_millis(30)).unwrap();
+        let mut left = 3;
+        assert!(here.waits(|| { left -= 1; left > 0 }).is_err());
+        assert_eq!(left, 0);
+        let says = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(200));
+            tab.write_all(&[0x82, 0x81, 0, 0, 0, 0, 5]).unwrap();
+            tab
+        });
+        here.waits(|| true).unwrap();
+        assert_eq!(here.next(9).unwrap().unwrap(), [5]);
+        // One that is closed is not waited for, whatever the reason.
+        drop(says.join().unwrap());
+        assert!(here.waits(|| true).is_err() || here.next(9).is_err());
     }
 
     #[test]

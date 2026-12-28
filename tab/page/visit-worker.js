@@ -73,20 +73,47 @@ const hand = (bytes, does) => {
   return answer;
 };
 
-/** A part of the machine that has not come: it stands still until this is here. */
+/// Pieces that came with others, still sealed, under their part and number: at most so many. And where the last answer ended,
+/// with how many pieces it had.
+const AHEAD = 64, FEW = 4, MANY = 32;
+const ahead = new Map();
+let until = "", many = FEW;
+
+/** A part of the machine that has not come: it stands still until this is here. On a far line each question costs the way there
+ *  and back, and a program is many pieces that are read one after the other. So a few that follow come with each, and twice as
+ *  many each time when they were the right ones. */
 function piece(part, at, into) {
   for (let tries = 0; ; tries++) {
     try {
-      const ask = new XMLHttpRequest();
-      ask.open("GET", new URL(`piece/${visit}/${part}/${at}`, import.meta.url), false);
-      ask.responseType = "arraybuffer";
-      ask.timeout = 2000;
-      ask.send();
-      if (ask.status !== 200) throw new Error(`the server answers ${ask.status}`);
-      machine.HEAPU8.set(seals.piece(part, at, new Uint8Array(ask.response)), into);
-      return void told++;
+      if (!ahead.has(`${part}/${at}`)) asks(part, at);
+      const sealed = ahead.get(`${part}/${at}`);
+      ahead.delete(`${part}/${at}`);
+      machine.HEAPU8.set(seals.piece(part, at, sealed), into);
+      return;
     } catch (error) { if (tries === 2) throw new Error(`a part of the machine does not come: ${error.message}`); }
   }
+}
+
+function asks(part, at) {
+  many = until === `${part}/${at}` ? Math.min(2 * many, MANY) : FEW;
+  const ask = new XMLHttpRequest();
+  ask.open("GET", new URL(`piece/${visit}/${part}/${at}/${many}`, import.meta.url), false);
+  ask.responseType = "arraybuffer";
+  ask.timeout = 4000;
+  ask.send();
+  if (ask.status !== 200) throw new Error(`the server answers ${ask.status}`);
+  // Each has its size before it. There are fewer at the end of a disk.
+  const all = new Uint8Array(ask.response), sizes = new DataView(ask.response);
+  let from = 0, number = at;
+  for (; from + 4 <= all.length; number++) {
+    const size = sizes.getUint32(from, true);
+    ahead.set(`${part}/${number}`, all.slice(from + 4, from + 4 + size));
+    from += 4 + size;
+    told++;
+  }
+  if (number === at) throw new Error("the server sends nothing");
+  until = `${part}/${number}`;
+  for (const old of ahead.keys()) { if (ahead.size <= AHEAD) break; if (old !== `${part}/${at}`) ahead.delete(old); }
 }
 
 /** Tells the server what has changed. `how` is 1 for the last round before it goes home, 2 when it has switched itself off, 3 when it

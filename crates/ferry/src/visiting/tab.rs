@@ -108,6 +108,8 @@ pub struct Tab {
     parts: AtomicU64,
     pub rounds: Mutex<Rounds>,
     ended: AtomicBool,
+    /// When it last asked for a piece of a disk.
+    asked: Mutex<Option<Instant>>,
 }
 
 impl Tab {
@@ -160,6 +162,7 @@ impl Tab {
             parts: AtomicU64::new(0),
             rounds: Mutex::new(rounds),
             ended: AtomicBool::new(false),
+            asked: Mutex::new(None),
         };
         Ok((Arc::new(tab), socket, hears))
     }
@@ -206,6 +209,11 @@ impl Tab {
         self.laid_but(WINDOW / (1 << 20))
     }
 
+    /// The tab has asked for a piece of a disk, over a connection of its own.
+    pub fn asks(&self) {
+        *locked(&self.asked) = Some(Instant::now());
+    }
+
     /// Waits until the tab has laid all parts of the machine but so many.
     pub fn laid_but(&self, left: u64) -> Result<()> {
         let (mut laid, mut since) = (0, Instant::now());
@@ -228,7 +236,9 @@ impl Tab {
         let tab = Arc::clone(self);
         std::thread::spawn(move || {
             let why = loop {
-                let message = match socket.next(MOST as u64) {
+                // A tab that waits for a piece of a disk stands still and says nothing, but it is there.
+                let asks = || locked(&tab.asked).is_some_and(|asked| asked.elapsed() < LOST);
+                let message = match socket.waits(asks).and_then(|()| socket.next(MOST as u64)) {
                     Ok(Some(sealed)) => match hears.open(&sealed, MOST) {
                         Ok(message) => message,
                         Err(error) => break error.to_string(),
