@@ -61,6 +61,7 @@ const FEATURES: &[(u32, u32, usize, Says)] = &[
     (0x8000_0008, 0, 0, Up(&[(0, 8, "bits of memory addresses")])),
     (0x8000_0008, 0, 1, Can(u32::MAX)),
     (0x8000_000a, 0, 3, Can(u32::MAX)),
+    (0x8000_001f, 0, 0, Can(u32::MAX)),
     (0x8000_0021, 0, 0, Can(u32::MAX)),
     (0x8000_0021, 0, 2, Can(u32::MAX)),
     (0x8000_0022, 0, 0, Can(u32::MAX)),
@@ -72,7 +73,7 @@ const FEATURES: &[(u32, u32, usize, Says)] = &[
 const NO_MATTER: &[u32] = &[
     0, 1, 2, 4, 5, 6, 7, 0xa, 0xb, 0x15, 0x16, 0x1f, 0x4000_0000, 0x4000_0001, 0x8000_0000, 0x8000_0001, 0x8000_0002, 0x8000_0003,
     0x8000_0004, 0x8000_0005, 0x8000_0006, 0x8000_0007, 0x8000_0008, 0x8000_000a, 0x8000_0019, 0x8000_001a, 0x8000_001d,
-    0x8000_001e, 0x8000_0021, 0x8000_0022, 0x8000_0026,
+    0x8000_001e, 0x8000_001f, 0x8000_0021, 0x8000_0022, 0x8000_0026,
 ];
 
 /// The leaf that says where each part of the vector registers lies when they are saved. It is not the same everywhere: AMD puts
@@ -459,6 +460,9 @@ mod tests {
         let with = |says| shown("GenuineIntel", vec![CpuidLeaf(0x29, 0, [says, 0, 0, 0])]);
         assert!(lacks(&with(6), &with(7))[0].contains("0x29"), "more is no better when nobody knows what it says");
         assert!(lacks(&with(6), &with(6)).is_empty());
+        // How many keys for encrypted machines a server has is set in its firmware, and two of the same model differ in it.
+        let keys = |says| shown("AuthenticAMD", vec![CpuidLeaf(0x8000_001f, 0, [2, 0, says, says])]);
+        assert!(lacks(&keys(509), &keys(15)).is_empty());
         // Of what is known, only what matters is asked for: a cache may be larger, the processor sit elsewhere.
         let cache = |says| shown("GenuineIntel", vec![CpuidLeaf(4, 0, [says; 4]), CpuidLeaf(0xb, 1, [says; 4])]);
         assert!(lacks(&cache(6), &cache(7)).is_empty());
