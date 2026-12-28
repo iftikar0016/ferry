@@ -953,35 +953,28 @@ impl Place {
                 shadow.away(number, |at, holds| disk.write(at, holds))?;
                 continue;
             }
-            // One reads what has to be there and one what is, as much at once as virtax's storage server takes: the machine
-            // stands still meanwhile.
-            let size = disk.size();
-            std::thread::scope(|both| -> Result<()> {
-                let (has_to_be, next) = std::sync::mpsc::sync_channel::<Result<(u64, Vec<u8>)>>(1);
-                both.spawn(move || {
-                    for at in (0..size).step_by(MANY as usize) {
-                        let mut holds = vec![0; (size - at).min(MANY) as usize];
-                        let read = shadow.read_disk(number, at, &mut holds).map(|()| (at, holds));
-                        let failed = read.is_err();
-                        if has_to_be.send(read.map_err(Into::into)).is_err() || failed {
-                            return;
-                        }
-                    }
-                });
-                let (mut is, mut whole) = (vec![0; MANY as usize], 0);
-                for part in next {
-                    let (at, holds) = part?;
-                    disk.read(at, &mut is[..holds.len()])?;
-                    for (piece, (holds, is)) in holds.chunks(PART as usize).zip(is.chunks(PART as usize)).enumerate() {
-                        if holds != &is[..holds.len()] {
+            // Where nothing has to be, the disk is told so, for there may be much of that. The rest is read on both sides, as
+            // much at once as virtax's storage server takes: the machine stands still meanwhile.
+            let mut is = vec![0; MANY as usize];
+            holds.resize(MANY as usize, 0);
+            let stretches = shadow.stretches(number, PART)?;
+            ensure!(stretches.last().is_some_and(|(from, size, _)| from + size == disk.size()), "a disk has not the size of its copy");
+            for (from, size, holding) in stretches {
+                if !holding {
+                    disk.zero(from, size)?;
+                    continue;
+                }
+                for at in (from..from + size).step_by(MANY as usize) {
+                    let some = (from + size - at).min(MANY) as usize;
+                    shadow.read_disk(number, at, &mut holds[..some])?;
+                    disk.read(at, &mut is[..some])?;
+                    for (piece, (holds, is)) in holds[..some].chunks(PART as usize).zip(is[..some].chunks(PART as usize)).enumerate() {
+                        if holds != is {
                             disk.write(at + piece as u64 * PART, holds)?;
                         }
                     }
-                    whole += holds.len() as u64;
                 }
-                ensure!(whole == size, "only {whole} of {size} bytes of a disk were looked at");
-                Ok(())
-            })?;
+            }
         }
         Ok(())
     }

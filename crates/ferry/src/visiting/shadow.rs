@@ -193,6 +193,42 @@ impl Shadow {
         Ok(self.disks.get(disk).context("there is no such disk")?.holds.read_exact_at(into, from)?)
     }
 
+    /// The whole of a disk in stretches of `part` bytes or many of them: from where, how much, and whether it may hold anything.
+    /// Where nothing was ever laid, or zeros were, the file has nothing, and it need not be read to know that.
+    pub fn stretches(&self, disk: usize, part: u64) -> Result<Vec<(u64, u64, bool)>> {
+        let layer = self.disks.get(disk).context("there is no such disk")?;
+        let seeks = |from: u64, what: libc::c_int| -> Result<Option<u64>> {
+            // SAFETY: a plain system call on this file. Nobody uses the place it leaves the file at.
+            match unsafe { libc::lseek(layer.holds.as_raw_fd(), from as i64, what) } {
+                at if at >= 0 => Ok(Some(at as u64)),
+                _ => match std::io::Error::last_os_error() {
+                    // Nothing but emptiness from there on.
+                    error if error.raw_os_error() == Some(libc::ENXIO) => Ok(None),
+                    error => Err(error).context("a disk's copy does not say what it holds"),
+                },
+            }
+        };
+        let (mut stretches, mut at): (Vec<(u64, u64, bool)>, u64) = (Vec::new(), 0);
+        while at < layer.size {
+            let begins = seeks(at, libc::SEEK_DATA)?.map_or(layer.size, |data| data.min(layer.size) / part * part).max(at);
+            if begins > at {
+                stretches.push((at, begins - at, false));
+            }
+            if begins < layer.size {
+                let ends = seeks(begins.max(seeks(begins, libc::SEEK_DATA)?.unwrap_or(begins)), libc::SEEK_HOLE)?.unwrap_or(layer.size);
+                let ends = (ends.div_ceil(part) * part).clamp(begins + 1, layer.size);
+                match stretches.last_mut() {
+                    Some((_, size, true)) => *size += ends - begins,
+                    _ => stretches.push((begins, ends - begins, true)),
+                }
+                at = ends;
+            } else {
+                at = begins;
+            }
+        }
+        Ok(stretches)
+    }
+
     /// One piece of a disk, shorter at the disk's end.
     pub fn piece(&self, disk: usize, piece: u64) -> Result<Vec<u8>> {
         let layer = self.disks.get(disk).context("there is no such disk")?;
@@ -451,5 +487,32 @@ mod tests {
         again.mend().unwrap();
         assert!((50..60).contains(&again.age().unwrap().as_secs()), "it is as old as its last round");
         assert_eq!((page(&again, 3)[0], again.piece(0, 0).unwrap()[PAGE], again.state().unwrap()), (1, 2, vec![3; 9000]));
+    }
+
+    #[test]
+    fn a_disk_says_where_it_is_empty() {
+        let folder = std::env::temp_dir().join(format!("ferry-stretches-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        let (part, size) = (1 << 20, (100 << 20) + 4096);
+        let shadow = Shadow::at(&folder, &folder.join("fast"), PAGE as u64, &[size]).unwrap();
+        assert_eq!(shadow.stretches(0, part).unwrap(), [(0, size, false)]);
+        for at in [(5 << 20) + 4096, (6 << 20) + 8192, 40 << 20, size - 4096] {
+            shadow.write(0, at, &[7; 4096]).unwrap();
+        }
+        shadow.write(0, 60 << 20, &vec![7; 3 << 20]).unwrap();
+        shadow.zero(0, 60 << 20, 3 << 20).unwrap();
+        let stretches = shadow.stretches(0, part).unwrap();
+        // All of it, in its order, and nothing twice.
+        assert_eq!(stretches.iter().fold(0, |at, (from, some, _)| if *from == at { at + some } else { u64::MAX / 2 }), size);
+        let mut holds = vec![0; part as usize];
+        for (from, some, holding) in &stretches {
+            for at in (*from..from + some).step_by(part as usize) {
+                let one = &mut holds[..(size - at).min(part) as usize];
+                shadow.read_disk(0, at, one).unwrap();
+                assert!(*holding || one.iter().all(|byte| *byte == 0), "what is said to be empty holds something at {at}");
+            }
+        }
+        assert!(stretches.iter().filter(|(_, _, holding)| *holding).map(|(_, some, _)| some).sum::<u64>() < 10 << 20, "{stretches:?}");
+        std::fs::remove_dir_all(&folder).unwrap();
     }
 }
