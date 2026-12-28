@@ -26,7 +26,7 @@ From then on clients reach the machine at `198.51.100.7:5432`. A move is the sam
 ferry moves --off shop
 ```
 
-It says what still needs this server, waits until nothing does, and then says that it can be switched off.
+It says what still needs this server, waits until nothing does, and then says that it can be switched off. A connection that is just ending counts until Linux in the machine has forgotten it, so that takes a minute or a little more.
 
 What happens:
 
@@ -39,7 +39,7 @@ What it costs, and what it cannot do:
 
 - **Clients have to use the front's address from the start.** Whoever connects to the server itself needs that server.
 - **The front has to stay on.** If it is off, those who come by it wait, and after some time their connections break. It is one more server to look after.
-- **Every packet takes a detour.** NUMBERS
+- **Every packet takes a detour** over the front and back. In our tests a short question to Postgres took as much longer as a packet needs between the front and the server and back, and at most 2.5 ms more. So the front belongs near its servers or near its clients.
 - **Connections that the machine opened itself end with the old server.** Most programs open them again. `ferry moves` lists them, so that you can decide.
 - The front has to be reached at one UDP port (7700) by every server the machine moves to, and at the ports you name by the clients. Everything else on it stays as it was.
 - IPv4, TCP and UDP. A UDP packet that is too large for one piece (more than 1,422 bytes) does not get through.
@@ -50,7 +50,20 @@ What it costs, and what it cannot do:
 
 ## In "What was measured"
 
-NUMBERS
+**A front, and an old server that is ended for good** ([`proof/front`](proof/front)), virtax 0.1.25. Three of GitHub's computers, a front, an old and a new server, joined over the open internet. In the machine Postgres was at full work. By the front came 20 conversations, 3 large downloads, 8 clients that wrote, one long question that Postgres answers only after 3 minutes of silence, clients that came and went, and questions over UDP. Two connections did not come by the front: a silent one to the old server's own address, and one that the machine had opened itself. After the move the test asked `ferry moves --off`. It had to name those two and say no. Once they had ended it had to say yes. Then all of virtax and Ferry on the old server was killed and its lines were cut, while the clients went on.
+
+| From | To | Held still | Went on without the old server | Long connections broken | Clients that came and went, broken | Confirmed writes lost |
+|---|---|---|---|---|---|---|
+| AMD EPYC 9V45 | EPYC 9V74 | 0.38 s | 87 s | 0 of 32 | 0 of 59 | 0 of 59,962 |
+| Intel Xeon 8370C | AMD EPYC 9V45 | 0.31 s | 110 s | 0 of 32 | 0 of 67 | 0 of 72,314 |
+| AMD EPYC 9V45 | EPYC 7763 | 0.43 s | 37 s | 0 of 32 | 0 of 46 | 0 of 22,488 |
+
+- **The third is a red run,** the first of all: Ferry never said that the old server can be switched off, and the test ended it all the same. The cause was Ferry's own: it asked the machine about each old connection twice a second, and by the rules of TCP each question begins the last minute of an ending connection anew. Now it asks once. The second is from a run in which a rule about something else was broken on purpose (below).
+- **The longest wait** of a client on a long connection was 0.58 s, and of one that was just connecting 1.31 s. Of about 23,700 questions over UDP 13 got no answer.
+- **The delay:** a short question to Postgres took 0.2 to 0.6 ms at the server itself, and 17 to 46 ms by the front, which was as far away as that: a packet needed 20 to 46 ms there and back.
+- **Killed and cut on purpose** ([`proof/front/trials.sh`](proof/front/trials.sh)): TRIALS
+- **Back and forth:** AGAIN
+- **Without virtax,** on one computer ([`proof/front/alone.sh`](proof/front/alone.sh)): the services of a front and of a server are killed, and then all their lines and packet programs are taken away, while 23 clients talk. None broke, and the longest wait was 2 s.
 
 ## In "Earlier work"
 
