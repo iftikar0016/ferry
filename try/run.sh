@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# One click: a live server on a computer of GitHub's, a link to it, and an end by itself (.github/workflows/try.yml).
+#
+#   run.sh make       makes this computer a virtax cluster of one server, with a Redis in a machine and Ferry beside it
+#   run.sh opens      has clients write to that Redis, starts a visit, and says the link, also in the file LINK
+#   run.sh waits      waits until the visit is over or the time is up, calls the machine home, and looks whether anything is lost
+#
+# For a computer that is thrown away afterwards. BEGAN is when all of it began, in seconds; MINUTES how long it may take.
+set -uo pipefail; cd "$(dirname "$0")/.." || exit 1
+virtax=0.1.24 vx=05fdf7aad30fafabc3bdc99225cc499ef70ccabeae3902bc1d45b9889ad51610
+ferry=${FERRY_FROM:-https://github.com/iftikar0016/ferry/releases/download/v0.5.1}
+tunnel=2026.12.2 cloudflared=758796d8fdea3c095a6899865e50a7a80b99d12d63a6e0e881ac14dcb1da51c2
+clients=8 at=/tmp/try; mkdir -p "$at"; ends=$((${BEGAN:-$(date +%s)} + ${MINUTES:-20} * 60))
+id() { jq -r .id; }
+as_root() { sudo --preserve-env=VIRTAX_API,VIRTAX_API_KEY "$@"; }
+say() { echo "$(date +%T) $*"; }
+fail() { echo "::error::$*"; exit 1; }
+# fetched URL SHA256 FILE: only what is what it has to be is used
+fetched() { curl -fsSL --retry 5 -o "$3" "$1" && echo "$2  $3" | sha256sum -c --quiet || fail "$1 is not what it has to be"; }
+over() { [[ $(as_root ferry visits 2>&1) = 'No machine'* ]]; }
+
+case ${1:-} in
+make)
+  # A virtax worker wants 20 GiB free, and these computers come with less. What nobody needs here goes, beside the rest.
+  (sudo rm -rf /usr/local/lib/android /usr/share/dotnet /usr/share/swift /opt/hostedtoolcache/CodeQL /usr/local/.ghcup /opt/microsoft /opt/google/{cloud,earth}*) > /dev/null 2>&1 &
+  until [ "$(df --output=avail -B1G /var/lib | tail -1)" -ge 28 ] || ! kill -0 $! 2> /dev/null; do sleep 1; done
+  say "a virtax cluster is made"; proof/move/lay.sh; CARD=out0 ADDR=198.51.100.1 proof/cluster.sh $virtax > "$at/cluster" 2>&1 || { tail -20 "$at/cluster"; fail "the virtax cluster was not made"; }; tail -2 "$at/cluster"
+  fetched "https://storage.googleapis.com/virtax-releases/releases/$virtax/vx-linux-x86_64.tar.gz" $vx "$at/vx.tar.gz"; tar xzf "$at/vx.tar.gz" -C ~/.local/bin vx; . ~/virtax/env; say "$(vx version | head -1)"
+  curl -fsSL --retry 5 -o "$at/install.sh" "$ferry/install.sh" && sudo env FERRY_FROM="$ferry" sh "$at/install.sh" || fail "Ferry was not installed from $ferry"
+  net=$(vx --json network create --name try | id); disk=$(vx --json disk from-image docker.io/library/redis:8 --name redis | id); vx disk wait "$disk" > /dev/null || fail "the image of Redis did not come"
+  machine=$(vx --json machine create "$disk" --name redis --memory 256M --net eth0="$net" -- docker-entrypoint.sh redis-server | id); vx machine wait "$machine" running > /dev/null || fail "the machine does not run"
+  way=$(vx --json port allocate ports tcp); vx port route "$(id <<< "$way")" --to "$machine:eth0:6379" > /dev/null; port=$(jq -r .port <<< "$way"); echo "$port" > "$at/port"
+  for _ in $(seq 200); do [[ $(sudo ip netns exec world bash -c "exec 3<> /dev/tcp/198.51.100.1/$port; echo PING >&3; timeout 2 head -c 5 <&3" 2> /dev/null) = *PONG* ]] && { say "Redis answers from outside"; exit 0; }; sleep .3; done; fail "Redis does not answer from outside";;
+opens)
+  . ~/virtax/env; port=$(cat "$at/port"); rm -f "$at/until"
+  # They are behind a card of their own, as somebody outside is. They end when the file `until` is there.
+  sudo ip netns exec world "$(command -v node)" try/clients.mjs 198.51.100.1 "$port" $clients "$at/clients.json" "$at/until" > "$at/clients.end" 2> "$at/clients.says" &
+  key=$(as_root ferry visit redis 2> "$at/visit") || { cat "$at/visit"; fail "the visit does not begin"; }; key=${key#*#}
+  token=$(head -c 24 /dev/urandom | base64 | tr '+/' '-_')
+  TOKEN=$token CLIENTS=$at/clients.json STATE=$at/gate.json ENDS=${ends}000 nohup node try/gate.mjs 7700 7602 > "$at/gate" 2>&1 &
+  fetched "https://github.com/cloudflare/cloudflared/releases/download/$tunnel/cloudflared-linux-amd64" $cloudflared "$at/cloudflared"; chmod +x "$at/cloudflared"
+  # Now and then a tunnel is not given out, or not reached. Then another is asked for.
+  for try in 1 2 3 4 5; do
+    nohup "$at/cloudflared" tunnel --no-autoupdate --url http://127.0.0.1:7700 > "$at/tunnel" 2>&1 & way=$!
+    address=; for _ in $(seq 30); do address=$(grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' "$at/tunnel" | head -1); [ -n "$address" ] && break; sleep 1; done
+    [ -z "$address" ] || for _ in $(seq 30); do [ "$(curl -s -m 5 "$address/numbers" | jq -r '.clients // 0' 2> /dev/null)" = $clients ] && break 2; sleep 1; done
+    say "tunnel $try is not reached: $(tail -1 "$at/tunnel" | cut -c1-200)"; kill $way; address=
+  done
+  [ -n "$address" ] || fail "no tunnel was given out. Start the workflow again"
+  link="$address/$token#$key"; echo "$link" > "$at/link"; echo "$((ends))" > "$at/ends"
+  printf '\n\n  Open this in your browser. It works once, and until %s UTC:\n\n  %s\n\n' "$(date -u -d "@$ends" +%H:%M)" "$link";;
+waits)
+  . ~/virtax/env; said=
+  while [ "$(date +%s)" -lt $((ends - 60)) ]; do
+    now=$(as_root ferry visits 2>&1 | head -1 | cut -c1-120); [ "$now" = "$said" ] || { say "$now | $(jq -c '{connected, writes, lost}' "$at/clients.json")"; said=$now; }
+    # Once it is home, its visitor sees for two minutes how it goes on.
+    ! over || { left=$((ends - 60 - $(date +%s))); sleep $((left > 120 ? 120 : left > 0 ? left : 0)); break; }; sleep 1
+  done
+  over || { say "the time is up: it is called home"; timeout 90 sudo --preserve-env=VIRTAX_API,VIRTAX_API_KEY ferry visits --home redis 2>&1 | tail -1; }
+  sleep 5; touch "$at/until"; for _ in $(seq 70); do [ "$(jq -r .over "$at/clients.json")" = true ] && break; sleep 1; done
+  end=$(cat "$at/clients.json"); visit=$(as_root ferry visits 2>&1 | sed -n 's/^  the last, //p' | head -1); came=$(jq .came "$at/gate.json")
+  good=$(jq '.over and .connected == .clients and .lost == 0 and .doubled == 0 and .writes > 0' <<< "$end"); over || good=false
+  [ "$came" != null ] || visit=
+  { [ "$came" != null ] && echo "### The server was in your browser, and is home again" || echo "### Nobody came for the server"
+    echo; echo "| | |"; echo "|---|---|"; [ -z "$visit" ] || echo "| The visit | $visit |"
+    jq -r '"| Clients that stayed connected | \(.connected) of \(.clients) |", "| Writes confirmed to them | \(.writes) |", "| Of these lost | \(.lost) |", "| The longest wait of any | \(.longest / 1000) s |"' <<< "$end"; } | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
+  sudo pkill -f "$at/cloudflared"; pkill -f try/gate.mjs
+  [ "$good" = true ] || { jq -c .why <<< "$end"; sudo journalctl -u 'ferry-visit-*' --no-pager -o cat | tail -40; fail "something was lost, or a client was cut off"; };;
+*) sed -n 2,8p "$0"; exit 2;;
+esac

@@ -1,0 +1,37 @@
+# One click: a live server on a computer of GitHub's comes into your own browser tab, while clients outside stay connected to it,
+# and goes home again. Fork the repository, start this, and open the link that the job `your link` shows. README, "Try a visit".
+# It ends by itself after about 20 minutes. Nothing is kept, and nothing of yours is needed.
+name: try
+on: workflow_dispatch
+permissions: { contents: read, actions: read }
+concurrency: { group: try, cancel-in-progress: true }
+jobs:
+  server:
+    name: the server
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - run: echo "BEGAN=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v5
+        with: { persist-credentials: false }
+      - name: make a virtax cluster with a Redis in it (about 4 minutes)
+        run: try/run.sh make
+      - name: YOUR LINK IS IN HERE
+        run: try/run.sh opens
+      - uses: actions/upload-artifact@v4
+        with: { name: link, path: /tmp/try/link, retention-days: 1 }
+      - name: the visit
+        run: try/run.sh waits
+  # What a job writes for the run's page is shown once the job has ended. So another one, which ends at once, shows the link.
+  link:
+    name: your link
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+    steps:
+      - run: |
+          for _ in $(seq 220); do
+            gh run download ${{ github.run_id }} -n link -D /tmp/link 2> /dev/null && break
+            gone=$(gh api "repos/$GH_REPO/actions/runs/${{ github.run_id }}/jobs" --jq '.jobs[] | select(.name == "the server") | .conclusion // ""' 2> /dev/null); [ -z "$gone" ] || { echo "the server was not made: see its job"; exit 1; }; sleep 5
+          done
+          link=$(cat /tmp/link/link); { echo "## [Open your live server]($link)"; echo; echo "It works once, for whoever presses the button first, and ends by itself about 20 minutes after the start."; } >> "$GITHUB_STEP_SUMMARY"; echo "$link"

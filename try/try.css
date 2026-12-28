@@ -1,0 +1,13 @@
+#clients { flex-basis: 100%; display: grid; gap: 8px; padding: 11px 14px; border: 1px solid #232b33; border-left: 3px solid #3ddc97; border-radius: 8px; background: #11161b; }
+#clients[data-good="false"] { border-left-color: #ff7b72; }
+#clients p { color: #dfe5ea; max-width: 110ch; }
+#clients dl { flex-wrap: wrap; gap: 6px 24px; }
+.start { margin: 0; min-height: 100dvh; display: grid; place-items: center; padding: 24px; box-sizing: border-box; background: #0b0e11; color: #dfe5ea; font: 17px/1.6 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; color-scheme: dark; }
+.start main { max-width: 60ch; }
+.start h1 { margin: 0 0 10px; font-size: 27px; letter-spacing: -.01em; }
+.start p { margin: 0 0 16px; }
+.start .numbers { padding: 11px 14px; border: 1px solid #232b33; border-left: 3px solid #3ddc97; border-radius: 8px; background: #11161b; font-variant-numeric: tabular-nums; }
+.start .soft { color: #8a96a3; font-size: 14px; }
+.start button { font: inherit; font-weight: 650; color: #14100a; background: #ffb454; border: 0; border-radius: 9px; padding: 11px 20px; cursor: pointer; }
+.start button:disabled { opacity: .5; cursor: default; }
+.start button:focus-visible { outline: 2px solid #dfe5ea; outline-offset: 2px; }

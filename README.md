@@ -2,7 +2,7 @@
 
 Ferry takes a running [virtax](https://virtax.dev) machine out of its cluster, while it runs: as a link, by a move to another cluster, or on a visit to a browser tab.
 
-**[Try it now: a running server, inside your browser](https://iftikar0016.github.io/ferry/).** It is a small made-up web shop: its own program picks the customers. It ran on a server until Ferry took a copy, and in your tab it goes on: its badge, drawn at random when it started and kept only in memory, is still `amber-gull-548`. Buy something, look around in its shell, or break it: it is yours alone.
+**[Try it now: a running server, inside your browser](https://iftikar0016.github.io/ferry/).** It is a small made-up web shop: its own program picks the customers. It ran on a server until Ferry took a copy, and in your tab it goes on: its badge, drawn at random when it started and kept only in memory, is still `amber-gull-548`. Buy something, look around in its shell, or break it: it is yours alone. That is a copy. To have a live server itself visit your tab takes [three steps](#try-a-visit-yourself-in-three-steps).
 
 - **A link** (`ferry push`): a copy of the machine goes on wherever the link is opened. In a browser that is right there in the tab, with nothing to install and no server behind it. In another virtax cluster it is at full speed.
 - **A move** (`ferry move`): the machine itself goes to another cluster. It keeps its address, and whoever is connected to it stays connected ([how](#moving-a-machine-to-another-cluster)).
@@ -22,7 +22,7 @@ No program starts again. A counter counts on, a database keeps its clients, an o
 
 ## Contents
 
-- **Start:** [What is new](#what-is-new) · [Which virtax](#which-virtax) · [Try it on your own cluster](#try-it-on-your-own-cluster)
+- **Start:** [Try a visit yourself](#try-a-visit-yourself-in-three-steps) · [What is new](#what-is-new) · [Which virtax](#which-virtax) · [Try it on your own cluster](#try-it-on-your-own-cluster)
 - **Use:** [A move](#moving-a-machine-to-another-cluster) · [A visit](#a-visit-to-a-browser-tab) · [A link gives everything away](#a-link-gives-everything-away) · [What it cannot do](#what-it-cannot-do) · [Starting early](#starting-early-in-a-cluster)
 - **Proof:** [What was measured](#what-was-measured): [the final test](#final-measured), [links](#links-measured), [in a tab](#tab-measured), [moves](#moving-measured), [visits](#visit-measured), [programs nobody changed](#programs-measured), [one hour](#hours-measured), [power cuts](#power-measured), [more than one worker](#workers-measured) · [Safety rules, broken on purpose](#its-safety-rules-broken-on-purpose)
 - **Inside:** [How it works](#how-it-works) · [What we found in virtax](#what-we-found-in-virtax) · [Earlier work](#earlier-work) · [Build it](#build-it) · [Licences](#licences)
@@ -44,6 +44,21 @@ No program starts again. A counter counts on, a database keeps its clients, an o
 - **A running machine leaves its virtax cluster.** virtax moves machines between the workers of one cluster. As far as we know, no running machine had left one before.
 - **A real server goes on in a browser tab.** Others start a system in a browser, or take up again what had run in one ([earlier work](#earlier-work)). This is an ordinary virtual machine that was running on a server a moment ago, in the middle of its work.
 - **It starts before it has all arrived.** While a machine is pushed, a copy of it is tried out, to learn what a visitor needs first. A browser then fetches 3 to 12 MB to open a shell, out of up to 520. In another cluster, `ferry land --early` lets a machine run after its disks are there, while its memory still comes.
+
+## Try a visit yourself, in three steps
+
+A live server comes from a computer of GitHub's into your own browser tab, while clients outside stay connected to it. Then it goes home. You need a GitHub account and nothing else.
+
+1. **[Fork this repository](https://github.com/iftikar0016/ferry/fork).** In your fork open *Actions*, and allow workflows with the green button.
+2. **Choose *try* on the left, then *Run workflow*.** After about five minutes the page of that run shows a link, under *your link*.
+3. **Open the link and press the button.** The server comes into your tab. *Send it home* takes it back, and so does closing the tab.
+
+The page shows how many clients are connected, how many of their writes were confirmed, and how many are lost: that has to stay 0. Type `redis-cli monitor` in the shell there, and you see each write arrive in your browser.
+
+- **What it is:** Redis as it comes from its own image, in a virtax 0.1.24 machine. Eight clients on the same computer, but outside of virtax, each count over one connection ([`try`](try)). Redis answers each write with the new count, so a lost one shows at once.
+- **The link works once,** for whoever presses the button first, because others can read the log of a public run. If somebody is faster than you, start the workflow again.
+- **It ends by itself** about 20 minutes after the start, and calls the server home before that. Nothing is kept.
+- **The way to you** is a [Quick Tunnel](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/) of Cloudflare's, as nobody can reach GitHub's computers from outside. Cloudflare sees your address, the page and those numbers. The server itself, with its memory and its disk, goes through it encrypted, and the key is behind the `#` of the link, which your browser sends to nobody. But the key is in the run's public log too, and the page comes through Cloudflare. So you trust Cloudflare not to read the one or change the other. There is nothing in this server but the counting.
 
 ## Which virtax
 

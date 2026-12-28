@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>A live server waits for you</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/try.css">
+<body class="start">
+<main>
+  <h1>A live server waits for you</h1>
+  <p>A Redis server runs in a virtax machine on a computer of GitHub's. Clients outside write to it all the time.</p>
+  <p class="numbers" id="numbers" role="status">Asking how they are…</p>
+  <p>Press the button, and the server itself comes into this tab. It is not a copy: from then on your browser does the clients' writes. They stay connected and do not know. Send it home whenever you like, or close the tab.</p>
+  <p><button id="take" type="button">Take the server into this tab</button></p>
+  <p class="soft" id="note">This works once, for whoever presses first. If you leave or load the page anew after that, the server goes home. It needs Chrome or Edge 112, Firefox 121, Safari 18.2, or newer.</p>
+</main>
+<noscript><p>This page runs a whole machine, and needs JavaScript for it.</p></noscript>
+<script type="module" src="/start.js"></script>
+</body>
+</html>
