@@ -424,16 +424,15 @@ fn keep_way(record: &Record) {
     let (Some(port), Some(address)) = (&record.port_here, record.address) else { return };
     let passage = Passage::of_move(record.number).unwrap_or_default();
     let led = || -> Result<()> {
-        if !line.has_way() {
+        let anew = !line.has_way();
+        if anew {
             line.lead(port, address)?;
             line.forward(true)?;
             if record.old {
                 line.is_gone(true)?;
             }
-            // Its programs have to come before these.
-            passage.iter().for_each(|passage| passage.served().leave());
         }
-        passage.map_or(Ok(()), |passage| passage.ways(Some(record)))
+        passage.map_or(Ok(()), |passage| passage.ways(Some(record), anew))
     };
     if let Err(error) = led() {
         eprintln!("ferry: the machine's packets have no way here yet: {error:#}");

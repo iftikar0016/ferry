@@ -188,7 +188,7 @@ impl Passage {
     pub fn opens(&mut self) -> Result<()> {
         let done = (|| {
             self.lays()?;
-            self.ways(None)?;
+            self.ways(None, false)?;
             let asks = Asks::Opens { version: VERSION, name: self.name.clone(), machine: self.address.context("the machine has no address")?, doors: self.doors.clone() };
             match self.asks_long(&asks)? {
                 Says::Done => {}
@@ -206,29 +206,29 @@ impl Passage {
     }
 
     /// Has the machine's packets go by the front as they have to at this moment, whatever was there before. `record` is the move
-    /// that `by` names, if there is one.
-    pub fn ways(&self, record: Option<&Record>) -> Result<()> {
+    /// that `by` names, if there is one, and `anew` says that its own programs have just been put there.
+    pub fn ways(&self, record: Option<&Record>, anew: bool) -> Result<()> {
         let _alone = alone("ways")?;
         let (served, machine, address) = (self.served(), self.machine.as_deref(), self.address);
         let (Some(machine), Some(address)) = (machine, address) else { return Ok(()) };
         if !served.is_laid() {
             self.lays()?;
         }
-        let line = record.map(Record::line);
+        let (line, is_new) = (record.map(Record::line), record.is_some_and(|record| !record.old));
+        let mut anew = anew && is_new;
         if let Some(line) = &line
             && line.is_laid()
             && !line.has_relay()
         {
             line.lay_relay()?;
-            served.leave();
+            anew |= is_new;
         }
         let port = match record.and_then(|record| record.port_here.clone()) {
             Some(port) => port,
             None => port_of(machine, &self.card)?,
         };
-        // The programs of a move at this server come after these in the machine's way out, so they have to be there first.
-        let is_new = record.is_some_and(|record| !record.old);
-        if !served.has_way() || !served.is_at(&port) {
+        // At the new server these have to come before the move's own in the machine's way out, and so after them to their places.
+        if anew || !served.has_way() || !served.is_at(&port) {
             served.lead(&port, address, line.as_ref().filter(|_| is_new))?;
         }
         if let Some(record) = record.filter(|record| record.old && matches!(record.step, Step::Gone | Step::Runs)) {
@@ -313,7 +313,7 @@ pub fn keeps(id: u32) -> Result<()> {
         let has_come = record.as_ref().is_none_or(|record| record.old || matches!(record.step, Step::Runs));
         if !passage.gone && !moves && has_come {
             let line_is_led = record.as_ref().is_none_or(|record| record.old || record.line().has_way());
-            if line_is_led && let Err(error) = passage.ways(record.as_ref()) {
+            if line_is_led && let Err(error) = passage.ways(record.as_ref(), false) {
                 eprintln!("ferry: {} has no way by the front here yet: {error:#}", passage.name);
             }
         }

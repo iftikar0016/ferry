@@ -253,19 +253,21 @@ impl Served {
         number_of(&self.device()).is_ok() && number_of(&self.tunnel()).is_ok()
     }
 
-    /// Puts the programs at the machine's `port`. What comes by the `relay` of a move, if there is one, counts as from the front.
+    /// Puts the programs at the machine's `port`, before all others there. What comes by the `relay` of a move, if there is one,
+    /// counts as from the front. Programs that are there already are replaced, and what they knew is kept.
     ///
     /// # Errors
     ///
     /// When the kernel is older than 6.6, or there is no such port.
     pub fn lead(&self, port: &str, machine: Ipv4Addr, relay: Option<&Line>) -> Result<()> {
-        let pins = self.pins();
+        let (pins, known) = (self.pins(), self.known().unwrap_or_default());
         let _ = std::fs::remove_dir_all(&pins);
         std::fs::create_dir(&pins).with_context(|| format!("cannot make {}", pins.display()))?;
         let mut programs = Ebpf::load(PROGRAMS).context("the kernel does not take the packet programs")?;
         let here = Here { front: number_of(&self.tunnel())?, port: number_of(port)?, address: machine.octets(), after: 0 };
         Array::<_, Here>::try_from(programs.map_mut("served").context("no map called served")?)?.set(0, here, 0)?;
         programs.map("fronted").context("no map called fronted")?.pin(pins.join("fronted"))?;
+        self.learns(&known)?;
         hung(&mut programs, "served_out", port, TcAttachType::Ingress, &pins.join("served_out"))?;
         hung(&mut programs, "served_in", port, TcAttachType::Egress, &pins.join("served_in"))?;
         if let Some(line) = relay {
@@ -288,11 +290,6 @@ impl Served {
     pub fn is_at(&self, port: &str) -> bool {
         let led = pinned(&self.pins(), "served", Map::Array, |map| Ok(Array::<_, Here>::try_from(map)?.get(&0, 0)?.port));
         matches!((led, number_of(port)), (Ok(led), Ok(is)) if led == is)
-    }
-
-    /// Takes the programs away, and leaves the line itself.
-    pub fn leave(&self) {
-        let _ = std::fs::remove_dir_all(self.pins());
     }
 
     /// Whether what comes by the front goes after the machine, over the relay of its move, and nothing goes back from here.

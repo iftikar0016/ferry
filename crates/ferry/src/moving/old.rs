@@ -250,7 +250,7 @@ async fn moves(record: &mut Record, client: &Client) -> Result<()> {
         record.address = Some(address);
         record.keep()?;
         if let Some(passage) = &passage {
-            passage.ways(Some(record))?;
+            passage.ways(Some(record), false)?;
         }
         let carriers = Carriers::open(record)?;
         trial::at("old-offered", &record.line());

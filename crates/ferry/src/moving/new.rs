@@ -322,7 +322,7 @@ async fn receive(
         let mut passage = Passage::of_move(record.number)?;
         if let Some(passage) = &mut passage {
             passage.change(|one| (one.machine, one.card, one.address) = (record.machine.clone(), offer.card.clone(), Some(offer.address)))?;
-            passage.ways(Some(record))?;
+            passage.ways(Some(record), false)?;
             // It says there that the machine is here, once it is.
             passage.installs()?;
         }
