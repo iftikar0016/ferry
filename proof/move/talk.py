@@ -18,7 +18,7 @@ if sys.argv[1]=='serve':
         i=0
         try:
             while True:
-                c.sendall(struct.pack('!Q',i)*8192); i+=1; time.sleep(.004)
+                c.sendall(struct.pack('!Q',i)*8192); i+=1; time.sleep(float(os.environ.get('PACE','.004')))
         except Exception: pass
     def out():   # a connection the machine opened itself
         while True:   # until somebody listens there
