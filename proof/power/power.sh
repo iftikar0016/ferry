@@ -34,15 +34,17 @@ n=0; for how in "$@"; do
     ssh -q -N -i "$key" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ExitOnForwardFailure=yes -L 7602:127.0.0.1:7602 "me@$address" & line=$!
     link=$(ferry_ visit shop 2> "$vm/visit"); [ -n "$link" ] || not "no link: $(tail -2 "$vm/visit")"
     (timeout 200 node "$root/tab/test/visit.mjs" chrome "$link" 999 called > "$vm/tab" 2>&1) & tab=$!
-    for _ in $(seq 1200); do ferry_ visits 2> /dev/null | grep -q 'and was held still' && break; sleep .1; done; left=$(date +%s.%N)
-    since() { awk -v from="$left" -v n=$n '$1 == n && $4 > from' "$notes" | wc -l; }
-    case $how in away) for _ in $(seq 60); do [ "$(since)" -ge 50 ] && break; sleep 1; done; sleep $((RANDOM % 18)).$((RANDOM % 10));; home) sleep 6; ferry_ visits --home shop > /dev/null 2>&1; sleep .$((RANDOM % 9 + 1));;
+    for _ in $(seq 1200); do ferry_ visits 2> /dev/null | grep -q 'and was held still' && { left=$(date +%s.%N); break; }; sleep .1; done
+    # Without a visit this is a power cut like any other, and no row of it is one from the tab.
+    [ -n "$left" ] || { not "IT NEVER LEFT: this cut says nothing of visits"; tail -5 "$vm/tab" | cut -c1-300; }
+    since() { [ -n "$left" ] || { echo 0; return; }; awk -v from="$left" -v n=$n '$1 == n && $4 > from' "$notes" | wc -l; }
+    [ -z "$left" ] || case $how in away) for _ in $(seq 60); do [ "$(since)" -ge 50 ] && break; sleep 1; done; sleep $((RANDOM % 18)).$((RANDOM % 10));; home) sleep 6; ferry_ visits --home shop > /dev/null 2>&1; sleep .$((RANDOM % 9 + 1));;
       came) sleep 6; ferry_ visits --home shop > /dev/null 2>&1; for _ in $(seq 100); do ferry_ visits | grep -qE 'runs here again|^No machine' && break; done;; esac
   fi
   [ $how = left ] || steps=$(on "sudo journalctl -u 'ferry-visit-*' --no-pager -o cat --since -90s | grep -E 'round [0-9]+ came|safe|has all' | tail -5"); was=$(ferry_ visits 2> /dev/null | head -1 | cut -c1-90); at=$(date +%s.%N); cut_power; kill $writes $also 2> /dev/null; kill ${line:-} ${tab:-} 2> /dev/null; pkill -9 chrome; wait $writes $also; rows=$(($(wc -l < "$notes") - before))
   inside=$([ -n "$left" ] && awk -v from="$left" -v n=$n '$1 == n && $4 > from' "$notes" | wc -l || echo 0)
   power_on || { echo "WRONG | $how | the server does not start"; exit 1; }; up=$(date +%s)
-  wait_for 240 is running || not "the machine is $(phase)"; wait_for 180 answers || not "Postgres does not answer"; took=$(($(date +%s) - up)); wait_for 60 none_away || not "the visit is not over"
+  wait_for 240 is running || not "the machine is $(phase)"; wait_for 180 answers || not "Postgres does not answer"; took=$(($(date +%s) - up)); wait_for 60 none_away || { not "the visit is not over"; [ -n "$left" ] || ferry_ visits --home shop > /dev/null 2>&1; }
   # When it was home: ferry's own note of it, or when it wrote down for good that it is, right before the machine ran on.
   home=; case $how in home|came) home=$(on "sudo sh -c 'f=\$(ls -t /var/lib/ferry/visits/*.json | head -1); cat \$f; stat -c %.3Y \$f'" | jq -rs '. as [$v, $at] | if ($v.step | ascii_downcase) == "home" or ($v.step | ascii_downcase) == "over" then ([$v.measured.times[]? | select(.[0] == "home") | .[1]][0] // $at) else empty end'); esac
   said=$(python3 rows.py check $address "$port" "$notes" "$left" "$home"); [ $? != 1 ] || not "rows are lost"

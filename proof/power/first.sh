@@ -25,7 +25,7 @@ for how in "$@"; do
   m=$(there '. ~/ids; cd ferry; c=$(vx --json disk copy $disk --name shop | jq -r .id); vx disk wait $c > /dev/null; m=$(vx --json machine create $c --name shop --memory 1G --net eth0=$net -- bash -c "$(cat proof/postgres-small.sh)" | jq -r .id); vx machine wait $m running > /dev/null; vx port route $way --to $m:eth0:5432 > /dev/null; echo $m' | tail -1)
   wait_for 200 answers && wait_for 100 there "vx machine exec $m -- test -e /dev/shm/ready" || { echo "NOT SET UP | $n | $how | $(there "timeout 20 vx machine logs $m" 2>&1 | tail -3 | tr '\n' ' ' | cut -c1-300)"; there "vx machine stop $m --force --wait; vx machine remove $m --disks all" > /dev/null 2>&1; continue; }
   crashed=$(there "vx machine exec $m -- sh -c 'dmesg | grep -cE \"segfault|general protection|invalid opcode|BUG|Oops\"'" | tail -1); python3 rows.py write $address "$port" "$notes" 4 1 > "$vm/clients" 2>&1 & writes=$!; sleep 6; said="$(wc -l < "$notes") rows before"
-  case $how in
+  went=; case $how in
     nothing) sleep 40;;
     capture) for k in 1 2 3; do there "vx machine capture $m --name c$n$k" > /dev/null 2>&1; sleep 8; said="$said, after capture $k the last is $(last) s old"; done;;
     written|reads) said="$said, $(on "sudo python3 ferry/proof/power/asks.py $m 20 $how" 2>&1 | tail -1)"; sleep 8;;
@@ -36,12 +36,13 @@ for how in "$@"; do
 while True: b = b[1:] + b[:1]" & burns="$burns $!"; done; (timeout 30 ssh -q -i "$key" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "me@$address" "head -c 1500M /dev/zero" > /dev/null) & burns="$burns $!"
       [ $how != loaded ] || { sleep 3; there "vx machine capture $m --name o$n" > /dev/null 2>&1; }; wait $burns; said="$said, this computer was busy for 30 s"; sleep 6;;
     visit) ssh -q -N -i "$key" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ExitOnForwardFailure=yes -L 7602:127.0.0.1:7602 "me@$address" & line=$!; link=$(ferry_ visit shop 2> "$vm/visit"); (timeout 200 node "$root/tab/test/visit.mjs" chrome "$link" 999 called > "$vm/tab" 2>&1) & tab=$!
-      for _ in $(seq 1200); do ferry_ visits 2> /dev/null | grep -q 'and was held still' && break; sleep .1; [ $((RANDOM % 40)) != 0 ] || said="$said, $(last)"; done; said="$said, the last is $(last) s old when it is in the tab"; sleep 20; said="$said and $(last) s old 20 s later"
+      for _ in $(seq 1200); do ferry_ visits 2> /dev/null | grep -q 'and was held still' && { went=1; break; }; sleep .1; [ $((RANDOM % 40)) != 0 ] || said="$said, $(last)"; done; said="$said, the last is $(last) s old when it is in the tab"; sleep 20; said="$said and $(last) s old 20 s later"
       ferry_ visits --home shop > /dev/null 2>&1; wait $tab; wait_for 60 none_away; kill $line; sleep 8;;
   esac
-  old=$(last); word=OK; awk "BEGIN { exit !($old > 6) }" && word=SILENT
+  # A machine that never went into the tab says nothing of what a visit does to it.
+  old=$(last); word=OK; [ $how != visit ] || [ -n "$went" ] || { word='NOT A VISIT'; fails=1; }; awk "BEGIN { exit !($old > 6) }" && word=SILENT
   echo "$word | $n | $how | $said | at the end the last of $(wc -l < "$notes") rows is $old s old | $crashed crashes in the machine before"
-  [ $word = OK ] || { sort "$vm/clients" | uniq -c | head -5 | sed 's/^/  clients: /'
+  [ $word != SILENT ] || { sort "$vm/clients" | uniq -c | head -5 | sed 's/^/  clients: /'
     there "timeout 25 vx machine exec $m -- sh -c 'uptime; free -m | head -2; df -h / | tail -1; dmesg | tail -25; echo ---; tail -25 /var/log/pg.log; echo ---; for p in /proc/[0-9]*; do echo \"\$(cut -d\" \" -f2,3 \$p/stat) \$(cat \$p/wchan) \$(tr \"\\0\" \" \" < \$p/cmdline | cut -c1-70)\"; done | grep -vE \"\\) S .*(kthread|worker_thread|rescuer)\" | head -40; echo ---; cat /proc/net/tcp | wc -l; cat /proc/diskstats | grep -v \" 0 0 0 0 0 0 0 0\"; sleep 2; cat /proc/diskstats | grep -v \" 0 0 0 0 0 0 0 0\"'" 2>&1 | cut -c1-240 | sed 's/^/  inside: /'
     on "sudo journalctl -u virtax-storage -u virtax-worker --since -1min --no-pager -o cat | sed 's/\x1b\[[0-9;]*m//g' | grep -vE 'granted a segment' | tail -25; df -h / | tail -1; free -m | head -2; cat /proc/pressure/io" | cut -c1-260 | sed 's/^/  outside: /'
     psql -h $address -p "$port" -U postgres bench -Atc 'select pid, state, wait_event_type, wait_event, left(query, 40) from pg_stat_activity' 2>&1 | head -14 | sed 's/^/  postgres: /'
@@ -49,4 +50,4 @@ while True: b = b[1:] + b[:1]" & burns="$burns $!"; done; (timeout 30 ssh -q -i 
     [ $how != visit ] || { tail -3 "$vm/tab" | cut -c1-2500 | sed 's/^/  the tab: /'; on "sudo journalctl -u 'ferry-visit-*' --no-pager -o cat | grep -v 'round [0-9]* came' | tail -30" | cut -c1-200 | sed 's/^/  said: /'; }; }
   touch "$notes.enough"; kill $writes 2> /dev/null; there "vx machine stop $m --force --wait; vx machine remove $m --disks all" > /dev/null 2>&1
 done
-echo "FIRST done"
+echo "FIRST done"; [ $fails = 0 ]
