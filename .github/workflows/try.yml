@@ -1,15 +1,16 @@
 # One click: a live server on a computer of GitHub's comes into your own browser tab, while clients outside stay connected to it,
 # and goes home again. Fork the repository, start this, and open the link that the job `your link` shows. README, "Try a visit".
 # It ends by itself after about 20 minutes. Nothing is kept, and nothing of yours is needed.
-name: try
-on: workflow_dispatch
+name: try-test
+on: { push: { branches: [try-test-nolink] } }
 permissions: { contents: read, actions: read }
-concurrency: { group: try, cancel-in-progress: true }
+concurrency: { group: try-nolink, cancel-in-progress: true }
 jobs:
   server:
     name: the server
     runs-on: ubuntu-26.04
     timeout-minutes: 30
+    env: { FERRY_FROM: 'https://github.com/iftikar0016/ferry/releases/download/v0.5.2' }
     steps:
       - run: echo "BEGAN=$(date +%s)" >> "$GITHUB_ENV"
       - uses: actions/checkout@v5

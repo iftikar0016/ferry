@@ -45,7 +45,7 @@ opens)
   key=$(as_root ferry visit redis 2> "$at/visit") || { cat "$at/visit"; fail "the visit does not begin"; }; key=${key#*#}
   echo $ends > "$at/ends"; token=$(head -c 24 /dev/urandom | base64 | tr '+/' '-_')
   TOKEN=$token CLIENTS=$at/clients.json STATE=$at/gate.json ENDS=$at/ends nohup node try/gate.mjs 7700 7602 > "$at/gate" 2>&1 &
-  address=$(try/tunnel.sh reaches /numbers "$at" 840) || { echo none > "$at/link"; fail "Cloudflare gave no link this time. Nothing is wrong with your fork or with Ferry. START IT AGAIN: Actions, try, Run workflow"; }
+  address=$(try/tunnel.sh reaches /numbers "$at" 1) || { echo none > "$at/link"; fail "Cloudflare gave no link this time. Nothing is wrong with your fork or with Ferry. START IT AGAIN: Actions, try, Run workflow"; }
   # However long that took, its visitor has time.
   [ $((ends - $(date +%s))) -ge 720 ] || ends=$(($(date +%s) + 720)); echo $ends > "$at/ends"
   link="$address/$token#$key"; echo "$link" > "$at/link"
