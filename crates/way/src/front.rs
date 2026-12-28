@@ -6,8 +6,10 @@
 //! encrypted line for each such server, and in it a tunnel. As with a move, all of it goes on when ferry ends or is killed.
 
 use std::collections::HashSet;
+use std::io::Write as _;
 use std::net::{Ipv4Addr, SocketAddr};
 use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
 
 use anyhow::{Context as _, Result, ensure};
 use aya::maps::{Array, HashMap, Map, MapData};
@@ -164,7 +166,7 @@ impl Front {
     ///
     /// When the port is taken, or the kernel is older than 6.6.
     pub fn lay(&self, own: [u8; 32], port: u16, card: &str, address: Ipv4Addr) -> Result<()> {
-        self.take_away();
+        self.gone();
         laid(&self.device(), own, port, "", None)?;
         tunnel_laid(&self.tunnel(), &["external"])?;
         let pins = self.pins();
@@ -205,6 +207,32 @@ impl Front {
         known.map_or_else(|_| Default::default(), |known| known.peers.iter().filter_map(|(key, peer)| Some((key.as_array(), peer.endpoint?))).collect())
     }
 
+    /// Has the front's own system say nothing at these doors of `address`. Nothing comes there as long as the programs are at their
+    /// places. When they are not, as while this server starts, its system would answer a client that nobody listens here, and
+    /// the client would end a connection that is whole.
+    ///
+    /// # Errors
+    ///
+    /// When there is no program nft here.
+    pub fn is_silent_at(&self, address: Ipv4Addr, doors: &[Door]) -> Result<()> {
+        let table = format!("table ip ferry_front_{:08x}", self.0);
+        let of = |protocol: u8, name: &str| {
+            let ports: Vec<_> = doors.iter().filter(|door| door.protocol == protocol).map(|door| door.outer.to_string()).collect();
+            if ports.is_empty() { String::new() } else { format!("ip daddr {address} {name} dport {{ {} }} drop\n", ports.join(", ")) }
+        };
+        // Said in one go, so that there is no moment without it.
+        let rules = format!(
+            "{table}\ndelete {table}\n{table} {{\nchain in {{\ntype filter hook prerouting priority -350; policy accept;\n{}{}}}\n}}\n",
+            of(TCP, "tcp"),
+            of(UDP, "udp")
+        );
+        let mut nft = Command::new("nft").args(["-f", "-"]).stdin(Stdio::piped()).stderr(Stdio::piped()).spawn().context("the program nft does not start")?;
+        nft.stdin.take().context("nft takes nothing")?.write_all(rules.as_bytes())?;
+        let done = nft.wait_with_output()?;
+        ensure!(done.status.success(), "nft: {}", String::from_utf8_lossy(&done.stderr).trim());
+        Ok(())
+    }
+
     /// Has the programs know these machines and no others, with their ports. A machine that has moved is sent its packets to its
     /// new server from the very next one on.
     ///
@@ -228,11 +256,17 @@ impl Front {
         }).collect())
     }
 
-    pub fn take_away(&self) {
+    /// Takes the line and the programs away, to lay them anew.
+    fn gone(&self) {
         let _ = std::fs::remove_dir_all(self.pins());
         for device in [self.tunnel(), self.device()] {
             let _ = ip(&["link", "del", "dev", &device]);
         }
+    }
+
+    pub fn take_away(&self) {
+        self.gone();
+        let _ = Command::new("nft").args(["delete", "table", "ip", &format!("ferry_front_{:08x}", self.0)]).output();
     }
 }
 

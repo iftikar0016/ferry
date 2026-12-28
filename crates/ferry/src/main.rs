@@ -129,7 +129,7 @@ fn main() -> ExitCode {
             None => ExitCode::FAILURE,
         };
     }
-    if let Some(which) = first.as_ref().and_then(|first| first.to_str()).filter(|first| [fronting::STANDS, fronting::KEEPS].contains(first)) {
+    if let Some(which) = first.as_ref().and_then(|first| first.to_str()).filter(|first| [fronting::STANDS, fronting::KEEPS, fronting::SILENT].contains(first)) {
         let number = std::env::args().nth(2).and_then(|number| number.parse().ok());
         return match number.map(|number| fronting::service(which, number)) {
             Some(Ok(())) => ExitCode::SUCCESS,

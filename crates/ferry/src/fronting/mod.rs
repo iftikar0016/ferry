@@ -28,6 +28,8 @@ use stand::Stand;
 /// The arguments that make ferry the service of a front, and of a server with a machine behind one.
 pub const STANDS: &str = "__front";
 pub const KEEPS: &str = "__behind";
+/// And the one that has a front say nothing itself while it starts.
+pub const SILENT: &str = "__silent";
 
 /// Where all of this is written down.
 const FRONTS: &str = "/var/lib/ferry/fronts";
@@ -216,8 +218,16 @@ pub fn front(args: Front) -> Result<()> {
     };
     let invitation = stand.invites()?;
     stand.keep()?;
-    let unit = stand.unit();
-    installed(&unit, "ferry front", &[STANDS, &stand.number.to_string()], "")?;
+    let (unit, number) = (stand::UNIT, stand.number.to_string());
+    // As a firewall is started: before the network is, and waited for.
+    let silent = format!(
+        "[Unit]\nDescription=ferry front, silent until it stands\nDefaultDependencies=no\nRequiresMountsFor={} /usr/local/bin\nBefore=network-pre.target shutdown.target\nWants=network-pre.target\nConflicts=shutdown.target\n\n\
+         [Service]\nType=oneshot\nRemainAfterExit=yes\nExecStart={} {SILENT} {number}\n\n[Install]\nWantedBy=sysinit.target\n",
+        folder().display(),
+        std::env::current_exe()?.display()
+    );
+    enabled(stand::SILENT, &silent)?;
+    installed(unit, "ferry front", &[STANDS, &number], "")?;
     // Nobody is told of an invitation that nobody waits behind.
     let since = Instant::now();
     while !stand::is_there(stand.number) {
@@ -306,6 +316,10 @@ fn installed(unit: &str, what: &str, does: &[&str], after: &str) -> Result<()> {
         program.display(),
         does.join(" ")
     );
+    enabled(unit, &text)
+}
+
+fn enabled(unit: &str, text: &str) -> Result<()> {
     std::fs::write(unit_file(unit), text).context("the service is not written")?;
     systemd(&["daemon-reload"])?;
     systemd(&["enable", "--quiet", "--now", unit])
@@ -319,6 +333,9 @@ fn forgotten(unit: &str) {
 
 /// The service of a front, or of a server with a machine behind one. An error ends it, and it is started again.
 pub fn service(which: &str, number: u32) -> Result<()> {
+    if which == SILENT {
+        return stand::is_silent(number);
+    }
     let ended = if which == STANDS { stand::stands(number) } else { passage::keeps(number) };
     if ended.is_err() {
         std::thread::sleep(Duration::from_secs(1));

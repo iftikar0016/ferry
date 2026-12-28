@@ -11,7 +11,7 @@ use anyhow::{Context as _, Result, ensure};
 use ferry_way::{Behind, Seat, TCP, apart, fresh_key, public};
 use serde::{Deserialize, Serialize};
 
-use super::{Asks, Open, Says, VERSION, WORDS, alone, folder, forgotten, listed};
+use super::{Asks, Open, Says, VERSION, WORDS, alone, card, folder, forgotten, listed};
 use crate::moving::record::write;
 use crate::moving::wire::both;
 use crate::moving::{Invitation, LOST, random, trial};
@@ -22,6 +22,14 @@ struct Seated {
     seat: u16,
     server: [u8; 32],
     number: u32,
+    /// Where it was last heard from. A front that was started anew calls it there, and has not to wait until it is called.
+    from: Option<SocketAddr>,
+}
+
+impl Seated {
+    fn is(&self, other: &Self) -> bool {
+        (self.seat, self.server) == (other.seat, other.server)
+    }
 }
 
 /// A machine that stands behind this front, or is to.
@@ -50,6 +58,10 @@ pub struct Stand {
     machines: Vec<Machine>,
 }
 
+/// The front's service, and the one that is done before this server has a network.
+pub const UNIT: &str = "ferry-front";
+pub const SILENT: &str = "ferry-front-silent";
+
 fn file() -> PathBuf {
     folder().join("front.json")
 }
@@ -71,10 +83,6 @@ impl Stand {
         write(&file(), &serde_json::to_vec_pretty(self)?).context("the front cannot be written down")
     }
 
-    pub fn unit(&self) -> String {
-        "ferry-front".to_owned()
-    }
-
     /// A seat that nobody has, and whose number no machine has either.
     fn free(&self) -> Result<u16> {
         let taken = |seat: u16| self.seats.iter().any(|one| one.seat == seat) || self.machines.iter().any(|one| one.number == u32::from(seat));
@@ -91,7 +99,7 @@ impl Stand {
     /// Makes room for one more machine, and says what its server needs to come.
     pub fn invites(&mut self) -> Result<Invitation> {
         let (seat, server) = (self.free()?, fresh_key());
-        self.seats.push(Seated { seat, server: public(server), number: seat.into() });
+        self.seats.push(Seated { seat, server: public(server), number: seat.into(), from: None });
         self.machines.push(Machine { number: seat.into(), name: String::new(), address: Ipv4Addr::UNSPECIFIED, at: None, turn: 0, doors: Vec::new() });
         Ok(Invitation { number: seat.into(), at: self.at, new: public(self.own), old: server })
     }
@@ -136,7 +144,7 @@ impl Stand {
                 }
                 self.seats.retain(|one| one.number != number || one.seat == seat);
                 let new = self.free()?;
-                self.seats.push(Seated { seat: new, server, number });
+                self.seats.push(Seated { seat: new, server, number, from: None });
                 Ok(Says::Seat(new))
             }
             Asks::Here { turn } => {
@@ -184,6 +192,12 @@ impl Stand {
             })
         };
         self.machines.iter().filter_map(behind).collect()
+    }
+
+    /// Has this server itself say nothing at the open ports.
+    fn is_silent(&self) -> Result<()> {
+        let doors: Vec<_> = self.machines.iter().filter(|one| one.at.is_some()).flat_map(|one| one.doors.iter().map(|open| open.door())).collect();
+        ferry_way::Front(self.number).is_silent_at(self.address, &doors)
     }
 
     pub fn said(&self) -> Vec<String> {
@@ -251,15 +265,34 @@ impl Told {
             return Ok(());
         }
         let before = told.as_ref().map(|one| one.seats.clone()).unwrap_or_default();
-        for one in now.seats.iter().filter(|one| !before.contains(one)) {
-            self.front.lets(Seat(one.seat), one.server, None)?;
+        if let Err(error) = now.is_silent() {
+            // It works without, but for the moments in which it starts.
+            eprintln!("ferry: while this front starts, clients that say something then will lose their connections: {error:#}");
+        }
+        for one in now.seats.iter().filter(|one| !before.iter().any(|was| was.is(one))) {
+            self.front.lets(Seat(one.seat), one.server, one.from)?;
         }
         self.front.knows(&now.behinds())?;
-        for one in before.iter().filter(|one| !now.seats.contains(one)) {
+        for one in before.iter().filter(|one| !now.seats.iter().any(|is| is.is(one))) {
             self.front.lets_no_more(Seat(one.seat), one.server);
         }
         *told = Some(now);
         Ok(())
+    }
+
+    /// Writes down where the servers are heard from.
+    fn finds(&self) -> Result<()> {
+        let servers = self.front.servers();
+        let is_new = |one: &Seated| servers.get(&one.server).is_some_and(|from| one.from != Some(*from));
+        if !Stand::read()?.is_some_and(|stand| stand.seats.iter().any(is_new)) {
+            return Ok(());
+        }
+        changed(|stand| {
+            for one in &mut stand.seats {
+                one.from = servers.get(&one.server).copied().or(one.from);
+            }
+            Ok(())
+        })
     }
 
     /// One connection of a server, from its first word to its last.
@@ -310,14 +343,30 @@ fn listens(device: &str) -> Result<TcpListener> {
     Ok(listener)
 }
 
+/// Has this server say nothing at the open ports from now on: done when it starts, before it has a network.
+pub fn is_silent(number: u32) -> Result<()> {
+    Stand::read()?.filter(|stand| stand.number == number).map_or(Ok(()), |stand| stand.is_silent())
+}
+
 /// The front's service: does what is written down, and hears the servers.
 pub fn stands(number: u32) -> Result<()> {
-    let Some(stand) = Stand::read()?.filter(|stand| stand.number == number) else {
+    let Some(mut stand) = Stand::read()?.filter(|stand| stand.number == number) else {
         ferry_way::Front(number).take_away();
-        forgotten("ferry-front");
+        forgotten(UNIT);
+        forgotten(SILENT);
         return Ok(());
     };
     let front = ferry_way::Front(number);
+    // A cloud may give a server another address when it starts.
+    let (_, address) = card(Some(&stand.card))?;
+    if address != stand.address {
+        changed(|stand| {
+            stand.address = address;
+            Ok(())
+        })?;
+        stand.address = address;
+        front.take_away();
+    }
     // Laid anew only when it is not there: packets go through it.
     if !front.is_laid() {
         front.lay(stand.own, stand.port, &stand.card, stand.address)?;
@@ -343,6 +392,7 @@ pub fn stands(number: u32) -> Result<()> {
                 if looked.elapsed() > Duration::from_millis(200) {
                     // What somebody here has changed by a command.
                     told.tells()?;
+                    told.finds()?;
                     ensure!(front.is_laid(), "the front's lines are gone, and are laid anew");
                     looked = Instant::now();
                 }

@@ -27,6 +27,12 @@ jobs:
           cargo build --release --target x86_64-unknown-linux-musl -p ferry-way --example front; sudo modprobe -a wireguard geneve sch_plug sch_netem || true
           sudo FRONT=$PWD/target/x86_64-unknown-linux-musl/release/examples/front proof/front/model.sh 0.5 0.3 2>&1 | tee /tmp/model
           grep -q "own address" /tmp/model; grep -q "no other port is open" /tmp/model; grep -q '^chat *20 open, 0 broke' /tmp/model; grep -q '^bulk *3 open, 0 broke' /tmp/model; grep -q '^outward *1 open, 1 broke' /tmp/model
+      # The services of a front and of a server behind it, killed and robbed of their lines while clients talk; and the one that keeps a
+      # front silent until it stands has to come before the network.
+      - run: |
+          sudo env PATH="$PWD:$PATH" proof/front/alone.sh
+          sudo ./ferry front --at 192.0.2.7; for u in ferry-front ferry-front-silent; do systemd-analyze verify /etc/systemd/system/$u.service; done; systemctl show ferry-front-silent -p Before | tee /tmp/before; grep -q network-pre.target /tmp/before
+          systemctl is-active ferry-front ferry-front-silent; sudo ./ferry fronts; sudo ./ferry uninstall && { echo "it was uninstalled though this server is a front"; exit 1; } || true
       - uses: actions/upload-artifact@v4
         with: { name: ferry, path: ferry, retention-days: 3 }
   part:
