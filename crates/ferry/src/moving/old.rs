@@ -200,7 +200,7 @@ async fn moves(record: &mut Record, client: &Client) -> Result<()> {
     }
     let memory = Memory::of(&format!("virtax-{id}"))?;
     // From here on everything it writes is noted: its memory's marks begin anew, and its disks' logs with the capture.
-    let layers = Before::look()?;
+    let layers = Before::look(original.disks.iter().map(|(_, volume)| volume.as_str()))?;
     memory.written()?;
 
     let mut dock = Dock::open().await?;

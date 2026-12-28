@@ -270,7 +270,7 @@ async fn goes(visit: &mut Visit, client: &Client, hub: &Hub, socket: Socket, sec
     let original = Original::of(id.as_str()).await?;
     let memory = Memory::of(&format!("virtax-{id}"))?;
     // From here on everything it writes is noted: its memory's marks begin anew, and its disks' logs with the capture.
-    let layers = Before::look()?;
+    let layers = Before::look(original.disks.iter().map(|(_, volume)| volume.as_str()))?;
     memory.written()?;
 
     // Its disks are read from a copy that no machine has.

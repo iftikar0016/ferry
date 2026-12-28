@@ -9,9 +9,10 @@
 //!
 //! A log is made of parts. virtax removes one as soon as everything in it has been written over, and with a database that writes
 //! the same places again and again that takes seconds. So each part is opened as soon as it is there: what is open can be read
-//! to its end, also when it was removed since, however long the reading was held up.
+//! to its end, also when it was removed since, however long the reading was held up. That begins before the capture: until the
+//! copies are made of which the capture is a part, a fast server may have filled several parts.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs::{self, File};
 use std::io::ErrorKind;
 use std::os::unix::fs::FileExt as _;
@@ -59,6 +60,7 @@ struct Held {
 }
 
 impl Held {
+    /// Opens the parts of the layers from `number` on.
     fn begins(root: &Path, disk: &str, number: u128) -> Arc<Self> {
         let held = Arc::new(Self {
             root: root.to_owned(),
@@ -118,24 +120,46 @@ pub struct Follow {
     nameless: Vec<Log>,
 }
 
-/// The layers a worker had at one moment.
+/// The layers a worker had at one moment, and what came to the logs of some disks since, kept open.
 pub struct Before {
     root: PathBuf,
     names: HashSet<String>,
+    held: Mutex<HashMap<String, Arc<Held>>>,
+}
+
+impl Drop for Before {
+    fn drop(&mut self) {
+        // Of disks that nobody follows.
+        for held in self.held.get_mut().unwrap_or_else(PoisonError::into_inner).values() {
+            held.over.store(true, Ordering::Release);
+        }
+    }
 }
 
 impl Before {
-    /// Looks at them now, before a capture.
+    /// Looks at them now, before a capture after which `disks` are followed.
     ///
     /// # Errors
     ///
     /// When virtax keeps its disks in a way ferry does not know.
-    pub fn look() -> Result<Self> {
-        Self::within(Path::new(LAYERS))
+    pub fn look<'a>(disks: impl IntoIterator<Item = &'a str>) -> Result<Self> {
+        Self::within(Path::new(LAYERS), disks)
     }
 
-    fn within(root: &Path) -> Result<Self> {
-        Ok(Self { root: root.to_owned(), names: folders(root)?.into_iter().collect() })
+    fn within<'a>(root: &Path, disks: impl IntoIterator<Item = &'a str>) -> Result<Self> {
+        let names: HashSet<String> = folders(root)?.into_iter().collect();
+        let begins = |disk: &str| {
+            // The newest layer is followed only when nobody has written to it. Then it has one part at the most, and one with
+            // many is not opened for nothing.
+            let from = layers(&names, disk).pop().map_or(0, |last| {
+                let parts = fs::read_dir(root.join(escaped(&format!("{disk}.{last:x}")))).into_iter().flatten().flatten();
+                let parts = parts.filter(|entry| entry.file_name().to_str().is_some_and(|name| name.parse::<u64>().is_ok())).count();
+                last + u128::from(parts > 1)
+            });
+            (disk.to_owned(), Held::begins(root, disk, from))
+        };
+        let held = Mutex::new(disks.into_iter().map(begins).collect());
+        Ok(Self { root: root.to_owned(), names, held })
     }
 }
 
@@ -217,7 +241,19 @@ impl Follow {
         // The first that is new, or else the last that was there: nobody had written to it when the capture came.
         let number = new.first().copied().or_else(|| layers(&names, disk).pop());
         let mut nameless = Vec::new();
-        let held = number.map(|number| Held::begins(&before.root, disk, number));
+        let kept = before.held.lock().unwrap_or_else(PoisonError::into_inner).remove(disk);
+        let held = match (number, kept) {
+            (Some(number), Some(held)) => {
+                // What came before that is not needed.
+                held.has_read(number, 0);
+                Some(held)
+            }
+            (Some(number), None) => Some(Held::begins(&before.root, disk, number)),
+            (None, kept) => {
+                kept.inspect(|held| held.over.store(true, Ordering::Release));
+                None
+            }
+        };
         let log = match number {
             Some(number) => {
                 let name = format!("{disk}.{number:x}");
@@ -561,7 +597,7 @@ mod tests {
 
     /// Follows from a capture that began the layers `new`.
     fn captured(kept: &Kept, new: &[u128]) -> Follow {
-        let before = Before::within(&kept.0).unwrap();
+        let before = Before::within(&kept.0, ["dsk_a"]).unwrap();
         new.iter().for_each(|number| drop(kept.layer(*number)));
         Follow::since_the_capture("dsk_a", &before).unwrap()
     }
@@ -620,6 +656,28 @@ mod tests {
         kept.batch(2, at.div_ceil(SEGMENT) * SEGMENT + BLOCK, 13, &[Written::Bytes(0, &[1; 512])]);
         fs::remove_file(kept.layer(2).join("4")).unwrap();
         assert!(follow.more(|_| Ok(())).unwrap_err().to_string().contains("was gone before it was read"));
+    }
+
+    #[test]
+    fn a_part_that_is_removed_between_the_capture_and_the_following_is_read_all_the_same() {
+        let kept = Kept::new("between");
+        kept.layer(1);
+        kept.batch(1, BLOCK, 0, &[Written::Bytes(0, &[9; 512])]);
+        kept.batch(1, SEGMENT + BLOCK, 1, &[Written::Bytes(0, &[9; 512])]);
+        let before = Before::within(&kept.0, ["dsk_a"]).unwrap();
+        kept.layer(2);
+        // The machine fills a part and begins the next, while virtax still makes the copies.
+        kept.batch(2, BLOCK, 0, &[Written::Bytes(0, &[1; 32768])]);
+        kept.batch(2, SEGMENT + BLOCK, 1, &[Written::Bytes(32768, &[2; 32768])]);
+        let held = Arc::clone(&before.held.lock().unwrap()["dsk_a"]);
+        held.look();
+        assert!(held.files.lock().unwrap().keys().all(|which| which.0 == 2), "a layer that was written to is not opened");
+        fs::remove_file(kept.layer(2).join("0")).unwrap();
+        let mut follow = Follow::since_the_capture("dsk_a", &before).unwrap();
+        let mut disk = vec![0; 65536];
+        assert_eq!((read(&mut follow, &mut disk), disk[0], disk[65535]), (65536, 1, 2));
+        drop((before, follow));
+        assert!(held.over.load(Ordering::Acquire), "it is not looked for more once nobody follows it");
     }
 
     #[test]
@@ -737,7 +795,7 @@ mod tests {
     #[test]
     fn a_disk_kept_in_another_way_is_refused() {
         let kept = Kept::new("other");
-        let before = Before::within(&kept.0).unwrap();
+        let before = Before::within(&kept.0, ["dsk_a"]).unwrap();
         assert!(Follow::since_the_capture("dsk_a", &before).is_err());
         let folder = kept.layer(2);
         fs::write(folder.join("layer"), b"something else").unwrap();
