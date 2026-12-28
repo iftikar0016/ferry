@@ -29,9 +29,11 @@ pub use known::Known;
 static PROGRAMS: &[u8] = aya::include_bytes_aligned!(concat!(env!("OUT_DIR"), "/way.bpf.o"));
 
 const PINS: &str = "/sys/fs/bpf";
-/// The most a packet of a virtax machine has, and of the line: what is left of the internet's usual 1500 bytes.
+/// The most a packet of a virtax machine has.
 const MACHINES: &str = "1450";
-const LINES: u32 = 1420;
+/// The most a packet of the line has. It becomes 60 bytes longer on its way, or 80 with IPv6. The internet's usual 1500 would leave
+/// more, but Google's servers send no more than 1460, and what is longer would be cut in two, which not every firewall lets through.
+const LINES: u32 = 1380;
 /// How long a connection that neither end has closed is taken for open though nothing goes over it.
 const QUIET: Duration = Duration::from_secs(2 * 3600);
 /// Who has said that a connection ends, as the programs note it.
