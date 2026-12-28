@@ -243,7 +243,11 @@ pub async fn move_(args: Move) -> Result<()> {
     if let Ok(before) = Record::read(number) {
         // One that led to nothing may be used again: whether anything came by it, the new server knows.
         ensure!(before.old && before.step == Step::Stays && before.is_over(), "this was used before: say `ferry receive` on the new server again");
-        let _ = std::fs::remove_file(before.words());
+        // Its service may still be about to end, and would take the new one's file with it.
+        let _ = systemd(&["stop", &unit(number)]);
+        for left in [before.words(), before.wish()] {
+            let _ = std::fs::remove_file(left);
+        }
     }
     let record = Record {
         number,
