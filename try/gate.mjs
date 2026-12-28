@@ -1,6 +1,6 @@
 // The gate before a visit's page: it lets one browser through, the first that presses the button, and nobody after it.
 //
-//   TOKEN=... CLIENTS=FILE STATE=FILE ENDS=MILLISECONDS node gate.mjs PORT FERRY
+//   TOKEN=... CLIENTS=FILE STATE=FILE ENDS=FILE node gate.mjs PORT FERRY
 //
 // The link stands in the log of a public run, where others can read it. So it is good for one visitor: whoever presses the
 // button first gets a cookie, and everything of the visit is given out for that cookie alone. Looking at the page does not use
@@ -43,7 +43,7 @@ const USED = "This link worked once, and somebody has used it. For a server of y
 function numbers() {
   let holds = {};
   try { holds = JSON.parse(fs.readFileSync(clients)); } catch { /* They have not begun yet. */ }
-  return JSON.stringify({ ...holds, left: Math.max(0, Math.round((+ends - Date.now()) / 1000)), taken: visitor !== null });
+  return JSON.stringify({ ...holds, left: Math.max(0, Math.round(Number(fs.readFileSync(ends, "utf8")) - Date.now() / 1000)), taken: visitor !== null });
 }
 
 /** Hands on what Ferry's page and its worker ask for, and puts our part into the page. */

@@ -11,6 +11,7 @@ virtax=0.1.25 vx=b4ef6de687b9ef43fd5be8166d1b77f4efc59cdcb96f19af5be98f923cb58b1
 ferry=${FERRY_FROM:-https://github.com/iftikar0016/ferry/releases/download/v0.6.0}
 tunnel=2026.12.2 cloudflared=758796d8fdea3c095a6899865e50a7a80b99d12d63a6e0e881ac14dcb1da51c2
 clients=8 at=/tmp/try; mkdir -p "$at"; ends=$((${BEGAN:-$(date +%s)} + ${MINUTES:-20} * 60))
+[ "${1:-}" != waits ] || ends=$(cat "$at/ends")
 id() { jq -r .id; }
 as_root() { sudo --preserve-env=VIRTAX_API,VIRTAX_API_KEY "$@"; }
 say() { echo "$(date +%T) $*"; }
@@ -40,25 +41,34 @@ opens)
   # They are behind a card of their own, as somebody outside is. They end when the file `until` is there.
   sudo ip netns exec world "$(command -v node)" try/clients.mjs 198.51.100.1 "$port" $clients "$at/clients.json" "$at/until" > "$at/clients.end" 2> "$at/clients.says" &
   key=$(as_root ferry visit redis 2> "$at/visit") || { cat "$at/visit"; fail "the visit does not begin"; }; key=${key#*#}
-  token=$(head -c 24 /dev/urandom | base64 | tr '+/' '-_')
-  TOKEN=$token CLIENTS=$at/clients.json STATE=$at/gate.json ENDS=${ends}000 nohup node try/gate.mjs 7700 7602 > "$at/gate" 2>&1 &
+  echo $ends > "$at/ends"; token=$(head -c 24 /dev/urandom | base64 | tr '+/' '-_')
+  TOKEN=$token CLIENTS=$at/clients.json STATE=$at/gate.json ENDS=$at/ends nohup node try/gate.mjs 7700 7602 > "$at/gate" 2>&1 &
   fetched "https://github.com/cloudflare/cloudflared/releases/download/$tunnel/cloudflared-linux-amd64" $cloudflared "$at/cloudflared"; chmod +x "$at/cloudflared"
   command -v dig > /dev/null || { sudo apt-get update -qq; sudo apt-get install -y -qq bind9-dnsutils; } > /dev/null 2>&1
   names=$(dig +short NS trycloudflare.com | head -1); names=${names:-kevin.ns.cloudflare.com}
-  # Now and then a tunnel is not given out, or not reached. Then another is asked for.
-  for try in 1 2 3 4 5; do
-    log=$at/tunnel.$try; nohup "$at/cloudflared" tunnel --no-autoupdate --url http://127.0.0.1:7700 > "$log" 2>&1 & way=$!
-    address=; for _ in $(seq 40); do grep -aq 'Registered tunnel connection' "$log" && address=$(grep -aoE 'https://[a-z0-9-]+\.trycloudflare\.com' "$log" | head -1); [ -n "$address" ] && break; sleep 1; done
-    # Its name is a few seconds old, or not there yet for a minute. Whoever asks too soon hears that there is no such name, and a name
-    # server that others share remembers that for a minute, for everybody. So the one is asked that has the names itself.
-    [ -z "$address" ] || for _ in $(seq 50); do
-      sleep 2; name=${address#https://}; there=$(dig +short +time=3 +tries=1 A "$name" @"$names" 2> /dev/null | grep -m1 -E '^[0-9.]+$')
-      [ -n "$there" ] && [ "$(curl -s -m 8 --resolve "$name:443:$there" "$address/numbers" | jq -r '.clients // 0' 2> /dev/null)" = $clients ] && break 2
+  # A tunnel has its name at once, but Cloudflare publishes that after a few seconds or after three minutes, as it happens. Now and then
+  # one is not given out at all. So a few are opened one after the other, and the first that is reached is taken. Whoever asks for a
+  # name too soon hears that there is none, and a name server that others share remembers that for a minute, for everybody. So the
+  # one is asked that has the names itself.
+  address= opened=0 ways=() since=$(date +%s)
+  while [ -z "$address" ] && [ $(($(date +%s) - since)) -lt 360 ]; do
+    if [ $opened -lt 4 ] && [ $(($(date +%s) - since)) -ge $((opened * 30)) ]; then
+      opened=$((opened + 1)); nohup "$at/cloudflared" tunnel --no-autoupdate --url http://127.0.0.1:7700 > "$at/tunnel.$opened" 2>&1 & ways+=($!)
+    fi
+    sleep 2
+    for try in $(seq $opened); do
+      grep -aq 'Registered tunnel connection' "$at/tunnel.$try" || continue
+      name=$(grep -aoE 'https://[a-z0-9-]+\.trycloudflare\.com' "$at/tunnel.$try" | head -1); name=${name#https://}
+      there=$(dig +short +time=3 +tries=1 A "$name" @"$names" 2> /dev/null | grep -m1 -E '^[0-9.]+$') || continue
+      [ "$(curl -s -m 8 --resolve "$name:443:$there" "https://$name/numbers" | jq -r '.clients // 0' 2> /dev/null)" = $clients ] || continue
+      address=https://$name; say "tunnel $try is reached, $(($(date +%s) - since)) s after the first was opened"; break
     done
-    say "tunnel $try is not reached (${address:-no address}, ${there:-no name yet})"; tail -n 6 "$log" | cut -c1-220; kill $way; address=
   done
-  [ -n "$address" ] || fail "no tunnel was given out. Start the workflow again"
-  link="$address/$token#$key"; echo "$link" > "$at/link"; echo "$((ends))" > "$at/ends"
+  [ -n "$address" ] || { for try in $(seq $opened); do echo "tunnel $try:"; tail -n 4 "$at/tunnel.$try" | cut -c1-220; done; fail "no tunnel was reached in six minutes. Start the workflow again"; }
+  for one in "${!ways[@]}"; do [ $((one + 1)) = "$try" ] || kill "${ways[one]}" 2> /dev/null; done
+  # However long that took, its visitor has time.
+  [ $((ends - $(date +%s))) -ge 720 ] || ends=$(($(date +%s) + 720)); echo $ends > "$at/ends"
+  link="$address/$token#$key"; echo "$link" > "$at/link"
   printf '\n\n  Open this in your browser. It works once, and until %s UTC:\n\n  %s\n\n' "$(date -u -d "@$ends" +%H:%M)" "$link";;
 waits)
   . ~/virtax/env; said=
