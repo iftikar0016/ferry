@@ -213,6 +213,7 @@ The files themselves are encrypted. The key is only in the link, after the `#`, 
 - **The tab needs a browser from the last few years:** Chrome or Edge 112, Firefox 121, Safari 18.2, or newer.
 - **Its rules for what it may send to the outside come along** since 0.3.7. A link made before does not have them: `land` says so and asks, or needs `--yes`.
 - **A machine that lands from a link gets a new address.** Connections to the outside have to be made again. Those inside the machine go on. To keep them, [move it](#moving-a-machine-to-another-cluster).
+- **On a far line a visit can end by itself** when a program is first read from the disk in the tab: the machine then goes home as if the line were cut. Nothing is lost, and the next version fixes it.
 - Ferry runs as root, on the worker the machine is on.
 - Machines whose memory was made larger while they ran are refused.
 - Secrets from a cluster's secret store do not come along as entries, and `land` names them. What of them is in the machine's memory does.
