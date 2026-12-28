@@ -12,7 +12,7 @@ jobs:
     strategy: { fail-fast: false, matrix: { me: [front, old, new] } }
     name: "${{ matrix.me }}"
     runs-on: ubuntu-26.04
-    timeout-minutes: 100
+    timeout-minutes: 60
     env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}", WHAT: "${{ inputs.what }}", ME: "${{ matrix.me }}" }
     outputs: { lost: "${{ steps.ways.outputs.lost }}" }
     steps:

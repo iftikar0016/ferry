@@ -158,37 +158,44 @@
   {
    "name": "hour",
    "run": "proof/visit/hour.sh 3600",
-   "least": 20
+   "least": 20,
+   "minutes": 90
   },
   {
    "name": "new-1",
    "run": "proof/visit/new.sh 12",
-   "least": 12
+   "least": 12,
+   "minutes": 60
   },
   {
    "name": "new-2",
    "run": "proof/visit/new.sh 12",
-   "least": 12
+   "least": 12,
+   "minutes": 60
   },
   {
    "name": "new-3",
    "run": "proof/visit/new.sh 12",
-   "least": 12
+   "least": 12,
+   "minutes": 60
   },
   {
    "name": "new-4",
    "run": "proof/visit/new.sh 12",
-   "least": 12
+   "least": 12,
+   "minutes": 60
   },
   {
    "name": "new-5",
    "run": "proof/visit/new.sh 12",
-   "least": 12
+   "least": 12,
+   "minutes": 60
   },
   {
    "name": "new-6",
    "run": "proof/visit/new.sh 12",
-   "least": 12
+   "least": 12,
+   "minutes": 60
   },
   {
    "name": "before-1",
@@ -207,6 +214,11 @@
    "virtax": "0.1.24",
    "run": "proof/visit/trials.sh 1 6",
    "least": 3
+  },
+  {
+   "name": "behind-a-front",
+   "run": "proof/visit/behind-a-front.sh",
+   "least": 0
   }
  ]
 }

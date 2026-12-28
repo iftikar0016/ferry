@@ -24,7 +24,7 @@ jobs:
     strategy: { fail-fast: false, matrix: { one: "${{ fromJSON(needs.plan.outputs.all) }}" } }
     name: "${{ matrix.one.name }}"
     runs-on: ubuntu-26.04
-    timeout-minutes: 90
+    timeout-minutes: 40
     # Two of three computers here have no processor this test works on. Such a job is red, and `counted` says whether enough was tested.
     continue-on-error: true
     steps:

@@ -11,7 +11,7 @@ jobs:
   end:
     strategy: { fail-fast: false, matrix: { me: [old, new] } }
     runs-on: ubuntu-26.04
-    timeout-minutes: 130
+    timeout-minutes: 85
     env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}", WHAT: "${{ inputs.what }}" }
     outputs: { lost: "${{ steps.path.outputs.lost }}" }
     steps:
