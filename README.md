@@ -15,7 +15,7 @@ No program starts again. A counter counts on, a database keeps its clients, an o
 - **From Intel to AMD, live.** A server with a busy Postgres moved from an Intel to an AMD server over the internet: held still for 0.41 s, the middle one of five moves, and no connection broke ([measured](#moving-measured)). The machine is restarted once beforehand, to make it ready. Moving a machine with its connections is no world first: that was done [in 2007](#earlier-work).
 - **Through a browser tab into another cluster.** A live server went into a tab and straight on to another cluster: 33 trips, 14 of them between Intel and AMD, and no connection broke ([measured](#visit-measured)).
 - **22 visits in one hour, the same four clients.** They stayed connected through all of them ([measured](#hours-measured)).
-- **A test for everyone:** open the [demo](https://iftikar0016.github.io/ferry/), look at its shop, and buy nothing. After #42 Lars the next "random" customers are Ada, Ada, Jun, Kaya, Ivo, Dana and Mina, for every visitor. The shop had drawn its random numbers in advance, and they came along in its memory.
+- **A test for everyone:** open the [demo](https://iftikar0016.github.io/ferry/), look at its shop, and buy nothing. After #42 Lars the next "random" customers are Ada, Ada, Jun, Kaya, Ivo, Dana and Mina, for every visitor ([the next ones too](#the-customers), if you come to its shop later). The shop had drawn its random numbers in advance, and they came along in its memory.
 - **What was hard:** getting a running machine out of a virtax that nobody changed, our own versions of virtax's devices in the tab, and keeping connections that virtax has forgotten ([how it works](#how-it-works)).
 - **We broke 23 safety rules on purpose,** and the tests notice every one ([the list](#its-safety-rules-broken-on-purpose)).
 - **We found something in virtax:** it refuses machines that could go on ([what we found](#what-we-found-in-virtax)).
@@ -255,7 +255,11 @@ Before `ferry ready`, 120 landings in six clusters on the same kinds of computer
 
 For the film of this project it was done once more, and recorded. The demo's machine was landed by its web address on an Intel Xeon Platinum 8573C (140 MiB, 6.7 s) and pushed on from there while it ran ([run](https://github.com/iftikar0016/ferry/actions/runs/51949422111)). That push went on in a browser, with a shell open after 3.8 of 151 MiB, and in five of five other clusters: on AMD EPYC 7763 and 9V74, and on Intel Xeon 6975P-C ([run](https://github.com/iftikar0016/ferry/actions/runs/51950913844)).
 
-**The same memory, seen from inside.** The shop of the demo picks its customers at random, but Node draws random numbers in advance. In two visits to the public demo's machine, in a time-lapse, all 566 orders that were compared were the same ([`tab/test/in-node.mjs`](tab/test/in-node.mjs) opens a machine so, on any computer). So were those of the film's machine and of its copies in a tab and in five other clusters ([run](https://github.com/iftikar0016/ferry/actions/runs/51950913844)), after they had parted: 133 of 133.
+<a id="the-customers"></a>**The same memory, seen from inside.** The shop of the demo picks its customers at random, but Node draws random numbers in advance. In two visits to the public demo's machine, in a time-lapse, all 566 orders that were compared were the same ([`tab/test/in-node.mjs`](tab/test/in-node.mjs) opens a machine so, on any computer). So were those of the film's machine and of its copies in a tab and in five other clusters ([run](https://github.com/iftikar0016/ferry/actions/runs/51950913844)), after they had parted: 133 of 133.
+
+The shop's page shows its last nine orders, and a new one comes every two seconds of the machine's time. These are the customers from #42 on, unless you buy something yourself:
+
+> 42 Lars, 43 Ada, 44 Ada, 45 Jun, 46 Kaya, 47 Ivo, 48 Dana, 49 Mina, 50 Hana, 51 Otto, 52 Elif, 53 Jun, 54 Lars, 55 Kaya, 56 Hana, 57 Priya, 58 Noor, 59 Chidi, 60 Ada, 61 Otto, 62 Bram, 63 Dana, 64 Elif, 65 Ivo
 
 **Starting early in a cluster** ([`proof/early-many.sh`](proof/early-many.sh)), over a line of 150 Mbit/s. All landed whole, on AMD EPYC and Intel Xeon:
 
