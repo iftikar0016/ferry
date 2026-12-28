@@ -11,7 +11,8 @@ line() { sudo ip link add "$1" type wireguard; sudo wg set "$1" listen-port "$(j
 if [ $me = front ]; then line wgo test-old old $O/32; line wgn test-new new $N/32; else line wg0 test-$me front 10.99.0.0/24; for a in $FRONT $NEW $BACK; do sudo ip addr add $a/32 dev lo; done; fi
 if [[ $(tail -1 /tmp/meet.log) = *'ended with 0' ]]; then whole=yes; else whole=no; fi
 tell ways $whole; (cd $share && exec setsid nohup python3 -m http.server 8000 > /dev/null 2>&1 < /dev/null) &
-for who in $F $O $N; do [ "$(heard $who ways 400 2> /dev/null)" = yes ] || { echo "$who does not have all its ways, or is not reached"; whole=no; }; done
-# The others may still be asking.
-sleep 45; [ $whole = yes ] || exit 1
+# One that has not all of its ways says so for as long as the others may still ask.
+[ $whole = yes ] || { echo "NOT ALL WAYS here"; sleep 50; exit 1; }
+for who in $F $O $N; do said=; for _ in $(seq 20); do said=$(curl -fsS -m 2 "http://$who:8000/ways" 2> /dev/null) && break; sleep .5; done; [ "$said" = yes ] || { echo "$who does not have all its ways, or is not reached"; whole=no; break; }; done
+sleep 30; [ $whole = yes ] || exit 1
 for w in line-old line-new move; do case $me/$w in old/line-new|new/line-old|front/move) ;; *) way $w;; esac; done; ping -c 10 -i .2 $F | tail -1; ping -c 10 -i .2 $N | tail -1

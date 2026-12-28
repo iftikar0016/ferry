@@ -21,9 +21,19 @@ jobs:
     if: needs.third.outputs.lost == 'yes'
     uses: ./.github/workflows/front-three.yml
     with: { what: "${{ inputs.what }}", try: 4 }
-  found:
-    needs: [first, second, third, fourth]
+  fifth:
+    needs: fourth
     if: needs.fourth.outputs.lost == 'yes'
+    uses: ./.github/workflows/front-three.yml
+    with: { what: "${{ inputs.what }}", try: 5 }
+  sixth:
+    needs: fifth
+    if: needs.fifth.outputs.lost == 'yes'
+    uses: ./.github/workflows/front-three.yml
+    with: { what: "${{ inputs.what }}", try: 6 }
+  found:
+    needs: [first, second, third, fourth, fifth, sixth]
+    if: needs.sixth.outputs.lost == 'yes'
     runs-on: ubuntu-26.04
     steps:
-      - run: echo "four times three computers did not find their ways to each other, so this part was not tested"; exit 1
+      - run: echo "six times three computers did not find their ways to each other, so this part was not tested"; exit 1
