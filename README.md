@@ -47,7 +47,9 @@ No program starts again. A counter counts on, a database keeps its clients, an o
 
 ## Which virtax
 
-**Ferry 0.5.1 is tested with virtax 0.1.24.** Use that version if you can. Ferry works beside virtax and relies on parts of it that nobody promised to keep, so another version may not fit: Ferry 0.5.0 does not work with virtax 0.1.24. [A test](https://github.com/iftikar0016/ferry/actions/workflows/daily.yml) tries the newest virtax every day; when it is red, stay with 0.1.24.
+**Ferry 0.5.1 is tested with virtax 0.1.24,** with everything we have ([the final test](#final-measured)). Use that version if you can. Ferry works beside virtax and relies on parts of it that nobody promised to keep, so another version may not fit: Ferry 0.5.0 does not work with virtax 0.1.24.
+
+virtax 0.1.25 came out while that test ran. On it only our small daily test has run so far, and it was green ([run](https://github.com/iftikar0016/ferry/actions/runs/52260093245)): a push and landings, a landing that began early, 12 visits and a move. [That test](https://github.com/iftikar0016/ferry/actions/workflows/daily.yml) tries the newest virtax every day; when it is red, stay with 0.1.24.
 
 To install exactly this version, take the installer of 0.1.24 and name the version in your `cluster.toml` as well:
 
