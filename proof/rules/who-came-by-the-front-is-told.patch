@@ -1,0 +1,15 @@
+Rule: The new server is told which connections came by the front.
+Broken: it is told of none
+Noticed by: front
+
+--- a/crates/ferry/src/moving/old.rs
++++ b/crates/ferry/src/moving/old.rs
+@@ -344,7 +344,7 @@
+         }
+         if let Some(passage) = &passage {
+             // None can come by the front any more without the new server seeing it.
+-            sends.say(&Old::Fronted(passage.known()?))?;
++            sends.say(&Old::Fronted(Vec::new()))?;
+         }
+         sends.say(&Old::Last { proof })?;
+         sends.whole(Kind::State, &state)?;

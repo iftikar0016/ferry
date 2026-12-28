@@ -23,8 +23,8 @@ jobs:
           grep -m1 'model name' /proc/cpuinfo; uname -r; curl -s https://ipinfo.io/json | jq -c '{city}'
       # Two ways through the address translation: one for the test, one for ferry's own line.
       - run: |
-          (python3 -u proof/move/meet.py "$ME" "$OTHER" 41641 > /tmp/meet.log 2>&1; echo "ended with $?" >> /tmp/meet.log) &
-          (READY=/tmp/ready2 FOUND=/tmp/path2.json python3 -u proof/move/meet.py "${ME}b" "${OTHER}b" 41642 > /tmp/meet2.log 2>&1; echo "ended with $?" >> /tmp/meet2.log) &
+          (c=0; python3 -u proof/move/meet.py "$ME" "$OTHER" 41641 > /tmp/meet.log 2>&1 || c=$?; echo "ended with $c" >> /tmp/meet.log) &
+          (READY=/tmp/ready2 FOUND=/tmp/path2.json python3 -u proof/move/meet.py "${ME}b" "${OTHER}b" 41642 > /tmp/meet2.log 2>&1 || c=$?; echo "ended with ${c:-0}" >> /tmp/meet2.log) &
           for i in $(seq 60); do [ -e /tmp/ready ] && [ -e /tmp/ready2 ] && break; sleep 1; done
       - uses: actions/upload-artifact@v4
         with: { name: "meet-${{ env.ME }}", path: "/tmp/${{ env.ME }}.json", retention-days: 1 }
@@ -56,6 +56,6 @@ jobs:
           curl -fsSL https://github.com/${{ github.repository }}/releases/latest/download/install.sh | sudo sh; 
           if [ -e /tmp/new/ferry.tar.gz ]; then (cd /tmp/new && sha256sum ferry.tar.gz > SHA256SUMS && sudo env FERRY_FROM=file:///tmp/new sh "$GITHUB_WORKSPACE/install.sh"); else sudo install -m 755 /tmp/new/ferry /usr/local/bin/ferry; fi
       - if: steps.path.outputs.lost != 'yes'
-        run: set -- $WHAT; case $1 in trials) timeout 2400 proof/move/trials.sh ${{ matrix.me }} $2 $3;; program) timeout 2400 proof/programs/move.sh ${{ matrix.me }} $2 $3;; hour) timeout 5700 proof/move/hour.sh ${{ matrix.me }} $2;; tab) timeout 2400 proof/visit/elsewhere.sh ${{ matrix.me }} $2 $3;; *) timeout 2400 proof/move/move.sh ${{ matrix.me }} $1 $2;; esac
+        run: set -- $WHAT; case $1 in trials) timeout 2400 proof/move/trials.sh ${{ matrix.me }} $2 $3;; program) timeout 2400 proof/programs/move.sh ${{ matrix.me }} $2 $3;; hour) timeout 5700 proof/move/hour.sh ${{ matrix.me }} $2 $3;; asis) timeout 2400 proof/move/asis.sh ${{ matrix.me }} $2;; tab) timeout 2400 proof/visit/elsewhere.sh ${{ matrix.me }} $2 $3;; *) timeout 2400 proof/move/move.sh ${{ matrix.me }} $1 $2;; esac
       - if: always() && steps.path.outputs.lost != 'yes'
         run: sudo journalctl -u 'virtax-*' -n 300 --no-pager -o cat | sed 's/\x1b\[[0-9;]*m//g' | grep -E ' WARN | ERROR ' | cut -c1-300 | tail -15; sudo dmesg | tail -5

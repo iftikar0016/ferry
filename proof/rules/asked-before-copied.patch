@@ -1,0 +1,14 @@
+Rule: Nothing of a machine is copied before the new server has said that it can go on there.
+Broken: it is copied whatever the new server says
+Noticed by: programs
+
+--- a/crates/ferry/src/moving/old.rs
++++ b/crates/ferry/src/moving/old.rs
+@@ -403,6 +403,7 @@
+             };
+             Ok(format!("{name} can move as it is, to {on}: {how}{guards}"))
+         }
++        New::Lacks { on, .. } if !on.is_empty() => Ok(format!("{name} can move as it is, to {on}")),
+         New::Lacks { on, lacks, ready } => {
+             let list = |of: &[String]| of.iter().map(|one| format!("\n  - {one}")).collect::<String>();
+             let helps = match (is_ready, ready.is_empty()) {

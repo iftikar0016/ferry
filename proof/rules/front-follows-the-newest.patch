@@ -1,0 +1,15 @@
+Rule: A front sends a machine's packets to the server that says last that it runs there, and never back by something older.
+Broken: it believes whoever says so
+Noticed by: programs
+
+--- a/crates/ferry/src/fronting/stand.rs
++++ b/crates/ferry/src/fronting/stand.rs
+@@ -152,7 +152,7 @@
+             }
+             Asks::Here { turn } => {
+                 let machine = &mut self.machines[at];
+-                if turn > machine.turn && machine.at.is_some() {
++                if machine.at.is_some() {
+                     (machine.at, machine.turn) = (Some(seat), turn);
+                     for one in self.seats.iter_mut().filter(|one| one.number == number) {
+                         one.may = one.seat == seat;

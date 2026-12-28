@@ -1,0 +1,15 @@
+Rule: At a front a machine is heard from one place alone, once it has said where it runs, even if somebody lets a copy go on elsewhere.
+Broken: it is heard from wherever it was before
+Noticed by: programs
+
+--- a/crates/ferry/src/fronting/stand.rs
++++ b/crates/ferry/src/fronting/stand.rs
+@@ -155,7 +155,7 @@
+                 if turn > machine.turn && machine.at.is_some() {
+                     (machine.at, machine.turn) = (Some(seat), turn);
+                     for one in self.seats.iter_mut().filter(|one| one.number == number) {
+-                        one.may = one.seat == seat;
++                        one.may = true;
+                     }
+                 } else if !is_here {
+                     // Whoever says something older has not heard that it was taken elsewhere since.

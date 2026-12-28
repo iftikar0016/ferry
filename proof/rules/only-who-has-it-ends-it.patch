@@ -1,0 +1,15 @@
+Rule: Only the server that has the machine takes it from behind the front.
+Broken: any server of the machine may
+Noticed by: programs
+
+--- a/crates/ferry/src/fronting/stand.rs
++++ b/crates/ferry/src/fronting/stand.rs
+@@ -172,7 +172,7 @@
+                 Ok(Says::Done)
+             }
+             Asks::Ends => {
+-                if !is_here {
++                if false {
+                     return no("the machine is on another server");
+                 }
+                 self.remove(number);

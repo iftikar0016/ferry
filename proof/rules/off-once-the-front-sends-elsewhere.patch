@@ -1,0 +1,15 @@
+Rule: An old server may be switched off only once the front sends to the new one.
+Broken: the front is not asked
+Noticed by: front
+
+--- a/crates/ferry/src/moving/old.rs
++++ b/crates/ferry/src/moving/old.rs
+@@ -683,7 +683,7 @@
+ 
+ /// What still needs this server, in words; nothing when it can be switched off.
+ fn needs(record: &Record, passage: Option<&Passage>, asked: &mut Asked) -> Result<Vec<String>> {
+-    let mut needs: Vec<String> = passage.and_then(Passage::needs).into_iter().collect();
++    let mut needs: Vec<String> = passage.and_then(|_| None).into_iter().collect();
+     let key = |one: &Through| (one.far, one.far_port, one.near_port);
+     let mut all = record.line().through()?;
+     let due: Vec<Through> =

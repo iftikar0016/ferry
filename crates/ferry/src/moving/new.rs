@@ -12,6 +12,7 @@ use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use anyhow::{Context as _, Result, anyhow, bail, ensure};
+use ferry_bill::Processor;
 use ferry_dock::blocks::{Disk, Storage};
 use ferry_dock::memory::Memory;
 use ferry_dock::{Dock, Held, assets_file, processor, state};
@@ -21,6 +22,8 @@ use super::record::{Record, Step};
 use super::wire::{self, CARRIERS, Kind, New, Offer, Old, Reads, Sends, both};
 use super::{ALIVE, LOST, trial};
 use crate::cluster::{self, Traces};
+use crate::fronting::passage::Passage;
+use crate::fronting::{Asks, Says};
 use crate::land::{Empty, write_whole};
 use crate::{egress, say};
 
@@ -106,6 +109,7 @@ pub async fn go_on(mut record: Record) -> Result<()> {
 async fn wishes(record: &mut Record) -> Result<()> {
     match record.step {
         Step::Waits if record.is_wished("stay") => {
+            forgets(record.number)?;
             record.told = true;
             record.now(Step::Stays, "Nothing was received")
         }
@@ -131,6 +135,31 @@ async fn visit(record: &mut Record, listener: &TcpListener, mut sends: Sends, mu
         let words: Old = tokio::task::block_in_place(|| reads.words())?;
         match (words, record.step) {
             (Old::Alive, _) => sends.say(&New::Alive)?,
+            // Nothing is begun by that: whoever asks may come again.
+            (Old::Asks { version, name, here }, Step::Waits) => {
+                let state = tokio::task::block_in_place(|| reads.whole(Kind::State))?;
+                let answer = match version == wire::VERSION {
+                    true => could(&state, &here).unwrap_or_else(|error| New::Refuse(format!("{error:#}"))),
+                    false => New::Refuse(OTHER_VERSION.to_owned()),
+                };
+                if !matches!(answer, New::Fits { .. }) {
+                    record.say(format!("{name} cannot come as it is: its old server says why. This one still waits"));
+                }
+                sends.say(&answer)?;
+            }
+            (Old::Front(carried), Step::Waits) => {
+                forgets(record.number)?;
+                let passage = Passage::comes(carried, record.number)?;
+                trial::at("new-key", &record.line());
+                sends.say(&New::Key(passage.public()))?;
+            }
+            (Old::Seat(seat), Step::Waits) => match tokio::task::block_in_place(|| reaches(record.number, seat)) {
+                Ok(()) => {
+                    trial::at("new-reaches", &record.line());
+                    sends.say(&New::Reaches)?;
+                }
+                Err(error) => sends.say(&New::Refuse(format!("{error:#}")))?,
+            },
             (Old::Offer(offer), Step::Waits) => {
                 record.who = offer.who;
                 record.now(Step::Copies, format!("{} comes from {}", offer.machine.name, record.name))?;
@@ -145,8 +174,11 @@ async fn visit(record: &mut Record, listener: &TcpListener, mut sends: Sends, mu
                 sends.say(&New::Ready)?;
             }
             // Whatever is here came by the first use, and nobody else has a say in it.
-            (Old::Offer(_), _) => sends.say(&New::Refuse("this was used before: say `ferry receive` there again".to_owned()))?,
-            (Old::Stay { .. }, Step::Waits) => sends.say(&New::Never("nothing has come yet".to_owned()))?,
+            (Old::Offer(_) | Old::Asks { .. }, _) => sends.say(&New::Refuse("this was used before: say `ferry receive` there again".to_owned()))?,
+            (Old::Stay { .. }, Step::Waits) => {
+                forgets(record.number)?;
+                sends.say(&New::Never("nothing has come yet".to_owned()))?;
+            }
             (Old::Go { who } | Old::Stay { who } | Old::Over { who }, _) if who != record.who => {
                 sends.say(&New::Never("another machine has come by this".to_owned()))?;
             }
@@ -175,15 +207,35 @@ async fn visit(record: &mut Record, listener: &TcpListener, mut sends: Sends, mu
                 return Ok(());
             }
             (Old::Over { .. }, Step::Runs | Step::Over) => {
-                sends.say(&New::Over)?;
+                // Written first: a ferry that is killed in between would send to a line that nobody is at any more.
                 record.now(Step::Over, format!("{} has nothing at its old place any more", record.name))?;
+                sends.say(&New::Over)?;
                 // The answer goes over a line that is taken away next.
                 tokio::time::sleep(Duration::from_secs(2)).await;
                 return Ok(());
             }
-            (Old::Over { .. } | Old::Last { .. } | Old::Carrier { .. }, _) => bail!("the old server says something out of turn"),
+            (Old::Over { .. } | Old::Last { .. } | Old::Carrier { .. } | Old::Front(_) | Old::Seat(_) | Old::Fronted(_), _) => bail!("the old server says something out of turn"),
         }
     }
+}
+
+/// Takes its seat at the front that the machine stands behind, and sees whether the front is reached from here.
+fn reaches(number: u32, seat: u16) -> Result<()> {
+    let mut passage = Passage::of_move(number)?.context("the old server says something out of turn")?;
+    passage.change(|one| one.seat = seat)?;
+    passage.lays()?;
+    match passage.asks_long(&Asks::Where).context("this machine stands behind a front, and has to be reached by it here too")? {
+        Says::At { .. } => Ok(()),
+        other => bail!("the front does not let this server in: {other:?}"),
+    }
+}
+
+/// Forgets the front of a machine that did not come.
+fn forgets(number: u32) -> Result<()> {
+    if let Some(passage) = Passage::of_move(number)? {
+        passage.forget();
+    }
+    Ok(())
 }
 
 /// Lets the machine go on. It is asked for as often as it takes: nobody else runs it, and nobody will.
@@ -219,6 +271,7 @@ async fn runs(record: &mut Record) -> Result<()> {
 async fn give_up(record: &mut Record, why: &str) -> Result<()> {
     ensure!(matches!(record.step, Step::Copies | Step::Ready), "the machine is this server's, and stays");
     super::tidy(&cluster::connect().await?, record.number).await.context("what was made for the machine is not removed")?;
+    tokio::task::block_in_place(|| forgets(record.number))?;
     record.now(Step::Stays, why)
 }
 
@@ -235,7 +288,7 @@ async fn receive(
     sends: &mut Sends,
     reads: &mut Reads,
 ) -> Result<()> {
-    ensure!(offer.version == wire::VERSION, "the two servers have different versions of ferry");
+    ensure!(offer.version == wire::VERSION, OTHER_VERSION);
     let (first, assets) = tokio::task::block_in_place(|| Ok::<_, anyhow::Error>((reads.whole(Kind::State)?, reads.whole(Kind::Assets)?)))?;
     let empty = fits(&first)?;
     let assets = keep_assets(&offer.assets, &assets)?;
@@ -267,6 +320,13 @@ async fn receive(
         record.line().lead(&port, offer.address)?;
         record.port_here = Some(port);
         record.keep()?;
+        let mut passage = Passage::of_move(record.number)?;
+        if let Some(passage) = &mut passage {
+            passage.change(|one| (one.machine, one.card, one.address) = (record.machine.clone(), offer.card.clone(), Some(offer.address)))?;
+            passage.ways(Some(record), false)?;
+            // It says there that the machine is here, once it is.
+            passage.installs()?;
+        }
         // Virtax then expects it paused, and leaves it so once its own monitor has it.
         cluster::running(&client, &machine.id, RESUMING).await?;
         client.machine(&machine.id).pause().wait().await.context("virtax does not hold the empty machine still")?;
@@ -276,7 +336,7 @@ async fn receive(
         let carriers = carriers(listener)?;
         trial::at("new-placed", &record.line());
         let laying = Laying::begin(carriers, &place)?;
-        let last = last(sends, reads).await;
+        let last = last(sends, reads, passage.as_ref()).await;
         let laid = tokio::task::block_in_place(|| laying.end(last.is_ok()));
         // What broke a connection says more than that it broke.
         let (state, proof) = match (last, laid) {
@@ -341,20 +401,43 @@ async fn receive(
     }
 }
 
+const OTHER_VERSION: &str = "the two servers have different versions of ferry";
+
 /// Whether a machine in this state can go on on this worker, asked before anything is made for it. Answers the registers
 /// that are left out here.
 fn fits(bytes: &[u8]) -> Result<Vec<(u32, u64)>> {
-    let state = state::read(bytes)?;
-    let mut lacks = processor::lacks(&processor::of(&state)?, &processor::here()?);
-    let mut empty = Vec::new();
-    if lacks.is_empty() {
-        let tried = processor::try_on(&state)?;
-        (lacks, empty) = (tried.refused, tried.empty);
-    }
+    let (lacks, empty) = lacks(bytes, &processor::here()?)?;
     if !lacks.is_empty() {
         return Err(crate::land::Refused(lacks).into());
     }
     Ok(empty)
+}
+
+/// What a machine in this state lacks on this worker, which has `here`, and the registers that are left out here.
+fn lacks(bytes: &[u8], here: &Processor) -> Result<(Vec<String>, Vec<(u32, u64)>)> {
+    let state = state::read(bytes)?;
+    let lacks = processor::lacks(&processor::of(&state)?, here);
+    if !lacks.is_empty() {
+        return Ok((lacks, Vec::new()));
+    }
+    let tried = processor::try_on(&state)?;
+    Ok((tried.refused, tried.empty))
+}
+
+/// Answers a server that asks whether its machine in this state could go on here, and if not, whether it could once it was
+/// made ready there: on a server that has `there`.
+fn could(state: &[u8], there: &Processor) -> Result<New> {
+    let here = processor::here()?;
+    let (on, signature) = (here.model.clone(), here.signature);
+    let (lacks, _) = lacks(state, &here)?;
+    if lacks.is_empty() {
+        return Ok(New::Fits { on, signature });
+    }
+    let mut ready = processor::lacks(&processor::made_ready(there), &here);
+    if !processor::counts_at(there.tsc_khz)? {
+        ready.push(format!("a clock that can count at {:.1} MHz, as its own does", f64::from(there.tsc_khz) / 1000.0));
+    }
+    Ok(New::Lacks { on, lacks, ready })
 }
 
 fn keep_assets(name: &str, bytes: &[u8]) -> Result<Option<(String, PathBuf)>> {
@@ -501,11 +584,13 @@ impl Place {
 }
 
 /// Waits for the old server's last word on the machine, and says meanwhile that somebody is here.
-async fn last(sends: &mut Sends, reads: &mut Reads) -> Result<(Vec<u8>, Vec<String>)> {
+async fn last(sends: &mut Sends, reads: &mut Reads, passage: Option<&Passage>) -> Result<(Vec<u8>, Vec<String>)> {
     tokio::task::block_in_place(|| {
         loop {
             match reads.words()? {
                 Old::Alive => sends.say(&New::Alive)?,
+                // What of them says something first from here must not leave by any other way.
+                Old::Fronted(flows) => passage.context("the machine stands behind no front")?.learns(&flows)?,
                 Old::Last { proof } => return Ok((reads.whole(Kind::State)?, proof)),
                 Old::Stay { .. } => bail!("the old server keeps the machine"),
                 _ => bail!("the old server says something out of turn"),
@@ -562,6 +647,10 @@ mod tests {
             let (mut sends, mut reads) = both(there, Duration::from_secs(5)).unwrap();
             let ask = |old| {
                 sends.say(&old).unwrap();
+                if matches!(old, Old::Asks { .. }) {
+                    sends.whole(Kind::State, b"none").unwrap();
+                    sends.flush().unwrap();
+                }
                 reads.words().unwrap()
             };
             asked.into_iter().map(ask).collect()
@@ -585,6 +674,20 @@ mod tests {
             memory: 0,
             assets: String::new(),
         }))
+    }
+
+    #[test]
+    fn who_only_asks_begins_nothing() {
+        let folder = tempfile::tempdir().unwrap();
+        crate::moving::record::FOLDER.set(Some(folder.path().to_owned()));
+        let mut record = sample(39, Step::Waits);
+        record.old = false;
+        let asks = |version| Old::Asks { version, name: "shop".to_owned(), here: Processor::default() };
+        // The state that follows is none, so the answer is no in any case.
+        let (said, after) = answers(record, vec![asks(wire::VERSION), asks(1)]);
+        assert!(said.iter().all(|word| matches!(word, New::Refuse(_))), "{said:?}");
+        assert!(matches!(&said[1], New::Refuse(why) if why == OTHER_VERSION), "{said:?}");
+        assert_eq!((after.step, after.who, after.name.as_str()), (Step::Waits, 0, "shop"));
     }
 
     #[test]

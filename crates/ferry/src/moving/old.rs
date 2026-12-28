@@ -1,24 +1,29 @@
 //! The old server of a move: it copies the machine while it runs, holds it still for the last changes, gives it away, and
 //! then sends on what still comes for it here.
 
+use std::collections::HashMap;
 use std::fs::File;
 use std::io::{BufReader, BufWriter, Read as _, Seek as _, Write};
-use std::net::TcpStream;
+use std::net::{Ipv4Addr, TcpStream};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use anyhow::{Context as _, Result, anyhow, bail, ensure};
+use ferry_bill::Processor;
 use ferry_dock::blocks::{Disk, Storage};
 use ferry_dock::follow::{Before, Follow, Written};
 use ferry_dock::memory::Memory;
-use ferry_dock::{Dock, Original, assets_file, state};
+use ferry_dock::{Dock, Original, assets_file, is_ready, processor, state};
+use ferry_way::{ASK_AGAIN, Known, TCP, Through};
 use virtax::{Client, Machine, MachineId, Net, Phase};
 
 use super::record::{Measured, Record, Step};
 use super::wire::{self, CARRIERS, FRAME, Frame, Kind, New, Offer, Old, Reads, Sends, both};
 use super::{ALIVE, LOST, trial};
 use crate::cluster::{self, Traces};
+use crate::fronting::passage::Passage;
+use crate::fronting::{Asks, Says};
 use crate::{push, say};
 
 /// The machine is held still once a round takes less than this: the last one is about as long.
@@ -111,6 +116,10 @@ async fn stays(record: &mut Record, client: &Client, why: &str) -> Result<()> {
         record.line().forward(false)?;
         record.line().let_go();
     }
+    if let Some(mut passage) = Passage::of_move(record.number)? {
+        // Whoever comes by the front finds it here again.
+        passage.stays()?;
+    }
     if let Ok(original) = Original::of(id.as_str()).await {
         let _ = original.throttle(1.0).await;
     }
@@ -178,6 +187,17 @@ async fn moves(record: &mut Record, client: &Client) -> Result<()> {
     let range = networks.iter().find(|one| one.id == nets[0].network).and_then(|one| one.range.clone());
 
     let original = Original::of(&id).await?;
+    // Nothing is copied before the new server has said that the machine can go on there.
+    let state = looked_at(record, client, &machine, &original).await?;
+    let could = tokio::task::block_in_place(|| asks(record, &state))?;
+    record.say(could);
+    trial::at("old-asked", &record.line());
+    // One that stands behind a front has to be reached by it there as well.
+    let mut passage = Passage::of(&id)?;
+    if let Some(passage) = &mut passage {
+        tokio::task::block_in_place(|| led(record, passage))?;
+        trial::at("old-led", &record.line());
+    }
     let memory = Memory::of(&format!("virtax-{id}"))?;
     // From here on everything it writes is noted: its memory's marks begin anew, and its disks' logs with the capture.
     let layers = Before::look()?;
@@ -229,6 +249,9 @@ async fn moves(record: &mut Record, client: &Client) -> Result<()> {
         record.port_here = Some(super::port_of(&id, &nets[0].name)?);
         record.address = Some(address);
         record.keep()?;
+        if let Some(passage) = &passage {
+            passage.ways(Some(record), false)?;
+        }
         let carriers = Carriers::open(record)?;
         trial::at("old-offered", &record.line());
         let heart = Heart::beats(&talk);
@@ -295,6 +318,10 @@ async fn moves(record: &mut Record, client: &Client) -> Result<()> {
     trial::at("old-paused", &record.line());
     // What comes for it now waits for its new place.
     record.line().gather();
+    // First what comes by the front, so that none of it is taken for something that came to this server itself.
+    if let Some(passage) = &passage {
+        passage.served().after(Some(&record.line()))?;
+    }
     record.line().forward(true)?;
     let state = original.save().await?;
     say::step("its state is taken");
@@ -314,6 +341,10 @@ async fn moves(record: &mut Record, client: &Client) -> Result<()> {
         let (sends, reads) = &mut *locked(&talk);
         if !proof.is_empty() {
             reads.patience(Duration::from_secs(120))?;
+        }
+        if let Some(passage) = &passage {
+            // None can come by the front any more without the new server seeing it.
+            sends.say(&Old::Fronted(passage.known()?))?;
         }
         sends.say(&Old::Last { proof })?;
         sends.whole(Kind::State, &state)?;
@@ -353,6 +384,89 @@ async fn moves(record: &mut Record, client: &Client) -> Result<()> {
     }
     drop(carriers);
     Ok(())
+}
+
+/// Gives the new server a line of its own to the front that the machine stands behind.
+fn led(record: &Record, passage: &mut Passage) -> Result<()> {
+    passage.change(|one| one.by = Some(record.number))?;
+    let (mut sends, mut reads) = reached(record)?;
+    let refused = |answer| match answer {
+        New::Refuse(why) | New::Never(why) => anyhow!("nothing of it was copied. The new server does not take it: {why}"),
+        other => anyhow!("the new server says {other:?} out of turn"),
+    };
+    sends.say(&Old::Front(passage.carried()))?;
+    let server = match reads.words()? {
+        New::Key(server) => server,
+        other => return Err(refused(other)),
+    };
+    let seat = match passage.asks(&Asks::Lets { server }).context("nothing of it was copied, as it stands behind a front")? {
+        Says::Seat(seat) => seat,
+        other => bail!("nothing of it was copied. The front does not let the new server in: {other:?}"),
+    };
+    sends.say(&Old::Seat(seat))?;
+    reads.patience(Duration::from_secs(30))?;
+    match reads.words()? {
+        New::Reaches => Ok(()),
+        other => Err(refused(other)),
+    }
+}
+
+/// The machine's state as it is now, for which it has to be held still for a moment. That is kept first: if ferry is killed in
+/// that moment, the next one lets the machine go on.
+async fn looked_at(record: &mut Record, client: &Client, machine: &Machine, original: &Original) -> Result<Vec<u8>> {
+    let handle = client.machine(&machine.id);
+    record.now(Step::Holds, format!("{} is held still for a moment, to see what it needs", machine.name))?;
+    let since = Instant::now();
+    handle.pause().wait().await.context("virtax does not hold it still")?;
+    trial::at("old-looks", &record.line());
+    let state = original.save().await?;
+    handle.resume().wait().await.context("virtax does not let it go on")?;
+    say::step(&format!("it was held still for {:.3} s to look at it", since.elapsed().as_secs_f64()));
+    record.now(Step::Copies, format!("{} runs, and the new server is asked whether it can go on there", machine.name))?;
+    Ok(state)
+}
+
+/// Asks the new server whether a machine in this state could go on there, and says that it can. That it cannot, and what
+/// helps, is an error.
+fn asks(record: &Record, state: &[u8]) -> Result<String> {
+    let here = processor::here()?;
+    let machine = processor::of(&state::read(state)?)?;
+    let (mut sends, mut reads) = reached(record)?;
+    sends.say(&Old::Asks { version: wire::VERSION, name: record.name.clone(), here: here.clone() })?;
+    sends.whole(Kind::State, state)?;
+    sends.flush()?;
+    reads.patience(Duration::from_secs(60))?;
+    let answer = reads.words().context("the new server does not answer: does it have the same version of ferry?")?;
+    verdict(&record.name, &machine, answer)
+}
+
+/// What the new server's answer means for the machine, which was shown the processor `machine`.
+fn verdict(name: &str, machine: &Processor, answer: New) -> Result<String> {
+    let is_ready = is_ready(machine);
+    match answer {
+        New::Fits { on, signature } => {
+            let how = if is_ready { "it was made ready to travel" } else { "all that its processor was shown to have is there" };
+            // Linux looks once, when it starts, which faults of its processor it has to guard against.
+            let guards = match signature == machine.signature {
+                true => "",
+                false => ". Its kernel keeps the guards against faults of processors that it chose for its old one, until it is started anew",
+            };
+            Ok(format!("{name} can move as it is, to {on}: {how}{guards}"))
+        }
+        New::Lacks { on, lacks, ready } => {
+            let list = |of: &[String]| of.iter().map(|one| format!("\n  - {one}")).collect::<String>();
+            let helps = match (is_ready, ready.is_empty()) {
+                (false, true) => format!(
+                    "Make it ready first: `ferry ready {name}` restarts it once. Then say the same `ferry move` again, the new server still waits"
+                ),
+                (false, false) => format!("`ferry ready` would not help, as a machine made ready needs what is not there either:{}", list(&ready)),
+                (true, _) => "It was made ready already, and can go to another server only".to_owned(),
+            };
+            bail!("nothing of it was copied. It cannot go on on the new server, {on}, for want of:{}\n{helps}", list(&lacks))
+        }
+        New::Refuse(why) | New::Never(why) => bail!("nothing of it was copied. The new server does not take it: {why}"),
+        other => bail!("the new server says {other:?} out of turn"),
+    }
 }
 
 /// The fingerprints of the memory and the disks of the machine, which is paused: its disks as virtax itself copies them.
@@ -453,13 +567,47 @@ pub(crate) async fn given(record: &mut Record) -> Result<Option<String>> {
     }
 }
 
-/// Stays until somebody asks for the end of it.
+/// Stays until somebody asks for the end of it, or for the moment from which this server can be switched off.
 async fn sends_on(record: &mut Record, client: &Client) -> Result<()> {
-    while !record.is_wished("end") {
-        tokio::time::sleep(Duration::from_millis(500)).await;
-    }
-    // Stopped before the way ends: until then nobody hears it, whatever it does.
     let id = record.machine.clone().context("the move has no machine")?;
+    let mut passage = Passage::of_move(record.number)?;
+    if let Some(passage) = &mut passage {
+        passage.change(|one| one.gone = true)?;
+    }
+    expected(record, passage.as_ref());
+    let (mut waits, mut asked, mut looked) = (String::new(), Asked::new(), false);
+    let broken = loop {
+        // Decided before, by a ferry that was killed since: the new server may have taken its line away by now.
+        if let Some(broken) = ended(record) {
+            break broken;
+        }
+        if record.is_wished("end") {
+            break record.line().through().map_or(0, |all| all.len());
+        }
+        let off = record.is_wished("off");
+        // Once in any case: many that virtax knows of have ended long ago, and are not to be counted.
+        if off || !looked {
+            looked = true;
+            match tokio::task::block_in_place(|| needs(record, passage.as_ref(), &mut asked)) {
+                Err(error) if !off => eprintln!("ferry: it is not known what goes on through this server: {error:#}"),
+                Ok(_) if !off => {}
+                needs => {
+                    let needs = needs?;
+                    if needs.is_empty() {
+                        break 0;
+                    }
+                    let said = format!("{} still needs this server: {}", record.name, needs.join("; "));
+                    if said != waits {
+                        record.say(said.clone());
+                        waits = said;
+                    }
+                }
+            }
+        }
+        tokio::time::sleep(Duration::from_millis(500)).await;
+    };
+    record.wished(&format!("{ENDED}{broken}"))?;
+    // Stopped before the way ends: until then nobody hears it, whatever it does.
     if let Some(left) = client.machines().list().await?.into_iter().find(|one| one.id.as_str() == id)
         && left.phase != Phase::Stopped
     {
@@ -478,8 +626,82 @@ async fn sends_on(record: &mut Record, client: &Client) -> Result<()> {
             tokio::time::sleep(Duration::from_millis(500)).await;
         }
     }
+    if let Some(passage) = &passage {
+        tokio::task::block_in_place(|| passage.forget());
+    }
     let there = if heard { "" } else { ". The new server did not hear it: say `ferry moves --end` there as well" };
-    record.now(Step::Over, format!("Nothing is sent on any more. What {} left here is stopped; remove it with `vx machine remove {id}`{there}", record.name))
+    let breaks = match broken {
+        0 => String::new(),
+        1 => ". 1 connection that went through here is broken by that".to_owned(),
+        more => format!(". {more} connections that went through here are broken by that"),
+    };
+    record.now(
+        Step::Over,
+        format!(
+            "Nothing of {0} goes through this server any more, and as far as {0} goes it can be switched off now{breaks}. What {0} left here is stopped, an old copy; to remove it say `vx machine remove {id}`{there}",
+            record.name
+        ),
+    )
+}
+
+/// The wish that a ferry leaves for the next one once the forwarding ends, with how many connections that breaks.
+const ENDED: &str = "ended ";
+
+fn ended(record: &Record) -> Option<usize> {
+    std::fs::read_to_string(record.wish()).ok()?.strip_prefix(ENDED)?.parse().ok()
+}
+
+/// Counts every connection that began here before the machine went, also one that has said nothing since. What came by the
+/// front does not need this server.
+fn expected(record: &Record, passage: Option<&Passage>) {
+    let seeds = (|| -> Result<()> {
+        let address = record.address.context("the machine has no address")?;
+        let (fronted, others) = match passage.map(Passage::served) {
+            Some(served) => (served.known()?, served.others()?),
+            None => Default::default(),
+        };
+        let flows: Vec<_> = Known::note(address)?.flows().into_iter().chain(others).filter(|flow| !fronted.contains(flow)).collect();
+        record.line().expects(&flows)
+    })();
+    if let Err(error) = seeds {
+        eprintln!("ferry: connections that say nothing are not counted: {error:#}");
+    }
+}
+
+/// When the machine was asked last about each connection, by who is at the other end and both ports.
+type Asked = HashMap<(Ipv4Addr, u16, u16), Instant>;
+
+/// Whether the machine is to be asked about a connection now, that has been silent for so long. It is asked once, and again when
+/// no answer came. One that has answered may only be ending, and is left alone for as long as that takes.
+fn is_due(asked: Option<Duration>, quiet: Duration) -> bool {
+    match asked {
+        None => true,
+        Some(ago) if quiet >= ago => ago > Duration::from_secs(1),
+        Some(ago) => ago > ASK_AGAIN,
+    }
+}
+
+/// What still needs this server, in words; nothing when it can be switched off.
+fn needs(record: &Record, passage: Option<&Passage>, asked: &mut Asked) -> Result<Vec<String>> {
+    let mut needs: Vec<String> = passage.and_then(Passage::needs).into_iter().collect();
+    let key = |one: &Through| (one.far, one.far_port, one.near_port);
+    let mut all = record.line().through()?;
+    let due: Vec<Through> =
+        all.iter().filter(|one| one.protocol == TCP && is_due(asked.get(&key(one)).map(Instant::elapsed), one.quiet)).copied().collect();
+    if !due.is_empty() {
+        record.line().knocks(&due)?;
+        asked.extend(due.iter().map(|one| (key(one), Instant::now())));
+        // Those that the machine has not any more are gone by then.
+        std::thread::sleep(Duration::from_secs(1));
+        all = record.line().through()?;
+    }
+    // In an order that does not change, so that the same is said once.
+    all.sort_by_key(key);
+    needs.extend(all.iter().take(5).map(ToString::to_string));
+    if all.len() > 5 {
+        needs.push(format!("and {} more", all.len() - 5));
+    }
+    Ok(needs)
 }
 
 /// Captures the machine and has the worker hand a copy of it to the dock, whose disks are as they were at that moment.
@@ -519,18 +741,22 @@ pub(crate) async fn copy(
     Ok((point, held))
 }
 
+/// The first connection to the new server. The line is there at once, but its other end may not have heard of this one yet.
+fn reached(record: &Record) -> Result<(Sends, Reads)> {
+    let since = Instant::now();
+    loop {
+        match call(record) {
+            Ok(both) => return Ok(both),
+            Err(error) if since.elapsed() > Duration::from_secs(30) => return Err(error),
+            Err(_) => std::thread::sleep(Duration::from_millis(200)),
+        }
+    }
+}
+
 /// Offers the machine, and waits until there is a place for it.
 pub(crate) fn offered(record: &Record, offer: Offer, state: &[u8], assets: &[u8]) -> Result<(Sends, Reads)> {
     tokio::task::block_in_place(|| {
-        let since = Instant::now();
-        // The line is there at once, but the other end may not have heard of this one yet.
-        let (mut sends, mut reads) = loop {
-            match call(record) {
-                Ok(both) => break both,
-                Err(error) if since.elapsed() > Duration::from_secs(30) => return Err(error),
-                Err(_) => std::thread::sleep(Duration::from_millis(200)),
-            }
-        };
+        let (mut sends, mut reads) = reached(record)?;
         sends.say(&Old::Offer(Box::new(offer)))?;
         sends.whole(Kind::State, state)?;
         sends.whole(Kind::Assets, assets)?;
@@ -836,6 +1062,29 @@ mod tests {
             decided
         };
         rounds.iter().enumerate().map(decide).collect()
+    }
+
+    #[test]
+    fn a_connection_that_is_ending_is_not_kept_from_it_by_asking() {
+        let seconds = Duration::from_secs;
+        assert!(is_due(None, seconds(0)));
+        // No answer yet: asked again soon. An answer: not before its last minute is over.
+        assert!(!is_due(Some(Duration::from_millis(500)), seconds(9)) && is_due(Some(seconds(2)), seconds(9)));
+        assert!(!is_due(Some(seconds(2)), seconds(1)) && !is_due(Some(seconds(70)), seconds(69)) && is_due(Some(seconds(76)), seconds(75)));
+    }
+
+    #[test]
+    fn a_machine_that_lacks_something_there_is_not_sent_and_hears_what_helps() {
+        let machine = Processor { signature: 7, ..Processor::default() };
+        let said = |answer| verdict("shop", &machine, answer);
+        let lacks = |ready: &[&str]| New::Lacks { on: "X".into(), lacks: vec!["avx512f".into()], ready: ready.iter().map(|one| (*one).into()).collect() };
+        let helps = said(lacks(&[])).unwrap_err().to_string();
+        assert!(helps.contains("nothing of it was copied") && helps.contains("- avx512f") && helps.contains("`ferry ready shop`"), "{helps}");
+        let not = said(lacks(&["avx2"])).unwrap_err().to_string();
+        assert!(not.contains("would not help") && not.contains("- avx2"), "{not}");
+        assert!(said(New::Refuse("no".into())).is_err() && said(New::Ready).is_err());
+        let fits = |signature| said(New::Fits { on: "X".into(), signature }).unwrap();
+        assert!(!fits(7).contains("guards") && fits(8).contains("guards"));
     }
 
     #[test]

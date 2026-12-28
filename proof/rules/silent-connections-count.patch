@@ -1,0 +1,15 @@
+Rule: A connection that came to the old server itself counts as needing it, also when it says nothing.
+Broken: only what says something counts
+Noticed by: front
+
+--- a/crates/ferry/src/moving/old.rs
++++ b/crates/ferry/src/moving/old.rs
+@@ -661,7 +661,7 @@
+             None => Default::default(),
+         };
+         let flows: Vec<_> = Known::note(address)?.flows().into_iter().chain(others).filter(|flow| !fronted.contains(flow)).collect();
+-        record.line().expects(&flows)
++        record.line().expects(&flows[..0])
+     })();
+     if let Err(error) = seeds {
+         eprintln!("ferry: connections that say nothing are not counted: {error:#}");

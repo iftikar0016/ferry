@@ -697,6 +697,7 @@ dependencies = [
  "anyhow",
  "aya",
  "defguard_wireguard_rs",
+ "libc",
 ]
 
 [[package]]

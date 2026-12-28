@@ -1,0 +1,15 @@
+Rule: Only the server that has the machine lets another one in at the front.
+Broken: any server of the machine may
+Noticed by: programs
+
+--- a/crates/ferry/src/fronting/stand.rs
++++ b/crates/ferry/src/fronting/stand.rs
+@@ -138,7 +138,7 @@
+                 Ok(Says::Done)
+             }
+             Asks::Lets { server } => {
+-                if !is_here {
++                if false {
+                     return no("the machine is on another server");
+                 }
+                 // Asked twice, after an answer that was lost, or for another server, after a move that came to nothing.

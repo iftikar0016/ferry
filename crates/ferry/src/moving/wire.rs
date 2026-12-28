@@ -5,18 +5,21 @@
 //! answers it once it has laid all of the round, so that nothing of an older round can come after a newer one.
 
 use std::io::{BufWriter, Read, Write};
-use std::net::{Ipv4Addr, TcpStream};
+use std::net::{Ipv4Addr, SocketAddr, TcpStream};
 use std::time::Duration;
 
 use anyhow::{Context as _, Result, bail, ensure};
-use ferry_bill::Machine;
+use ferry_bill::{Machine, Processor};
 use serde::{Deserialize, Serialize};
 use serde::de::DeserializeOwned;
 
+use crate::fronting::Open;
+
 /// Where the new server listens on the line.
 pub const PORT: u16 = 7601;
-/// The version of all this.
-pub const VERSION: u32 = 1;
+/// The version of all this. Since 2 the old server asks first whether the machine can go on there, and since 3 a machine may
+/// stand behind a front.
+pub const VERSION: u32 = 3;
 /// How many connections carry the machine.
 pub const CARRIERS: usize = 4;
 /// The most one frame holds.
@@ -57,10 +60,19 @@ impl Kind {
 /// What the old server says.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum Old {
-    /// The first of all on the first connection. The state and the assets follow, each in a frame of its own.
+    /// Whether a machine could go on there, before anything of it is copied. Its state follows. `here` is what the old server
+    /// can show a machine: what this one would be shown once it was made ready follows from it.
+    Asks { version: u32, name: String, here: Processor },
+    /// The first of all on the first connection that sends something. The state and the assets follow, each in a frame of its own.
     Offer(Box<Offer>),
     /// The first on a connection that carries the machine.
     Carrier { number: usize },
+    /// The machine stands behind a front: said before it is offered, so that the new server has a line there first.
+    Front(Carried),
+    /// The seat that the front has given the new server.
+    Seat(u16),
+    /// The connections that came to the machine by the front, each as the packet programs know it, in hex.
+    Fronted(Vec<String>),
     /// All of the machine was sent, and it is held still. The state it goes on with follows. For tests, `proof` holds the
     /// fingerprints of its memory and of its disks.
     Last { proof: Vec<String> },
@@ -78,6 +90,14 @@ pub enum Old {
 /// What the new server says.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum New {
+    /// It can go on there, on a processor of this name and signature.
+    Fits { on: String, signature: u32 },
+    /// It cannot, for want of this. `ready` is what it would still lack if it was made ready first: nothing when that helps.
+    Lacks { on: String, lacks: Vec<String>, ready: Vec<String> },
+    /// The public key by which the front is to know the new server.
+    Key([u8; 32]),
+    /// The new server reaches the front.
+    Reaches,
     /// There is a place for the machine.
     Take,
     /// There is none, and why.
@@ -91,6 +111,19 @@ pub enum New {
     /// It has heard that nothing is sent on any more.
     Over,
     Alive,
+}
+
+/// The front that a machine stands behind, as its old server knows it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Carried {
+    /// The front's number for the machine, its public key, and where it is reached.
+    pub number: u32,
+    pub front: [u8; 32],
+    pub at: SocketAddr,
+    pub name: String,
+    pub doors: Vec<Open>,
+    /// The how manieth place of the machine the old server is.
+    pub turn: u64,
 }
 
 /// The machine that wants to come.

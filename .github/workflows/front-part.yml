@@ -1,0 +1,39 @@
+# One part of the test of a front (front.yml), on three computers that find their ways to each other.
+name: front-part
+on: { workflow_call: { inputs: { what: { type: string, required: true } } } }
+permissions: { contents: read, actions: read }
+jobs:
+  first:
+    uses: ./.github/workflows/front-three.yml
+    with: { what: "${{ inputs.what }}", try: 1 }
+  second:
+    needs: first
+    if: needs.first.outputs.lost == 'yes'
+    uses: ./.github/workflows/front-three.yml
+    with: { what: "${{ inputs.what }}", try: 2 }
+  third:
+    needs: second
+    if: needs.second.outputs.lost == 'yes'
+    uses: ./.github/workflows/front-three.yml
+    with: { what: "${{ inputs.what }}", try: 3 }
+  fourth:
+    needs: third
+    if: needs.third.outputs.lost == 'yes'
+    uses: ./.github/workflows/front-three.yml
+    with: { what: "${{ inputs.what }}", try: 4 }
+  fifth:
+    needs: fourth
+    if: needs.fourth.outputs.lost == 'yes'
+    uses: ./.github/workflows/front-three.yml
+    with: { what: "${{ inputs.what }}", try: 5 }
+  sixth:
+    needs: fifth
+    if: needs.fifth.outputs.lost == 'yes'
+    uses: ./.github/workflows/front-three.yml
+    with: { what: "${{ inputs.what }}", try: 6 }
+  found:
+    needs: [first, second, third, fourth, fifth, sixth]
+    if: needs.sixth.outputs.lost == 'yes'
+    runs-on: ubuntu-26.04
+    steps:
+      - run: echo "six times three computers did not find their ways to each other, so this part was not tested"; exit 1

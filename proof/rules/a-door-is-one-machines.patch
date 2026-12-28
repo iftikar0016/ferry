@@ -1,0 +1,15 @@
+Rule: A port of a front leads to one machine alone.
+Broken: the last machine that asks for it gets it
+Noticed by: programs
+
+--- a/crates/ferry/src/fronting/stand.rs
++++ b/crates/ferry/src/fronting/stand.rs
+@@ -127,7 +127,7 @@
+                     return no(&format!("{error:#}"));
+                 }
+                 let mut others = self.machines.iter().filter(|one| one.number != number).flat_map(|one| &one.doors);
+-                if let Some(taken) = others.find(|other| doors.iter().any(|open| (open.protocol, open.outer) == (other.protocol, other.outer))) {
++                if let Some(taken) = others.find(|other| other.outer == 0 && doors.iter().any(|open| (open.protocol, open.outer) == (other.protocol, other.outer))) {
+                     return no(&format!("its port {taken} is another machine's already"));
+                 }
+                 let before = &self.machines[at].doors;

@@ -7,7 +7,8 @@
 // AVX-512, which is on few, and everything that hosts in clouds hide or show at will, such as the switches against
 // side channels.
 //
-// Built without a C library, so that it fits whichever one the monitor has.
+// Built without a C library, so that it fits whichever one the monitor has. Built with FERRY_ASKS it is a part of ferry
+// itself and only says what such a machine would see (src/ready.rs).
 
 typedef unsigned int u32;
 typedef unsigned long u64;
@@ -26,6 +27,7 @@ struct msrs {
 	u32 count, index[];
 };
 
+#ifndef FERRY_ASKS
 extern int *__errno_location(void);
 
 static long call(long fd, unsigned long request, void *argument)
@@ -36,6 +38,7 @@ static long call(long fd, unsigned long request, void *argument)
 			 : "rcx", "r11", "memory");
 	return answer;
 }
+#endif
 
 #define BIT(n) (1u << (n))
 
@@ -129,6 +132,12 @@ static int seen(struct leaf *l)
 	return 0;
 }
 
+#ifdef FERRY_ASKS
+int ferry_seen(struct leaf *leaf)
+{
+	return seen(leaf);
+}
+#else
 // The registers a machine that sees no more than the above can reach, and whose state has to travel with it.
 static int kept(u32 msr)
 {
@@ -168,3 +177,4 @@ int ioctl(int fd, unsigned long request, void *argument)
 	}
 	return (int)answer;
 }
+#endif

@@ -92,7 +92,17 @@ pub struct Record {
     pub since: Option<Instant>,
 }
 
+#[cfg(test)]
+thread_local! {
+    /// Where a test keeps its moves.
+    pub static FOLDER: std::cell::RefCell<Option<PathBuf>> = const { std::cell::RefCell::new(None) };
+}
+
 fn folder() -> PathBuf {
+    #[cfg(test)]
+    if let Some(folder) = FOLDER.with_borrow(Clone::clone) {
+        return folder;
+    }
     std::env::var_os("FERRY_MOVES").map_or_else(|| MOVES.into(), PathBuf::from)
 }
 
@@ -318,8 +328,7 @@ mod tests {
     #[test]
     fn a_move_is_kept_for_root_alone_and_found_by_its_machine() {
         let folder = tempfile::tempdir().unwrap();
-        // SAFETY: no other test reads or sets this variable.
-        unsafe { std::env::set_var("FERRY_MOVES", folder.path().join("moves")) };
+        FOLDER.set(Some(folder.path().join("moves")));
         assert!(Record::all().unwrap().is_empty());
         let mut one = sample(7, Step::Copies);
         one.keep().unwrap();

@@ -1,0 +1,25 @@
+Rule: Nothing that the machine at its old place says goes to the front once it runs elsewhere.
+Broken: it goes there: both programs that stop it let it pass
+Noticed by: front
+
+--- a/crates/way/bpf/front.bpf.c
++++ b/crates/way/bpf/front.bpf.c
+@@ -174,7 +174,6 @@
+     return NEXT;
+   }
+   if (s.flow.protocol == IPPROTO_TCP && (s.flags & (SYN | ACK)) == SYN) { map_delete(&fronted, &s.flow); return NEXT; }
+-  if (p->after) return DROP;
+   noted(&fronted, &s, MACHINE_ENDED);
+   return redirect(p->front, 0);
+ }
+--- a/crates/way/bpf/way.bpf.c
++++ b/crates/way/bpf/way.bpf.c
+@@ -47,7 +47,7 @@
+ SEC("classifier") int old_port_out(struct __sk_buff *skb) {
+   struct place *p = here();
+   if (skb->mark == FROM_THE_NEW) { skb->mark = 0; return NEXT; }
+-  return p && p->gone ? DROP : NEXT;
++  return p ? NEXT : DROP;
+ }
+ 
+ /** At the old end of the line, what the machine answers: it enters the old port as if the machine still sat there. */

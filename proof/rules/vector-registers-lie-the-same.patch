@@ -1,0 +1,15 @@
+Rule: A machine goes only where its vector registers are saved in the same places.
+Broken: that is not looked at
+Noticed by: programs
+
+--- a/crates/dock/src/processor.rs
++++ b/crates/dock/src/processor.rs
+@@ -238,7 +238,7 @@
+         // Where the parts lie that it has. That a part is not here at all is said above.
+         let parts_here = has.get(&(LIES, 0)).map_or(0, |registers| registers[0]);
+         let is_part = *leaf == LIES && *index > 1;
+-        if is_part && 1u32.checked_shl(*index).is_some_and(|part| parts_here & part != 0) && *shown != there {
++        if is_part && 1u32.checked_shl(*index).is_some_and(|part| parts_here & part != 0) && false {
+             lacks.push(format!("its vector registers saved in the same way: part {index} lies elsewhere here"));
+         }
+         if !is_part && *leaf != LIES && !NO_MATTER.contains(leaf) && *shown != there {

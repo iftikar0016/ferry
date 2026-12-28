@@ -19,8 +19,7 @@ const MAPS: [&str; 7] =
     ["VIRTAX_FLOWS", "VIRTAX_ANSWERS", "VIRTAX_OPENED", "VIRTAX_LEFT", "VIRTAX_DIRECTLY", "VIRTAX_BY_NODES", "VIRTAX_ENTERED"];
 /// A connection's key begins with the machine's address (`FlowKey` in `worker/network/maps`).
 const KEY: usize = 16;
-/// An entry that is there is newer than what was noted.
-const ONLY_NEW: u64 = 1;
+use super::ONLY_NEW;
 
 /// The connections of one machine, by the map each entry is from.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -123,6 +122,18 @@ impl Known {
         Ok(given)
     }
 
+    /// The TCP connections among them, each once, as the packet programs know them. virtax's key has the machine's address, the other
+    /// side's, both ports and the protocol. Many have ended long ago, which virtax does not say.
+    #[must_use]
+    pub fn flows(&self) -> Vec<[u8; 12]> {
+        let flow = |(_, key, _): &(PathBuf, [u8; KEY], Vec<u8>)| {
+            let mut flow = [0; 12];
+            flow[..9].copy_from_slice(&key[4..13]);
+            (key[12] == super::TCP).then_some(flow)
+        };
+        self.0.iter().filter_map(flow).collect::<std::collections::BTreeSet<_>>().into_iter().collect()
+    }
+
     /// Takes in what another note has more.
     pub fn and(&mut self, other: Self) {
         for one in other.0 {
@@ -177,5 +188,13 @@ mod tests {
         assert_eq!(known.0, [one(1, &[0; 8]), one(2, &[1; 8]), one(3, &[4])]);
         assert_eq!(Known::read(&known.written()), known);
         assert!(Known::read("zz 00 /a\n01 02 /b\n").is_empty());
+    }
+
+    #[test]
+    fn a_connection_that_several_maps_know_is_one() {
+        let key = |protocol| [10, 64, 7, 2, 198, 51, 100, 2, 0x15, 0x38, 0xc9, 0x3a, protocol, 0, 0, 0];
+        let one = |map: &str, protocol| (PathBuf::from(map), key(protocol), vec![0; 4]);
+        let flows = Known(vec![one("/a", 6), one("/b", 6), one("/a", 1), one("/a", 17)]).flows();
+        assert_eq!(flows, [[198, 51, 100, 2, 0x15, 0x38, 0xc9, 0x3a, 6, 0, 0, 0]]);
     }
 }

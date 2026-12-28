@@ -8,6 +8,7 @@ use std::process::{Command, Stdio};
 use std::time::Duration;
 
 use anyhow::{Context as _, Result, bail};
+use ferry_bill::CpuidLeaf;
 
 static CODE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/filter.so"));
 
@@ -17,6 +18,30 @@ pub const FILTER: &str = "/usr/local/lib/ferry-filter.so";
 const OURS: &str = "ferry-monitor";
 /// What the filter calls the processor, by which a machine made ready is known again.
 const MODEL: &str = "x86-64-v3 (made ready to travel by ferry)";
+
+/// One leaf as KVM hands it out, and as the filter reads it.
+#[repr(C)]
+struct Leaf {
+    function: u32,
+    index: u32,
+    flags: u32,
+    registers: [u32; 4],
+    padding: [u32; 3],
+}
+
+unsafe extern "C" {
+    /// The filter's own rule (`filter/filter.c`): leaves of a leaf what a machine made ready sees, and says whether it sees it.
+    fn ferry_seen(leaf: *mut Leaf) -> i32;
+}
+
+/// The leaf as a machine made ready is shown it, or nothing where it is not.
+pub(crate) fn seen(leaf: &CpuidLeaf) -> Option<CpuidLeaf> {
+    let CpuidLeaf(function, index, registers) = *leaf;
+    let mut leaf = Leaf { function, index, flags: 0, registers, padding: [0; 3] };
+    // SAFETY: it reads and writes this one leaf, which is laid out as in the filter, and nothing else.
+    let is_seen = unsafe { ferry_seen(&raw mut leaf) } != 0;
+    is_seen.then_some(CpuidLeaf(function, index, leaf.registers))
+}
 
 /// Whether a machine that was shown these CPUID leaves was made ready to travel.
 #[must_use]
@@ -93,7 +118,7 @@ pub fn monitor(beside: &Path, like: i32) -> Result<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ferry_bill::{CpuidLeaf, Processor};
+    use ferry_bill::Processor;
 
     #[test]
     fn a_machine_made_ready_is_known_by_its_processor() {
