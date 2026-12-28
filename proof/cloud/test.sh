@@ -12,7 +12,8 @@ wrong() { fails=$((fails + 1)); say "WRONG | $*"; }
 on() { local at=$1; shift; ssh -q -i ~/cloud.key -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=8 -o ServerAliveInterval=3 -o ServerAliveCountMax=5 "$user@$at" "[ ! -e ~/virtax/env ] || . ~/virtax/env; $*"; }
 id='jq -r .id'; which='$(vx --json machine list | jq -r "[.. | objects | select(.name? == \"shop\") | .id][0] // empty")'
 phase() { on "$1" 'vx --json machine list' < /dev/null | jq -r '[.. | objects | select(.name? == "shop") | .phase][0] // "none"'; }
-inside() { on "$1" "timeout 60 vx machine exec $which -- bash -s" <<< "$2"; }
+# inside ADDRESS WORDS: in the machine there. `vx machine exec` passes nothing on from its input, so the words go as an argument
+inside() { on "$1" "words=\$(cat); timeout 60 vx machine exec $which -- bash -c \"\$words\" < /dev/null" <<< "$2"; }
 boot() { inside "$1" 'cat /proc/sys/kernel/random/boot_id'; }
 public() { on "$1" "p=\$(vx --json port allocate ports tcp); vx port route \$($id <<< \"\$p\") --to $which:eth0:$2 > /dev/null; jq -r .port <<< \"\$p\"" < /dev/null; }
 opens() { for _ in $(seq 600); do timeout 3 bash -c "echo > /dev/tcp/$1/$2" 2> /dev/null && return; sleep .2; done; wrong "$1 does not answer at port $2"; return 1; }
@@ -43,7 +44,7 @@ machine() {
   { cat ../move/talk.py; } | on $OLD 'cat > /tmp/talk.py'; { printf '%s\n' '[ -e /booted ] || { touch /booted; sync; exec sleep 999; }' 'command -v python3 > /dev/null || (apt-get update; apt-get install -y python3) > /dev/null 2>&1' "python3 -u -c \"\$TALK\" serve $1 &"; cat $program; } | on $OLD 'cat > /tmp/run.sh'
   on $OLD "net=\$(vx --json network list | jq -r '[.. | objects | select(.name? == \"shops\") | .id][0] // empty'); [ -n \"\$net\" ] || net=\$(vx --json network create --name shops --range 10.64.7.0/24 | $id); disk=\$(vx --json disk from-image docker.io/library/postgres:17 --name shop | $id); vx disk wait \$disk
     m=\$(vx --json machine create \$disk --name shop $size --net eth0=\$net:10.64.7.2 --env PACE=$PACE --env TALK=\"\$(cat /tmp/talk.py)\" -- bash -c \"\$(cat /tmp/run.sh)\" | $id); vx machine wait \$m running; sleep 4; ferry ready shop --grace 5" < /dev/null > $out/machine 2>&1
-  for _ in $(seq 300); do inside $OLD 'test -e /dev/shm/ready && command -v python3' > /dev/null 2>&1 && return; sleep 1; done; wrong "Postgres never came up: $(tail -3 $out/machine)"; exit 1
+  for _ in $(seq 300); do [ "$(inside $OLD 'test -e /dev/shm/ready && command -v python3 > /dev/null && echo it is' 2> /dev/null)" = 'it is' ] && return; sleep 1; done; wrong "Postgres never came up: $(tail -3 $out/machine)"; exit 1
 }
 # asks HOST SECONDS PORT PORT PORT: the clients. 20 conversations, 3 downloads, and 8 that write into Postgres
 asks() {
@@ -56,7 +57,7 @@ result() { echo "$(grep -oE '^[a-z]+ +[0-9]+ open, [0-9]+ broke|longest wait [0-
 
 # Back and forth, each time with new clients that came before the move, at the address of the server the machine leaves.
 moves() {
-  machine "$ME"; local k here=$OLD there=$NEW first p code held; first=$(boot $OLD)
+  machine "$ME"; local k here=$OLD there=$NEW first p code held; first=$(boot $OLD); [ ${#first} = 36 ] || { wrong "the machine does not say when it started: $first"; return; }
   for k in $(seq "$MOVES"); do
     p=("$(public $here 7000)" "$(public $here 7001)" "$(public $here 5432)"); opens $here "${p[0]}" && opens $here "${p[2]}" || return
     asks $here "$STAY" "${p[@]}" $k; sleep 10; code=$(receives $there); on $here "ferry move shop '$code'" < /dev/null > $out/move.$k 2>&1 || wrong "ferry move: $(tail -2 $out/move.$k)"
@@ -70,7 +71,7 @@ moves() {
 # The same clients all the time, at the front's address, while the machine goes back and forth behind it. After each move ferry has
 # to say that the server it left can be switched off. At the end the first server is deleted, or loses its power.
 front() {
-  machine nobody; local k here=$OLD there=$NEW first code card off began; first=$(boot $OLD); [ $((FRONTS % 2)) = 1 ] || FRONTS=$((FRONTS + 1))
+  machine 127.0.0.1; local k here=$OLD there=$NEW first code card off began; first=$(boot $OLD); [ ${#first} = 36 ] || { wrong "the machine does not say when it started: $first"; return; }; [ $((FRONTS % 2)) = 1 ] || FRONTS=$((FRONTS + 1))
   card=$(on $FRONT "ip -4 route get 1.1.1.1 | grep -oE 'dev [^ ]+' | cut -d' ' -f2" < /dev/null)
   code=$(on $FRONT "ferry front --at $FRONT --card $card" < /dev/null 2> $out/front | sed "s/.*'\(.*\)'.*/\1/"); [ -n "$code" ] || { wrong "ferry front: $(tail -2 $out/front)"; return; }
   on $OLD "ferry behind shop '$code' --open 17000:7000 --open 17001:7001 --open 5432" < /dev/null > $out/behind 2>&1 || { wrong "ferry behind: $(tail -2 $out/behind)"; return; }
