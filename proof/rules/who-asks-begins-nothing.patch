@@ -1,0 +1,14 @@
+Rule: Asking whether a machine could go on there begins nothing.
+Broken: the invitation is used up by it
+Noticed by: programs
+
+--- a/crates/ferry/src/moving/new.rs
++++ b/crates/ferry/src/moving/new.rs
+@@ -139,6 +139,7 @@
+                     true => could(&state, &here).unwrap_or_else(|error| New::Refuse(format!("{error:#}"))),
+                     false => New::Refuse(OTHER_VERSION.to_owned()),
+                 };
++                record.who = 1;
+                 if !matches!(answer, New::Fits { .. }) {
+                     record.say(format!("{name} cannot come as it is: its old server says why. This one still waits"));
+                 }

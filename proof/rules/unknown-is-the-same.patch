@@ -1,0 +1,15 @@
+Rule: What ferry does not know of a processor has to be the same on the new server.
+Broken: it is passed over
+Noticed by: programs
+
+--- a/crates/dock/src/processor.rs
++++ b/crates/dock/src/processor.rs
+@@ -241,7 +241,7 @@
+         if is_part && 1u32.checked_shl(*index).is_some_and(|part| parts_here & part != 0) && *shown != there {
+             lacks.push(format!("its vector registers saved in the same way: part {index} lies elsewhere here"));
+         }
+-        if !is_part && *leaf != LIES && !NO_MATTER.contains(leaf) && *shown != there {
++        if false {
+             lacks.push(format!("cpuid {leaf:#x}.{index} as it was shown it: this ferry does not know what that says"));
+         }
+     }
