@@ -5,7 +5,7 @@ use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream, UdpSocket};
 use std::os::fd::FromRawFd as _;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use anyhow::{Context as _, Result, ensure};
 use ferry_way::{Behind, Seat, TCP, apart, fresh_key, public};
@@ -326,6 +326,7 @@ pub fn stands(number: u32) -> Result<()> {
     told.tells()?;
     let listener = listens(&front.device())?;
     eprintln!("This front stands, reached at {}", stand.at);
+    let mut looked = Instant::now();
     loop {
         match listener.accept() {
             Ok((stream, from)) => {
@@ -339,9 +340,12 @@ pub fn stands(number: u32) -> Result<()> {
             }
             Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
                 std::thread::sleep(Duration::from_millis(20));
-                // What somebody here has changed by a command.
-                told.tells()?;
-                ensure!(front.is_laid(), "the front's lines are gone, and are laid anew");
+                if looked.elapsed() > Duration::from_millis(200) {
+                    // What somebody here has changed by a command.
+                    told.tells()?;
+                    ensure!(front.is_laid(), "the front's lines are gone, and are laid anew");
+                    looked = Instant::now();
+                }
             }
             Err(error) => return Err(error.into()),
         }

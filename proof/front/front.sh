@@ -29,7 +29,7 @@ for n in $(seq "$times"); do
     ferry move $name "$NEW:7600#$(heard $N invites$n | sed 's/.*#//')" > /tmp/move 2>&1 || must false "ferry move"; cat /tmp/move | cut -c1-240; began=$(date +%s%N); sleep 2; ferry moves
     # It may not say so yet, and has to say why.
     ferry moves --off $name > /tmp/off 2>&1 & offs=$!; sleep 8; must [ -d /proc/$offs ]; must grep -q "198.51.100.2:9000 with its port" /tmp/off; must grep -q "with its port 7000" /tmp/off; must [ "$(grep -c 'can be switched off' /tmp/off)" = 0 ]; must grep -q 'came=open opened=open' /tmp/direct
-    touch /tmp/direct.end; wait $directs; must grep -q 'came=whole opened=whole' /tmp/direct; ended=$(date +%s%N); for _ in $(seq 600); do [ -d /proc/$offs ] || break; sleep .1; done; must grep -q 'can be switched off now' /tmp/off; must [ "$(grep -c 'is broken by that' /tmp/off)" = 0 ]
+    touch /tmp/direct.end; wait $directs; must grep -q 'came=whole opened=whole' /tmp/direct; ended=$(date +%s%N); for _ in $(seq 600); do [ -d /proc/$offs ] || break; sleep .1; done; must grep -q 'can be switched off now' /tmp/off; must [ "$(grep -cE '(is|are) broken by that' /tmp/off)" = 0 ]
     sed 's/^/  off: /' /tmp/off; echo "OFF | said $(seconds "$ended") s after the last connection by the old server had ended, $(seconds "$began") s after the move"; ferry moves; ferry fronts
     # And now it is ended for good: all of virtax, all of ferry, its machines, its cards and its ways to the others.
     must [ "$(phase $name)" = stopped ]

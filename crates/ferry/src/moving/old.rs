@@ -615,7 +615,11 @@ async fn sends_on(record: &mut Record, client: &Client) -> Result<()> {
         tokio::task::block_in_place(|| passage.forget());
     }
     let there = if heard { "" } else { ". The new server did not hear it: say `ferry moves --end` there as well" };
-    let breaks = if broken == 0 { String::new() } else { format!(". {} went through here until now, and is broken by that", counted(broken)) };
+    let breaks = match broken {
+        0 => String::new(),
+        1 => ". 1 connection that went through here is broken by that".to_owned(),
+        more => format!(". {more} connections that went through here are broken by that"),
+    };
     record.now(
         Step::Over,
         format!(
@@ -623,10 +627,6 @@ async fn sends_on(record: &mut Record, client: &Client) -> Result<()> {
             record.name
         ),
     )
-}
-
-pub(crate) fn counted(connections: usize) -> String {
-    if connections == 1 { "1 connection".to_owned() } else { format!("{connections} connections") }
 }
 
 /// Counts every connection that began here before the machine went, also one that has said nothing since. What came by the
