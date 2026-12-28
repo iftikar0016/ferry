@@ -30,7 +30,11 @@ make)
   net=$(vx --json network create --name try | id); disk=$(vx --json disk from-image docker.io/library/redis:8 --name redis | id); vx disk wait "$disk" > /dev/null || fail "the image of Redis did not come"
   machine=$(vx --json machine create "$disk" --name redis --memory 256M --net eth0="$net" -- docker-entrypoint.sh redis-server | id); vx machine wait "$machine" running > /dev/null || fail "the machine does not run"
   way=$(vx --json port allocate ports tcp); vx port route "$(id <<< "$way")" --to "$machine:eth0:6379" > /dev/null; port=$(jq -r .port <<< "$way"); echo "$port" > "$at/port"
-  for _ in $(seq 200); do [[ $(sudo ip netns exec world bash -c "exec 3<> /dev/tcp/198.51.100.1/$port; echo PING >&3; timeout 2 head -c 5 <&3" 2> /dev/null) = *PONG* ]] && { say "Redis answers from outside"; exit 0; }; sleep .3; done; fail "Redis does not answer from outside";;
+  for _ in $(seq 200); do [[ $(sudo ip netns exec world bash -c "exec 3<> /dev/tcp/198.51.100.1/$port; echo PING >&3; timeout 2 head -c 5 <&3" 2> /dev/null) = *PONG* ]] && { up=1; break; }; sleep .3; done; [ -n "${up:-}" ] || fail "Redis does not answer from outside"; say "Redis answers from outside"
+  # What its visitor is likely to use in the shell is read once, so that it is in the machine's memory and comes with it, all in
+  # one go. Read in the tab for the first time, each small piece of it would cost the way to this computer and back.
+  vx machine exec "$machine" -- bash -c 'cd; bash -ilc "ls -la; redis-cli info; redis-cli dbsize; timeout 1 redis-cli monitor; cat /proc/meminfo; df; uname -a; date" > /dev/null 2>&1
+    all=$(for one in bash sh ls cat head tail grep sed awk date df du wc sort sleep timeout uname id env dmesg touch rm mkdir redis-cli; do command -v $one; done); cat $all $(ldd $all 2> /dev/null | grep -oE "/[^ ]+" | sort -u) > /dev/null; echo "read: $(grep -E "^Cached" /proc/meminfo)"' < /dev/null 2>&1 | tail -1;;
 opens)
   . ~/virtax/env; port=$(cat "$at/port"); rm -f "$at/until"
   # They are behind a card of their own, as somebody outside is. They end when the file `until` is there.

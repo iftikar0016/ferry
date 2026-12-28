@@ -21,6 +21,10 @@ try {
   said.came = (Date.now() - pressed) / 1000;
   must("whoever comes second is turned away", (await others(token)).status === 410 && (await others(token, { method: "POST" })).status === 410 && (await others("/", { headers: { cookie: "visitor=guess" } })).status === 410);
   const asks = (command) => later(`let late = setTimeout(() => done({ how: "no answer" }), 30000); visit.output(${JSON.stringify(command)}).then((answer) => { clearTimeout(late); done(answer); })`);
+  // The shell is open once it answers, and what it needs should have come with the machine.
+  const typed = Date.now();
+  await asks(["bash", "-lc", "ls; date"]);
+  said.first = (Date.now() - typed) / 1000;
   const there = await numbers(), clients = await asks(["redis-cli", "info", "clients"]);
   said.inside = +/connected_clients:(\d+)/.exec(clients.text ?? "")?.[1];
   must("the Redis in the tab has the clients outside connected to it", said.inside >= there.clients);
