@@ -45,6 +45,7 @@ What it costs, and what it cannot do:
 - IPv4, TCP and UDP. A UDP packet that is too large for one piece (more than 1,422 bytes) does not get through.
 - One machine for one line of `ferry front`. Several machines can stand behind the same front, with other ports.
 - A connection between the machine and a neighbour in its old cluster that began before `ferry behind`, and has said nothing since, is not known to Ferry.
+- **The front follows Ferry's moves only.** If virtax itself moves the machine to another worker of its cluster, those who come by the front do not reach it there.
 - A visit to a browser tab of a machine that stands behind a front has not been tried.
 
 ## In "What was measured"

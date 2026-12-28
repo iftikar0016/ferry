@@ -37,7 +37,17 @@ const WORDS: u16 = 7701;
 /// The version of what a front and its servers say to each other.
 const VERSION: u32 = 1;
 
+#[cfg(test)]
+thread_local! {
+    /// Where a test keeps what it writes down.
+    static FOLDER: std::cell::RefCell<Option<PathBuf>> = const { std::cell::RefCell::new(None) };
+}
+
 fn folder() -> PathBuf {
+    #[cfg(test)]
+    if let Some(folder) = FOLDER.with_borrow(Clone::clone) {
+        return folder;
+    }
     std::env::var_os("FERRY_FRONTS").map_or_else(|| FRONTS.into(), PathBuf::from)
 }
 

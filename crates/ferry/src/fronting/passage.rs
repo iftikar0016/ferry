@@ -94,10 +94,10 @@ impl Passage {
         Ok(all)
     }
 
-    /// Has it changed, whatever others have written there since it was read.
+    /// Has it changed, whatever others have written there since it was read. One that was forgotten meanwhile stays so.
     pub fn change(&mut self, does: impl FnOnce(&mut Self)) -> Result<()> {
         let _alone = alone("lock")?;
-        let mut now = Self::read(self.id)?.unwrap_or_else(|| self.clone());
+        let Some(mut now) = Self::read(self.id)? else { return Ok(()) };
         does(&mut now);
         now.keep()?;
         *self = now;
@@ -187,6 +187,7 @@ impl Passage {
     /// Puts the machine behind the front. Nothing of it is left when that fails.
     pub fn opens(&mut self) -> Result<()> {
         let done = (|| {
+            self.keep()?;
             self.lays()?;
             self.ways(None, false)?;
             let asks = Asks::Opens { version: VERSION, name: self.name.clone(), machine: self.address.context("the machine has no address")?, doors: self.doors.clone() };
@@ -199,8 +200,7 @@ impl Passage {
             self.keep()
         })();
         if done.is_err() {
-            self.served().take_away();
-            let _ = std::fs::remove_file(file(self.id));
+            self.removed();
         }
         done
     }
@@ -209,6 +209,9 @@ impl Passage {
     /// that `by` names, if there is one, and `anew` says that its own programs have just been put there.
     pub fn ways(&self, record: Option<&Record>, anew: bool) -> Result<()> {
         let _alone = alone("ways")?;
+        if !file(self.id).exists() {
+            return Ok(());
+        }
         let (served, machine, address) = (self.served(), self.machine.as_deref(), self.address);
         let (Some(machine), Some(address)) = (machine, address) else { return Ok(()) };
         let (line, is_new) = (record.map(Record::line), record.is_some_and(|record| !record.old));
@@ -256,16 +259,21 @@ impl Passage {
     /// Nothing of the front's comes here any more.
     pub fn forget(&self) {
         let _ = self.asks(&Asks::Leaves);
-        self.served().take_away();
+        self.removed();
+    }
+
+    fn removed(&self) {
+        // Whoever writes it or leads its packets at this moment is done first.
+        let _alone = (alone("lock"), alone("ways"));
         let _ = std::fs::remove_file(file(self.id));
+        self.served().take_away();
     }
 
     /// Takes the machine from behind the front.
     pub fn ends(&self) -> Result<()> {
         ensure!(self.by.is_none(), "{} is on its way by a move: see `ferry moves`", self.name);
         let said = self.asks(&Asks::Ends);
-        self.served().take_away();
-        let _ = std::fs::remove_file(file(self.id));
+        self.removed();
         match said {
             Ok(Says::No(why)) => bail!("{} is not sent for by the front any more, but the front says: {why}", self.name),
             Err(error) => bail!("nothing of the front is left here, but it does not know that: say `ferry fronts --end {}` there as well ({error:#})", self.name),
@@ -346,5 +354,25 @@ pub fn keeps(id: u32) -> Result<()> {
             pause = Duration::from_millis(50);
         }
         std::thread::sleep(pause);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_way_that_was_forgotten_is_not_brought_back_by_a_late_note() {
+        let folder = tempfile::tempdir().unwrap();
+        super::super::FOLDER.set(Some(folder.path().to_owned()));
+        let mut one = Passage::new(7, 5, [1; 32], "198.51.100.7:7700".parse().unwrap(), [2; 32], "shop", Vec::new());
+        one.keep().unwrap();
+        let mut late = Passage::read(7).unwrap().unwrap();
+        one.change(|one| one.turn = 4).unwrap();
+        late.change(|late| late.told = true).unwrap();
+        assert_eq!((late.turn, late.told), (4, true), "what the other one wrote is lost");
+        std::fs::remove_file(file(7)).unwrap();
+        late.change(|late| late.turn = 9).unwrap();
+        assert!(Passage::read(7).unwrap().is_none() && Passage::all().unwrap().is_empty());
     }
 }
