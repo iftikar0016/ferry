@@ -1047,7 +1047,7 @@ mod tests {
         assert!(is_due(None, seconds(0)));
         // No answer yet: asked again soon. An answer: not before its last minute is over.
         assert!(!is_due(Some(Duration::from_millis(500)), seconds(9)) && is_due(Some(seconds(2)), seconds(9)));
-        assert!(!is_due(Some(seconds(2)), seconds(1)) && !is_due(Some(seconds(60)), seconds(59)) && is_due(Some(seconds(64)), seconds(63)));
+        assert!(!is_due(Some(seconds(2)), seconds(1)) && !is_due(Some(seconds(70)), seconds(69)) && is_due(Some(seconds(76)), seconds(75)));
     }
 
     #[test]

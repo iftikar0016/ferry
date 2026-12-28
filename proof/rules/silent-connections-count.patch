@@ -4,44 +4,7 @@ Noticed by: front
 
 --- a/crates/ferry/src/moving/old.rs
 +++ b/crates/ferry/src/moving/old.rs
-@@ -1,9 +1,10 @@
- //! The old server of a move: it copies the machine while it runs, holds it still for the last changes, gives it away, and
- //! then sends on what still comes for it here.
- 
-+use std::collections::HashMap;
- use std::fs::File;
- use std::io::{BufReader, BufWriter, Read as _, Seek as _, Write};
--use std::net::TcpStream;
-+use std::net::{Ipv4Addr, TcpStream};
- use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
- use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
- use std::time::{Duration, Instant};
-@@ -14,7 +15,7 @@
- use ferry_dock::follow::{Before, Follow, Written};
- use ferry_dock::memory::Memory;
- use ferry_dock::{Dock, Original, assets_file, is_ready, processor, state};
--use ferry_way::Known;
-+use ferry_way::{ASK_AGAIN, Known, TCP, Through};
- use virtax::{Client, Machine, MachineId, Net, Phase};
- 
- use super::record::{Measured, Record, Step};
-@@ -574,13 +575,13 @@
-         passage.change(|one| one.gone = true)?;
-     }
-     expected(record, passage.as_ref());
--    let mut waits = String::new();
-+    let (mut waits, mut asked) = (String::new(), Asked::new());
-     let broken = loop {
-         if record.is_wished("end") {
-             break record.line().through().map_or(0, |all| all.len());
-         }
-         if record.is_wished("off") {
--            let needs = tokio::task::block_in_place(|| needs(record, passage.as_ref()))?;
-+            let needs = tokio::task::block_in_place(|| needs(record, passage.as_ref(), &mut asked))?;
-             if needs.is_empty() {
-                 break 0;
-             }
-@@ -639,22 +640,40 @@
+@@ -640,7 +640,7 @@
              None => Default::default(),
          };
          let flows: Vec<_> = Known::note(address)?.flows().into_iter().chain(others).filter(|flow| !fronted.contains(flow)).collect();
@@ -50,58 +13,12 @@ Noticed by: front
      })();
      if let Err(error) = seeds {
          eprintln!("ferry: connections that say nothing are not counted: {error:#}");
-     }
- }
- 
-+/// When the machine was asked last about each connection, by who is at the other end and both ports.
-+type Asked = HashMap<(Ipv4Addr, u16, u16), Instant>;
-+
-+/// Whether the machine is to be asked about a connection now, that has been silent for so long. It is asked once, and again when
-+/// no answer came. One that has answered may only be ending, and is left alone for as long as that takes.
-+fn is_due(asked: Option<Duration>, quiet: Duration) -> bool {
-+    match asked {
-+        None => true,
-+        Some(ago) if quiet >= ago => ago > Duration::from_secs(1),
-+        Some(ago) => ago > ASK_AGAIN,
-+    }
-+}
-+
- /// What still needs this server, in words; nothing when it can be switched off.
--fn needs(record: &Record, passage: Option<&Passage>) -> Result<Vec<String>> {
-+fn needs(record: &Record, passage: Option<&Passage>, asked: &mut Asked) -> Result<Vec<String>> {
-     let mut needs: Vec<String> = passage.and_then(Passage::needs).into_iter().collect();
--    // The machine itself is asked about each: one that it has not any more counts no more.
--    for _ in 0..3 {
--        record.line().knocks()?;
--        std::thread::sleep(Duration::from_millis(400));
-+    let key = |one: &Through| (one.far, one.far_port, one.near_port);
-+    let mut all = record.line().through()?;
-+    let due: Vec<Through> =
-+        all.iter().filter(|one| one.protocol == TCP && is_due(asked.get(&key(one)).map(Instant::elapsed), one.quiet)).copied().collect();
-+    if !due.is_empty() {
-+        record.line().knocks(&due)?;
-+        asked.extend(due.iter().map(|one| (key(one), Instant::now())));
-+        // Those that the machine has not any more are gone by then.
-+        std::thread::sleep(Duration::from_secs(1));
-+        all = record.line().through()?;
-     }
--    let all = record.line().through()?;
-     needs.extend(all.iter().take(5).map(ToString::to_string));
-     if all.len() > 5 {
-         needs.push(format!("and {} more", all.len() - 5));
-@@ -1022,6 +1041,15 @@
-         rounds.iter().enumerate().map(decide).collect()
+@@ -1047,7 +1047,7 @@
+         assert!(is_due(None, seconds(0)));
+         // No answer yet: asked again soon. An answer: not before its last minute is over.
+         assert!(!is_due(Some(Duration::from_millis(500)), seconds(9)) && is_due(Some(seconds(2)), seconds(9)));
+-        assert!(!is_due(Some(seconds(2)), seconds(1)) && !is_due(Some(seconds(60)), seconds(59)) && is_due(Some(seconds(64)), seconds(63)));
++        assert!(!is_due(Some(seconds(2)), seconds(1)) && !is_due(Some(seconds(70)), seconds(69)) && is_due(Some(seconds(76)), seconds(75)));
      }
  
-+    #[test]
-+    fn a_connection_that_is_ending_is_not_kept_from_it_by_asking() {
-+        let seconds = Duration::from_secs;
-+        assert!(is_due(None, seconds(0)));
-+        // No answer yet: asked again soon. An answer: not before its last minute is over.
-+        assert!(!is_due(Some(Duration::from_millis(500)), seconds(9)) && is_due(Some(seconds(2)), seconds(9)));
-+        assert!(!is_due(Some(seconds(2)), seconds(1)) && !is_due(Some(seconds(60)), seconds(59)) && is_due(Some(seconds(64)), seconds(63)));
-+    }
-+
      #[test]
-     fn a_machine_that_lacks_something_there_is_not_sent_and_hears_what_helps() {
-         let machine = Processor { signature: 7, ..Processor::default() };

@@ -36,8 +36,9 @@ const LINES: u32 = 1420;
 const QUIET: Duration = Duration::from_secs(2 * 3600);
 /// The same for what has no connection, such as UDP.
 const NO_CONNECTION: Duration = Duration::from_secs(180);
-/// How long [`Line::knocks`] may not ask about the same connection again. Linux keeps one that has ended for 60 seconds more.
-pub const ASK_AGAIN: Duration = Duration::from_secs(63);
+/// How long [`Line::knocks`] may not ask about the same connection again. Linux keeps one that has ended for 60 seconds more, and
+/// its timers for that are coarse: measured were 62 to 64.
+pub const ASK_AGAIN: Duration = Duration::from_secs(75);
 /// An entry that is there is newer than what was noted.
 const ONLY_NEW: u64 = 1;
 /// The most bytes that wait for a machine that is held still.
