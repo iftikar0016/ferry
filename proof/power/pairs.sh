@@ -2,6 +2,7 @@
 # The same new machines (first.sh) on two virtual servers of one computer, in turns: one server has ordinary memory, the other has
 # memory that was set aside. So both meet the same computer in the same hour.
 #   pairs.sh HOW...
+# With DISTURB=SECONDS this computer's kernel splits and joins the memory of both servers for ten seconds, every so many seconds (disturb.sh).
 # With ONE_BY_ONE=ordinary or =aside one server follows the other, this one first, each as big as the one in power.sh.
 set -uo pipefail; cd "$(dirname "$0")" || exit; grep -m1 'model name' /proc/cpuinfo; echo "under this computer: $(systemd-detect-virt), kernel $(uname -r), $(free -m | awk '/^Mem/ { print $2 }') MB"
 mkdir -p /tmp/vm-{a,b}
@@ -16,8 +17,12 @@ RAM=aside VM=/tmp/vm-b ADDRESS=198.51.100.3 ./first.sh "$@" > /tmp/aside 2>&1 & 
 for _ in $(seq 300); do grep -q 'is set aside' /tmp/aside && break; kill -0 $aside 2> /dev/null || break; sleep 1; done
 RAM=ordinary VM=/tmp/vm-a ADDRESS=198.51.100.1 ./first.sh "$@" > /tmp/ordinary 2>&1 & ordinary=$!
 (tail -q -n +1 -F /tmp/aside | sed -u 's/^/[aside] /' & tail -q -n +1 -F /tmp/ordinary | sed -u 's/^/[ordinary] /' & wait) 2> /dev/null & tails=$!
-wait $aside; a=$?; wait $ordinary; o=$?; sleep 2; kill $tails; pkill -f 'tail -q -n .1 -F /tmp/'
+if [ -n "${DISTURB:-}" ]; then
+  lies() { for v in a b; do echo "$(cat /tmp/vm-$v/qemu.pid),$(tr ' ' , < /tmp/vm-$v/lies)"; done; }
+  (until [ -e /tmp/vm-a/begun ] && [ -e /tmp/vm-b/begun ]; do sleep 2; done; while kill -0 $aside $ordinary 2> /dev/null; do ./disturb.sh split 4 $(lies); ./disturb.sh join 6 $(lies); echo "  $(date +%T) both servers were disturbed" >> /tmp/ordinary; sleep "$DISTURB"; done) & disturbs=$!
 fi
-count() { echo "$(grep -cE "^(OK|SILENT) \| [0-9]+ \| $2 " "$1") new machines, $(grep -cE "^SILENT \| [0-9]+ \| $2 " "$1") went silent"; }
+wait $aside; a=$?; wait $ordinary; o=$?; sleep 2; kill $tails ${disturbs:-}; pkill -f 'tail -q -n .1 -F /tmp/'
+fi
+count() { echo "$(grep -cE "^(OK|SILENT|NOT SET UP|NOT A VISIT) \| [0-9]+ \| $2 " "$1") new machines, $(grep -cE "^SILENT \| [0-9]+ \| $2 " "$1") went silent, $(grep -cE "^NOT (SET UP|A VISIT) \| [0-9]+ \| $2 " "$1") did not even get that far"; }
 for how in $(printf '%s\n' "$@" | sort -u); do echo "PAIRS | $how | $(systemd-detect-virt) | $(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | xargs) | ordinary memory: $(count /tmp/ordinary "$how") | set aside: $(count /tmp/aside "$how")"; done
-[ $a = 0 ] && [ $o = 0 ] && ! grep -q '^SILENT' /tmp/aside
+[ $a = 0 ] && [ $o = 0 ] && ! grep -qE '^(SILENT|NOT )' /tmp/aside
