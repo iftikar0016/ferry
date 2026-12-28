@@ -38,6 +38,6 @@ jobs:
         with: { name: ferry, path: ferry, retention-days: 3 }
   part:
     needs: build
-    strategy: { fail-fast: false, max-parallel: 2, matrix: { what: "${{ fromJSON(needs.build.outputs.parts) }}" } }
+    strategy: { fail-fast: false, max-parallel: 6, matrix: { what: "${{ fromJSON(needs.build.outputs.parts) }}" } }
     uses: ./.github/workflows/front-part.yml
     with: { what: "${{ matrix.what }}" }

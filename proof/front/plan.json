@@ -1,1 +1,1 @@
-{ "parts": ["load 1"] }
+{ "parts": ["load 1", "trials 1 9", "trials 5 9"] }
