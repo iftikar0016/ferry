@@ -3,7 +3,7 @@ name: virtax
 on:
   workflow_dispatch:
     inputs:
-      version: { description: Version of virtax, default: 0.1.24, type: string }
+      version: { description: Version of virtax, default: 0.1.25, type: string }
       run: { description: Run of `check` to take ferry from; empty for the newest release, default: '', type: string }
 permissions: { contents: read, actions: read }
 env: { CARGO_TERM_COLOR: never, GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
