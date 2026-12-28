@@ -1,0 +1,370 @@
+//! A front: a small server that stands before a machine's own (`bpf/front.bpf.c`). Clients connect to its address, and it sends
+//! their packets on to whatever server the machine is on. So a machine can move, and its old server be switched off, while the
+//! connections that came by the front go on.
+//!
+//! [`Front`] is the front's own end, [`Served`] the end on a server that a machine behind it is on. Between them lies an
+//! encrypted line for each such server, and in it a tunnel. As with a move, all of it goes on when ferry ends or is killed.
+
+use std::collections::HashSet;
+use std::net::{Ipv4Addr, SocketAddr};
+use std::path::{Path, PathBuf};
+
+use anyhow::{Context as _, Result, ensure};
+use aya::maps::{Array, HashMap, Map, MapData};
+use aya::programs::TcAttachType;
+use aya::{Ebpf, Pod};
+use defguard_wireguard_rs::key::Key;
+use defguard_wireguard_rs::{Kernel, WGApi, WireguardInterfaceApi as _};
+
+use super::{Line, MACHINES, PINS, QUIET, hung, ip, laid, number_of, peer, since_the_start};
+
+static PROGRAMS: &[u8] = aya::include_bytes_aligned!(concat!(env!("OUT_DIR"), "/front.bpf.o"));
+
+/// The UDP port of the tunnels within the lines. It is not the usual one, which the line of a move has on the same server.
+const TUNNELS: &str = "6083";
+pub const TCP: u8 = 6;
+pub const UDP: u8 = 17;
+
+/// A server's place at a front, by which both know their addresses on the line between them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Seat(pub u16);
+
+impl Seat {
+    /// How many there are.
+    pub const ALL: u16 = 6400;
+
+    /// The range is one that is never routed, and apart from the one of the moves' lines.
+    fn address(self, end: u8) -> Ipv4Addr {
+        let Self(seat) = self;
+        Ipv4Addr::new(169, 254, 101 + (seat % Self::ALL / 64) as u8, (seat % 64) as u8 * 4 + end)
+    }
+
+    /// Where the front is reached over the line.
+    #[must_use]
+    pub fn front(self) -> Ipv4Addr {
+        self.address(1)
+    }
+
+    /// Where the server is.
+    #[must_use]
+    pub fn server(self) -> Ipv4Addr {
+        self.address(2)
+    }
+}
+
+/// An open port of the front, and the machine's port behind it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Door {
+    pub protocol: u8,
+    pub outer: u16,
+    pub inner: u16,
+}
+
+/// A machine behind a front.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Behind {
+    /// The front's number for it, below 2^24.
+    pub number: u32,
+    pub machine: Ipv4Addr,
+    /// The server it is on, and all that may answer for it.
+    pub at: Seat,
+    pub may: Vec<Seat>,
+    pub doors: Vec<Door>,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct Card {
+    card: u32,
+    address: [u8; 4],
+    tunnel: u32,
+    pad: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+struct Here {
+    front: u32,
+    port: u32,
+    address: [u8; 4],
+    after: u32,
+}
+
+// SAFETY: plain numbers without padding, laid out as in front.bpf.c.
+unsafe impl Pod for Card {}
+// SAFETY: as above.
+unsafe impl Pod for Here {}
+
+fn pinned<T>(at: &Path, name: &str, open: impl FnOnce(MapData) -> Map, into: impl FnOnce(Map) -> Result<T>) -> Result<T> {
+    into(open(MapData::from_pin(at.join(name)).with_context(|| format!("{} is gone", at.join(name).display()))?))
+}
+
+/// Makes a map hold these entries and no others. What stays is written over in place, so no packet finds it missing.
+fn holds<K: Pod + Eq + std::hash::Hash, V: Pod>(pins: &Path, name: &str, entries: Vec<(K, V)>) -> Result<()> {
+    let mut map: HashMap<_, K, V> = pinned(pins, name, Map::HashMap, |map| Ok(map.try_into()?))?;
+    let wanted: HashSet<K> = entries.iter().map(|(key, _)| *key).collect();
+    for (key, value) in entries {
+        map.insert(key, value, 0)?;
+    }
+    let left: Vec<K> = map.keys().filter_map(std::result::Result::ok).filter(|key| !wanted.contains(key)).collect();
+    left.iter().try_for_each(|key| Ok(map.remove(key)?))
+}
+
+fn tunnel_laid(name: &str, kind: &[&str]) -> Result<()> {
+    let _ = ip(&["link", "del", "dev", name]);
+    ip(&[&["link", "add", name, "type", "geneve"], kind, &["dstport", TUNNELS]].concat())?;
+    ip(&["link", "set", "dev", name, "mtu", MACHINES])?;
+    ip(&["link", "set", "dev", name, "up"])
+}
+
+/// The front's end of all its lines, by the front's number.
+#[derive(Clone, Copy, Debug)]
+pub struct Front(pub u32);
+
+impl Front {
+    #[must_use]
+    pub fn device(&self) -> String {
+        format!("ferryf{:08x}", self.0)
+    }
+
+    #[must_use]
+    pub fn tunnel(&self) -> String {
+        format!("ferryg{:08x}", self.0)
+    }
+
+    fn pins(&self) -> PathBuf {
+        PathBuf::from(PINS).join(self.device())
+    }
+
+    /// Whether all of it is there, as [`Front::lay`] leaves it.
+    #[must_use]
+    pub fn is_laid(&self) -> bool {
+        number_of(&self.device()).is_ok() && number_of(&self.tunnel()).is_ok() && self.pins().join("whole").exists()
+    }
+
+    /// Lays the line for all servers and puts the programs at the `card` that the world comes in by, with `address`.
+    ///
+    /// # Errors
+    ///
+    /// When the port is taken, or the kernel is older than 6.6.
+    pub fn lay(&self, own: [u8; 32], port: u16, card: &str, address: Ipv4Addr) -> Result<()> {
+        self.take_away();
+        laid(&self.device(), own, port, "", None)?;
+        tunnel_laid(&self.tunnel(), &["external"])?;
+        let pins = self.pins();
+        std::fs::create_dir(&pins).with_context(|| format!("cannot make {}", pins.display()))?;
+        let mut programs = Ebpf::load(PROGRAMS).context("the kernel does not take the packet programs")?;
+        let here = Card { card: number_of(card)?, address: address.octets(), tunnel: number_of(&self.tunnel())?, pad: 0 };
+        Array::<_, Card>::try_from(programs.map_mut("card").context("no map called card")?)?.set(0, here, 0)?;
+        for map in ["behinds", "doors", "outers", "mays"] {
+            programs.map(map).with_context(|| format!("no map called {map}"))?.pin(pins.join(map))?;
+        }
+        hung(&mut programs, "front_out", &self.tunnel(), TcAttachType::Ingress, &pins.join("front_out"))?;
+        hung(&mut programs, "front_in", card, TcAttachType::Ingress, &pins.join("front_in"))?;
+        // One that ferry was killed over is laid anew.
+        programs.map("card").context("no map called card")?.pin(pins.join("whole"))?;
+        Ok(())
+    }
+
+    /// Lets the server with this public key take `seat`. `at` is where it is reached, if it does not speak first.
+    ///
+    /// # Errors
+    ///
+    /// When there is no line.
+    pub fn lets(&self, seat: Seat, server: [u8; 32], at: Option<SocketAddr>) -> Result<()> {
+        let _ = ip(&["addr", "add", &format!("{}/30", seat.front()), "dev", &self.device()]);
+        Ok(WGApi::<Kernel>::new(self.device())?.configure_peer(&peer(server, at, seat.server())?)?)
+    }
+
+    /// Lets it no more.
+    pub fn lets_no_more(&self, seat: Seat, server: [u8; 32]) {
+        let _ = WGApi::<Kernel>::new(self.device()).and_then(|line| line.remove_peer(&Key::new(server)));
+        let _ = ip(&["addr", "del", &format!("{}/30", seat.front()), "dev", &self.device()]);
+    }
+
+    /// Has the programs know these machines and no others, with their ports. A machine that has moved is sent its packets to its
+    /// new server from the very next one on.
+    ///
+    /// # Errors
+    ///
+    /// When there is no line.
+    pub fn knows(&self, all: &[Behind]) -> Result<()> {
+        let pins = self.pins();
+        let door = |number: u32, port: u16, protocol: u8| -> [u8; 8] {
+            let ([a, b, c, d], [high, low]) = (number.to_ne_bytes(), port.to_be_bytes());
+            [a, b, c, d, high, low, protocol, 0]
+        };
+        // A door is opened last and closed first, so that nobody comes through one to nowhere.
+        holds(&pins, "behinds", all.iter().map(|one| (one.number, [one.machine.octets(), one.at.server().octets()])).collect())?;
+        holds(&pins, "mays", all.iter().flat_map(|one| one.may.iter().map(|seat| ([one.number.to_ne_bytes(), seat.server().octets()], 1u8))).collect())?;
+        let each = || all.iter().flat_map(|one| one.doors.iter().map(|door| (one.number, *door)));
+        holds(&pins, "outers", each().map(|(number, one)| (door(number, one.inner, one.protocol), one.outer.to_be_bytes())).collect())?;
+        holds(&pins, "doors", each().map(|(number, one)| {
+            let [high, low] = one.outer.to_be_bytes();
+            ([high, low, one.protocol, 0], door(number, one.inner, 0))
+        }).collect())
+    }
+
+    pub fn take_away(&self) {
+        let _ = std::fs::remove_dir_all(self.pins());
+        for device in [self.tunnel(), self.device()] {
+            let _ = ip(&["link", "del", "dev", &device]);
+        }
+    }
+}
+
+/// A server's end of the line to the front, for one machine: by a number of its own, the front's number for the machine, and the
+/// server's seat there.
+#[derive(Clone, Copy, Debug)]
+pub struct Served {
+    pub id: u32,
+    pub number: u32,
+    pub seat: Seat,
+}
+
+impl Served {
+    #[must_use]
+    pub fn device(&self) -> String {
+        format!("ferrys{:08x}", self.id)
+    }
+
+    #[must_use]
+    pub fn tunnel(&self) -> String {
+        format!("ferryh{:08x}", self.id)
+    }
+
+    fn pins(&self) -> PathBuf {
+        PathBuf::from(PINS).join(self.device())
+    }
+
+    /// Lays the line to the front, which has the public key `front` and is reached `at`.
+    ///
+    /// # Errors
+    ///
+    /// When the kernel has no WireGuard.
+    pub fn lay(&self, own: [u8; 32], front: [u8; 32], at: SocketAddr) -> Result<()> {
+        self.take_away();
+        laid(&self.device(), own, 0, &format!("{}/30", self.seat.server()), Some(peer(front, Some(at), self.seat.front())?))?;
+        tunnel_laid(&self.tunnel(), &["id", &self.number.to_string(), "remote", &self.seat.front().to_string()])
+    }
+
+    #[must_use]
+    pub fn is_laid(&self) -> bool {
+        number_of(&self.device()).is_ok() && number_of(&self.tunnel()).is_ok()
+    }
+
+    /// Puts the programs at the machine's `port`. What comes by the `relay` of a move, if there is one, counts as from the front.
+    ///
+    /// # Errors
+    ///
+    /// When the kernel is older than 6.6, or there is no such port.
+    pub fn lead(&self, port: &str, machine: Ipv4Addr, relay: Option<&Line>) -> Result<()> {
+        let pins = self.pins();
+        let _ = std::fs::remove_dir_all(&pins);
+        std::fs::create_dir(&pins).with_context(|| format!("cannot make {}", pins.display()))?;
+        let mut programs = Ebpf::load(PROGRAMS).context("the kernel does not take the packet programs")?;
+        let here = Here { front: number_of(&self.tunnel())?, port: number_of(port)?, address: machine.octets(), after: 0 };
+        Array::<_, Here>::try_from(programs.map_mut("served").context("no map called served")?)?.set(0, here, 0)?;
+        programs.map("fronted").context("no map called fronted")?.pin(pins.join("fronted"))?;
+        hung(&mut programs, "served_out", port, TcAttachType::Ingress, &pins.join("served_out"))?;
+        hung(&mut programs, "served_in", port, TcAttachType::Egress, &pins.join("served_in"))?;
+        if let Some(line) = relay {
+            hung(&mut programs, "served_line", &line.relay(), TcAttachType::Ingress, &pins.join("relayed"))?;
+        }
+        hung(&mut programs, "served_line", &self.tunnel(), TcAttachType::Ingress, &pins.join("served_line"))?;
+        // Last, so that one that ferry was killed over is led anew.
+        programs.map("served").context("no map called served")?.pin(pins.join("served"))?;
+        Ok(())
+    }
+
+    /// Whether the machine's packets have a way here.
+    #[must_use]
+    pub fn has_way(&self) -> bool {
+        self.pins().join("served").exists()
+    }
+
+    /// Whether what comes by the front goes after the machine, over the relay of its move, and nothing goes back from here.
+    ///
+    /// # Errors
+    ///
+    /// When there is no way here, or no relay.
+    pub fn after(&self, line: Option<&Line>) -> Result<()> {
+        let after = line.map_or(Ok(0), |line| number_of(&line.relay()))?;
+        let mut map: Array<_, Here> = pinned(&self.pins(), "served", Map::Array, |map| Ok(map.try_into()?))?;
+        let here = map.get(&0, 0)?;
+        Ok(map.set(0, Here { after, ..here }, 0)?)
+    }
+
+    fn fronted(&self) -> Result<HashMap<MapData, [u8; 12], u64>> {
+        pinned(&self.pins(), "fronted", Map::LruHashMap, |map| Ok(map.try_into()?))
+    }
+
+    /// The connections that came by the front, each as the programs know it.
+    ///
+    /// # Errors
+    ///
+    /// When there is no way here.
+    pub fn known(&self) -> Result<Vec<[u8; 12]>> {
+        let now = since_the_start()?.saturating_sub(QUIET).as_nanos();
+        Ok(self.fronted()?.iter().flatten().filter(|(_, used)| u128::from(*used) >= now).map(|(flow, _)| flow).collect())
+    }
+
+    /// Has them known here too: at the new server of a machine that brings them along.
+    ///
+    /// # Errors
+    ///
+    /// When there is no way here.
+    pub fn learns(&self, flows: &[[u8; 12]]) -> Result<()> {
+        let now = u64::try_from(since_the_start()?.as_nanos())?;
+        let mut map = self.fronted()?;
+        flows.iter().try_for_each(|flow| Ok(map.insert(flow, now, 0)?))
+    }
+
+    pub fn take_away(&self) {
+        let _ = std::fs::remove_dir_all(self.pins());
+        for device in [self.tunnel(), self.device()] {
+            let _ = ip(&["link", "del", "dev", &device]);
+        }
+    }
+}
+
+/// Says whether two doors would lead to the same port of the machine, or be the same: an answer could not tell them apart.
+///
+/// # Errors
+///
+/// When they would.
+pub fn apart(doors: &[Door]) -> Result<()> {
+    let (mut outer, mut inner) = (HashSet::new(), HashSet::new());
+    for door in doors {
+        ensure!(door.outer != 0 && door.inner != 0, "0 is no port");
+        ensure!(outer.insert((door.protocol, door.outer)), "the front's port {} is named twice", door.outer);
+        ensure!(inner.insert((door.protocol, door.inner)), "the machine's port {} is named twice: each can be reached by one port of the front", door.inner);
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_seat_has_two_addresses_of_its_own_apart_from_the_lines_of_moves() {
+        let mut all = HashSet::new();
+        for seat in (0..Seat::ALL).map(Seat) {
+            for address in [seat.front(), seat.server()] {
+                let [a, b, c, d] = address.octets();
+                assert!((a, b) == (169, 254) && (101..=200).contains(&c) && !matches!(d % 4, 0 | 3), "{address}");
+                assert!(all.insert(address));
+            }
+        }
+    }
+
+    #[test]
+    fn two_doors_to_one_port_are_refused() {
+        let door = |protocol, outer, inner| Door { protocol, outer, inner };
+        assert!(apart(&[door(TCP, 80, 8080), door(TCP, 443, 8443), door(UDP, 80, 8080)]).is_ok());
+        assert!(apart(&[door(TCP, 80, 8080), door(TCP, 80, 9090)]).is_err());
+        assert!(apart(&[door(TCP, 80, 8080), door(TCP, 81, 8080)]).is_err());
+        assert!(apart(&[door(TCP, 0, 8080)]).is_err());
+    }
+}

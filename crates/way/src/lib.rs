@@ -19,8 +19,11 @@ use defguard_wireguard_rs::key::Key;
 use defguard_wireguard_rs::net::IpAddrMask;
 use defguard_wireguard_rs::{InterfaceConfiguration, Kernel, WGApi, WireguardInterfaceApi as _};
 
+mod front;
+mod knock;
 mod known;
 
+pub use front::{Behind, Door, Front, Seat, Served, TCP, UDP, apart};
 pub use known::Known;
 
 static PROGRAMS: &[u8] = aya::include_bytes_aligned!(concat!(env!("OUT_DIR"), "/way.bpf.o"));
@@ -31,6 +34,10 @@ const MACHINES: &str = "1450";
 const LINES: u32 = 1420;
 /// How long a connection that neither end has closed is taken for open though nothing goes over it.
 const QUIET: Duration = Duration::from_secs(2 * 3600);
+/// The same for what has no connection, such as UDP.
+const NO_CONNECTION: Duration = Duration::from_secs(180);
+/// An entry that is there is newer than what was noted.
+const ONLY_NEW: u64 = 1;
 /// The most bytes that wait for a machine that is held still.
 const WAITING: &str = "67108864";
 /// How long after a move what is not TCP and goes on from before is still taken for that.
@@ -119,6 +126,49 @@ fn number_of(device: &str) -> Result<u32> {
     Ok(number.trim().parse()?)
 }
 
+/// The other end of an encrypted line: the only one that anything from `there` is taken from.
+fn peer(public: [u8; 32], at: Option<SocketAddr>, there: Ipv4Addr) -> Result<Peer> {
+    let mut other = Peer::new(Key::new(public));
+    other.endpoint = at;
+    other.persistent_keepalive_interval = Some(5);
+    other.allowed_ips = vec![format!("{there}/32").parse::<IpAddrMask>()?];
+    Ok(other)
+}
+
+/// Lays one end of an encrypted line.
+fn laid(name: &str, own: [u8; 32], port: u16, here: &str, other: Option<Peer>) -> Result<()> {
+    let made = (|| -> Result<()> {
+        let line = WGApi::<Kernel>::new(name.to_owned())?;
+        line.create_interface()?;
+        line.configure_interface(&InterfaceConfiguration {
+            name: name.to_owned(),
+            prvkey: Key::new(own).to_string(),
+            addresses: if here.is_empty() { Vec::new() } else { vec![here.parse::<IpAddrMask>()?] },
+            port: port.into(),
+            peers: other.into_iter().collect(),
+            mtu: Some(LINES),
+        })?;
+        Ok(())
+    })();
+    made.context("the encrypted line is not laid: ferry needs WireGuard, which Linux has had since 5.6")?;
+    ip(&["link", "set", "dev", name, "up"])
+}
+
+/// Loads one program and hangs it before all others at `device`, where it stays when ferry ends: under its name in `pins`.
+fn hung(programs: &mut Ebpf, name: &str, device: &str, way: TcAttachType, pin: &std::path::Path) -> Result<()> {
+    let program: &mut SchedClassifier =
+        programs.program_mut(name).with_context(|| format!("no program called {name}"))?.try_into()?;
+    if program.fd().is_err() {
+        program.load().with_context(|| format!("the kernel refuses the packet program {name}"))?;
+    }
+    let hung = program
+        .attach_with_options(device, way, TcAttachOptions::TcxOrder(LinkOrder::first()))
+        .with_context(|| format!("the packet program {name} has no place at {device}: Linux 6.6 or newer is needed"))?;
+    let link: FdLink = program.take_link(hung)?.try_into()?;
+    link.pin(pin)?;
+    Ok(())
+}
+
 /// A new key of a line's end.
 #[must_use]
 pub fn fresh_key() -> [u8; 32] {
@@ -147,6 +197,12 @@ impl Line {
     #[must_use]
     pub fn tunnel(&self) -> String {
         format!("ferryt{:08x}", self.move_)
+    }
+
+    /// The name of the device beside the tunnel, for what came by a front ([`Served`]) and is sent on while the machine moves.
+    #[must_use]
+    pub fn relay(&self) -> String {
+        format!("ferryr{:08x}", self.move_)
     }
 
     fn pins(&self) -> PathBuf {
@@ -180,29 +236,28 @@ impl Line {
     pub fn lay(&self, ends: &Ends) -> Result<()> {
         self.take_away();
         let name = self.device();
-        let made = (|| -> Result<()> {
-            let line = WGApi::<Kernel>::new(name.clone())?;
-            line.create_interface()?;
-            let mut other = Peer::new(Key::new(ends.other));
-            other.endpoint = ends.at;
-            other.persistent_keepalive_interval = Some(5);
-            other.allowed_ips = vec![format!("{}/32", self.there()).parse::<IpAddrMask>()?];
-            line.configure_interface(&InterfaceConfiguration {
-                name: name.clone(),
-                prvkey: Key::new(ends.own).to_string(),
-                addresses: vec![format!("{}/30", self.here()).parse::<IpAddrMask>()?],
-                port: ends.port.into(),
-                peers: vec![other],
-                mtu: Some(LINES),
-            })?;
-            Ok(())
-        })();
-        made.context("the encrypted line is not laid: ferry needs WireGuard, which Linux has had since 5.6")?;
-        ip(&["link", "set", "dev", &name, "up"])?;
+        laid(&name, ends.own, ends.port, &format!("{}/30", self.here()), Some(peer(ends.other, ends.at, self.there())?))?;
         let (tunnel, there, id) = (self.tunnel(), self.there().to_string(), (self.move_ & 0x00ff_ffff).to_string());
         ip(&["link", "add", &tunnel, "type", "geneve", "id", &id, "remote", &there])?;
         ip(&["link", "set", "dev", &tunnel, "mtu", MACHINES])?;
         ip(&["link", "set", "dev", &tunnel, "up"])
+    }
+
+    /// Lays a second tunnel in the line, for what came by a front.
+    ///
+    /// # Errors
+    ///
+    /// When there is no line.
+    pub fn lay_relay(&self) -> Result<()> {
+        let (relay, there, id) = (self.relay(), self.there().to_string(), ((self.move_ & 0x00ff_ffff) ^ 0x0080_0000).to_string());
+        let _ = ip(&["link", "del", "dev", &relay]);
+        ip(&["link", "add", &relay, "type", "geneve", "id", &id, "remote", &there])?;
+        ip(&["link", "set", "dev", &relay, "mtu", MACHINES])?;
+        if self.side == Side::Old {
+            queue(&relay, "add", &["limit", WAITING]);
+            queue(&relay, "change", &["release_indefinite"]);
+        }
+        ip(&["link", "set", "dev", &relay, "up"])
     }
 
     /// Whether the line is there.
@@ -215,7 +270,7 @@ impl Line {
     }
 
     fn take_away_devices(&self) {
-        for device in [self.tunnel(), self.device()] {
+        for device in [self.relay(), self.tunnel(), self.device()] {
             let _ = ip(&["link", "del", "dev", &device]);
         }
     }
@@ -270,14 +325,7 @@ impl Line {
             Side::New => [("new_port_in", port, into), ("new_port_out", port, out), ("new_line", &*tunnel, out)],
         };
         for (name, device, way) in places {
-            let program: &mut SchedClassifier =
-                programs.program_mut(name).with_context(|| format!("no program called {name}"))?.try_into()?;
-            program.load().with_context(|| format!("the kernel refuses the packet program {name}"))?;
-            let hung = program
-                .attach_with_options(device, way, TcAttachOptions::TcxOrder(LinkOrder::first()))
-                .with_context(|| format!("the packet program {name} has no place at {device}: Linux 6.6 or newer is needed"))?;
-            let link: FdLink = program.take_link(hung)?.try_into()?;
-            link.pin(pins.join(name))?;
+            hung(&mut programs, name, device, way, &pins.join(name))?;
         }
         Ok(())
     }
@@ -305,12 +353,16 @@ impl Line {
 
     /// Keeps what comes for the machine here while it is held still, in place of sending it after it.
     pub fn gather(&self) {
-        queue(&self.tunnel(), "change", &["block"]);
+        for device in [self.tunnel(), self.relay()] {
+            queue(&device, "change", &["block"]);
+        }
     }
 
     /// Sends on what was gathered, in its order, and from now on all that comes.
     pub fn let_go(&self) {
-        queue(&self.tunnel(), "change", &["release_indefinite"]);
+        for device in [self.tunnel(), self.relay()] {
+            queue(&device, "change", &["release_indefinite"]);
+        }
     }
 
     /// Whether the machine at the old place is one that nobody may hear any more: it runs elsewhere.
@@ -329,14 +381,87 @@ impl Line {
     ///
     /// When there is no way here.
     pub fn open(&self) -> Result<usize> {
+        Ok(self.through()?.iter().filter(|one| one.protocol == TCP).count())
+    }
+
+    fn flows(&self) -> Result<HashMap<MapData, Flow, Last>> {
         let map = Map::LruHashMap(MapData::from_pin(self.pins().join("open")).context("the way is gone")?);
-        let flows: HashMap<_, Flow, Last> = map.try_into()?;
+        Ok(map.try_into()?)
+    }
+
+    /// What goes on through the old place: the TCP connections that nobody has ended, and what else went through a short while ago.
+    ///
+    /// # Errors
+    ///
+    /// When there is no way here.
+    pub fn through(&self) -> Result<Vec<Through>> {
         let now = since_the_start()?;
-        Ok(flows
-            .iter()
-            .flatten()
-            .filter(|(_, last)| last.ended != 3 && now.saturating_sub(Duration::from_nanos(last.used)) < QUIET)
-            .count())
+        let mut all = Vec::new();
+        for (Flow(flow), last) in self.flows()?.iter().flatten() {
+            let quiet = now.saturating_sub(Duration::from_nanos(last.used));
+            let one = Through::of(&flow, quiet);
+            if last.ended != 3 && quiet < if one.protocol == TCP { QUIET } else { NO_CONNECTION } {
+                all.push(one);
+            }
+        }
+        all.sort_by_key(|one| (one.quiet, one.far, one.far_port));
+        Ok(all)
+    }
+
+    /// Counts these connections as going on through the old place, though nothing of them has come through it since the machine
+    /// moved. [`Line::knocks`] finds out whether the machine still has them.
+    ///
+    /// # Errors
+    ///
+    /// When there is no way here.
+    pub fn expects(&self, flows: &[[u8; 12]]) -> Result<()> {
+        let used = u64::try_from(since_the_start()?.as_nanos())?;
+        let mut map = self.flows()?;
+        for flow in flows {
+            // One that is known already is known better.
+            let _ = map.insert(Flow(*flow), Last { used, ended: 0 }, ONLY_NEW);
+        }
+        Ok(())
+    }
+
+    /// Asks the machine at its new place about every TCP connection that goes on through the old one: with a segment of it that says
+    /// nothing. A machine that has the connection answers with where it stands, and one that has it not says so (RFC 9293, 3.10.7),
+    /// and then it counts no more. To whoever is at the other end either says nothing new.
+    ///
+    /// # Errors
+    ///
+    /// When there is no way here, or the packets cannot be sent.
+    pub fn knocks(&self) -> Result<()> {
+        ensure!(self.side == Side::Old, "only the old place knocks");
+        let map = Map::Array(MapData::from_pin(self.pins().join("place")).context("the way is gone")?);
+        let place = Array::<_, Place>::try_from(map)?.get(&0, 0)?;
+        let to = knock::Knocks::at(&self.tunnel())?;
+        self.through()?.iter().filter(|one| one.protocol == TCP).try_for_each(|one| to.at_door(one, place.address))
+    }
+}
+
+/// Something that goes on through the old place of a machine: whoever is at the other end, and the machine's own port.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Through {
+    pub far: Ipv4Addr,
+    pub far_port: u16,
+    pub near_port: u16,
+    pub protocol: u8,
+    /// How long nothing has come of it.
+    pub quiet: Duration,
+}
+
+impl Through {
+    fn of(flow: &[u8; 12], quiet: Duration) -> Self {
+        let port = |at: usize| u16::from_be_bytes([flow[at], flow[at + 1]]);
+        Self { far: Ipv4Addr::new(flow[0], flow[1], flow[2], flow[3]), near_port: port(4), far_port: port(6), protocol: flow[8], quiet }
+    }
+}
+
+impl std::fmt::Display for Through {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let kind = if self.protocol == TCP { "" } else { " over UDP" };
+        write!(f, "{}:{} with its port {}{kind}, silent for {} s", self.far, self.far_port, self.near_port, self.quiet.as_secs())
     }
 }
 
@@ -361,6 +486,12 @@ mod tests {
             assert!((1..=100).contains(&c));
             assert!(old.device().len() < 16 && old.tunnel().len() < 16);
         }
+    }
+
+    #[test]
+    fn what_goes_through_is_read_as_the_programs_note_it() {
+        let one = Through::of(&[198, 51, 100, 2, 0x15, 0x38, 0xc9, 0x3a, 6, 0, 0, 0], Duration::from_secs(3));
+        assert_eq!(one.to_string(), "198.51.100.2:51514 with its port 5432, silent for 3 s");
     }
 
     #[test]

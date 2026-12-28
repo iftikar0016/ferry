@@ -11,6 +11,7 @@ repository.workspace = true
 anyhow.workspace = true
 aya.workspace = true
 defguard_wireguard_rs.workspace = true
+libc.workspace = true
 
 [lints]
 workspace = true
