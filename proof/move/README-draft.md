@@ -33,13 +33,23 @@ Five more rows (with the front's there are more, see `proof/front/README-draft.m
 
 ## In "What was measured"
 
-**Moving without a restart** ([`proof/move/asis.sh`](proof/move/asis.sh)), virtax 0.1.25. In each machine Postgres was at full work, beside a program that uses every feature its processor was shown to have, again and again, and compares what comes out ([`uses.c`](proof/move/uses.c)). Outside were 24 connections and 8 clients that wrote. What has to happen does not come from Ferry: the test compares the two computers itself. NOT FINISHED, so far:
+**Moving without a restart** ([`proof/move/asis.sh`](proof/move/asis.sh)), virtax 0.1.25, two of GitHub's computers with a cluster each and the open internet between them. In each machine Postgres was at full work, beside a program that uses every feature its processor was shown to have, again and again, and compares what comes out ([`uses.c`](proof/move/uses.c)). Outside were 24 connections and 8 clients that wrote. What has to happen does not come from Ferry: the test compares the two computers itself, and fails when Ferry decides otherwise. Which computers one gets is luck.
 
-| Servers | What happened | Held still | Connections broken | Confirmed writes lost |
+| From | To | What happened | Held still | Connections broken |
 |---|---|---|---|---|
-| AMD EPYC 9V74 to EPYC 9V45 | moved as it is, all 38 kinds of features still right after it | 0.41 s | 0 of 32 | 0 of 26,648 |
-| Intel Xeon 8370C to AMD EPYC 9V45 | refused after 1.2 s, ran on; moved after `ferry ready` | 0.03 s, then 0.32 s | 0 of 32, twice | 0 of 44,795, then 0 of 24,037 |
-| AMD EPYC 9V45 to Intel Xeon 8573C | refused after 1.2 s, ran on; moved after `ferry ready` | 0.03 s, then 0.57 s | 0 of 32, twice | 0 of 54,866, then 0 of 33,062 |
+| Intel Xeon 8573C | the same model | moved as it is | 0.38 s | 0 of 32 |
+| AMD EPYC 7763 | the same model | moved as it is | 0.47 s | 0 of 32 |
+| AMD EPYC 7763 | EPYC 9V74, newer | moved as it is | 0.57 s | 0 of 32 |
+| AMD EPYC 9V74 | EPYC 9V45, newer | moved as it is | 0.41 s | 0 of 32 |
+| AMD EPYC 9V45 | EPYC 7763, older: no AVX-512 | refused, then moved after `ferry ready` | 0.41 s | 0 of 32, twice |
+| AMD EPYC 9V74 | EPYC 7763, older | refused, though Linux names nothing that is missing; then moved after `ferry ready` | 0.45 s | 0 of 32, twice |
+| AMD EPYC 9V45 | Intel Xeon 8573C | refused, then moved after `ferry ready` | 0.57 s | 0 of 32, twice |
+| AMD EPYC 7763 | Intel Xeon 8573C | refused, then moved after `ferry ready` | 0.78 s | 0 of 32, twice |
+| Intel Xeon 8370C | AMD EPYC 9V45 | refused, then moved after `ferry ready` | 0.32 s | 0 of 32, twice |
 
-- **Killed and cut on purpose,** with two steps more than before (the look at the machine, and the new server's answer): 24 of 48 trials have run, all 24 were right.
-- Runs: [1](https://github.com/iftikar0016/ferry/actions/runs/52272501323), [2](https://github.com/iftikar0016/ferry/actions/runs/52275091222), [3](https://github.com/iftikar0016/ferry/actions/runs/52277165475), [4](https://github.com/iftikar0016/ferry/actions/runs/52284878043). Some pairs of computers found no path to each other, and nothing was tested on them.
+- **After each move without a restart every feature still worked:** 37 or 38 kinds on the newer models, among them AVX-512. None of 480,089 confirmed writes of these tests was lost, and Postgres's own checker found every table whole.
+- **One refusal looks strict and is right:** from EPYC 9V74 to the older 7763 one bit was missing, which only says that an old mode of the processor is absent. No program would notice. But virtax compares it too, and would not take the machine.
+- **The look beforehand** held the machine still for 0.03 to 0.04 s. A refusal came 1.1 to 1.6 s after the command. Nothing of the try was left on either server, and the machine had not been started anew.
+- **Killed and cut on purpose** ([`proof/move/trials.sh`](proof/move/trials.sh)), now at 21 steps, with the look and the answer among them: 48 trials, all right. Of 1,012,243 confirmed writes none was lost, and no connection broke. The clients waited at most 0.7 s when Ferry was killed and 14 s when the line was cut for 8.
+- Runs: [1](https://github.com/iftikar0016/ferry/actions/runs/52272501323), [2](https://github.com/iftikar0016/ferry/actions/runs/52275091222), [3](https://github.com/iftikar0016/ferry/actions/runs/52277165475), [4](https://github.com/iftikar0016/ferry/actions/runs/52284878043), [5](https://github.com/iftikar0016/ferry/actions/runs/52298966207), [6](https://github.com/iftikar0016/ferry/actions/runs/52300198084). In them some pairs of computers found no path to each other, and nothing was tested on those.
+- **Not one run of the final code:** the tests ran while small things were still changed. The complete test comes after merging.
