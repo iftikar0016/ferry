@@ -22,6 +22,7 @@ use std::time::Duration;
 use anyhow::{Context as _, Result, bail, ensure};
 use ferry_bill::Key;
 
+use crate::fronting::passage::Passage;
 use crate::moving::{self, from_environment};
 use crate::{cluster, page, say};
 use record::{Measured, Step, Visit};
@@ -75,12 +76,15 @@ pub async fn visit(args: Goes) -> Result<()> {
     ensure!(machine.phase == virtax::Phase::Running, "{} does not run", machine.name);
     let nets: Vec<_> = machine.shape.nets().cloned().collect();
     ensure!(nets.len() == 1, "a machine on a visit has one network card, and {} has {}", machine.name, nets.len());
+    stands_free(machine.id.as_str(), &machine.name)?;
     let state = ferry_dock::processor::here()?;
     ensure!(state.vendor == "GenuineIntel" || state.vendor == "AuthenticAMD", "this server's processor is made by nobody the tab knows");
     ensure!(machine.shape.cpus == 1, "a machine on a visit has one processor, and {} has {}", machine.name, machine.shape.cpus);
     // To take it home virtax stops the machine and starts it, and promises no worker for that.
     ensure!(cluster::workers(&client).await? == 1, "a machine visits a tab only from a cluster with one worker, and this one has more: virtax might start it on another one when it comes home");
     let _alone = moving::record::alone()?;
+    // Looked at once more: from here on nobody can put it there.
+    stands_free(machine.id.as_str(), &machine.name)?;
     ensure!(!Visit::all()?.iter().any(|one| one.step != Step::Over && one.machine == machine.id.as_str()), "{} is on a visit already: see `ferry visits`", machine.name);
     ensure!(moving::under_way()?.is_none_or(|name| name != machine.name), "{} moves: see `ferry moves`", machine.name);
     // Nobody is told of an address nobody answers at.
@@ -167,6 +171,20 @@ fn clean_up(visit: &Visit) {
     let _ = (std::fs::remove_dir_all(slow), std::fs::remove_dir_all(fast), std::fs::remove_file(visit.wish()));
     let _ = moving::systemd(&["disable", "--quiet", &unit(visit.number)]);
     let _ = std::fs::remove_file(unit_file(visit.number));
+}
+
+/// Refuses a machine that stands behind a front. It gets a new port when it comes home, and until the front's programs are there
+/// again its answers would leave by this server's own address: whoever came by the front would lose their connections.
+fn stands_free(id: &str, name: &str) -> Result<()> {
+    match Passage::of(id)? {
+        Some(one) => bail!("{name} stands behind a front, at {}, and such a machine cannot visit a tab yet: its clients there would lose their connections. `ferry fronts --end {name}` takes it from behind the front", one.reached()),
+        None => Ok(()),
+    }
+}
+
+/// Whether this machine has a visit that is not over yet, also one that waits for its tab.
+pub fn is_on(machine: &str) -> Result<bool> {
+    Ok(Visit::all()?.iter().any(|one| one.machine == machine && one.step != Step::Over))
 }
 
 /// Whether this machine is in a tab now.

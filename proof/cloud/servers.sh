@@ -79,7 +79,7 @@ up() {
 begin() {
   local tar=$1 to=ferry-test-clients; shift; [ -s "$tar" ] || { echo "there is no $tar"; exit 1; }
   { printf 'OLD=%s NEW=%s FRONT=%s ME=%s\n' "$(address ferry-test-old)" "$(address ferry-test-new)" "$(address ferry-test-front)" "$(address $to)"; } > "$OUT/cloud.env"
-  s $to 'mkdir -p ferry out && chmod 700 out' && tar -C ../.. -cf - proof install.sh | s $to 'tar -C ferry -xf -' && s $to 'cat > ferry.tar.gz' < "$tar" && s $to 'umask 077; cat > cloud.key' < "$key" && s $to 'cat > cloud.env' < "$OUT/cloud.env" || exit 1
+  s $to 'mkdir -p ferry out && chmod 700 out' && COPYFILE_DISABLE=1 tar --no-xattrs -C ../.. -cf - proof install.sh | s $to 'tar -C ferry -xf -' && s $to 'cat > ferry.tar.gz' < "$tar" && s $to 'umask 077; cat > cloud.key' < "$key" && s $to 'cat > cloud.env' < "$OUT/cloud.env" || exit 1
   s $to "rm -f out/ended; setsid nohup ferry/proof/cloud/test.sh $* > out/log 2>&1 < /dev/null & sleep 1; pgrep -f cloud/test.sh > /dev/null" && echo "the test has begun. Next: $0 watch"
 }
 watch() {

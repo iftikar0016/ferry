@@ -255,10 +255,10 @@ pub async fn behind(args: Behind) -> Result<()> {
     let here = cluster::worker_here(&client).await?;
     cluster::is_here(&machine, &here.name)?;
     let id = machine.id.as_str();
-    ensure!(!visiting::is_away(id)?, "{} is on a visit: have it come home first", machine.name);
     ensure!(machine.phase == virtax::Phase::Running, "{} does not run", machine.name);
     // No move begins meanwhile, and none may be under way: it would not know of the front.
     let _alone = moving::record::alone()?;
+    ensure!(!visiting::is_on(id)?, "{0} is on a visit, or waits for its tab, and a machine behind a front cannot visit one yet: end that first with `ferry visits --home {0}`", machine.name);
     let moves = |one: &moving::record::Record| one.machine.as_deref() == Some(id) && !one.is_over();
     ensure!(!moving::record::Record::all()?.iter().any(moves), "{} moves, or has moved and its old server still sends on: see `ferry moves`", machine.name);
     if let Some(one) = Passage::of(id)? {

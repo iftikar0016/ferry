@@ -23,6 +23,8 @@ for n in $(seq "$times"); do
     inside "$machine" "psql -q -h 127.0.0.1 -U postgres bench -c 'create table came (who uuid, n int, filler text, primary key (who, n))'"
     direct=$(public "$machine" 7000) pg=$(public "$machine" 5432); for _ in $(seq 100); do world timeout 2 bash -c "echo > /dev/tcp/198.51.100.1/$direct" 2> /dev/null && break; sleep .1; done
     code=$(heard $F code$n); ferry behind $name "$code" --open 17000:7000 --open 17001:7001 --open 5432 --open 5353:7002/udp || must false "ferry behind"; ferry fronts
+    # A visit to a tab is refused as long as it stands there, and changes nothing.
+    if ferry visit $name > /tmp/visit 2>&1; then must false "a visit is refused"; fi; cat /tmp/visit; must grep -q 'stands behind a front, at .*, and such a machine cannot visit a tab yet' /tmp/visit; must grep -q '^No machine' <<< "$(ferry visits)"
     echo "DELAY | at the old server, without the front: $(world python3 delay.py 198.51.100.1 "$pg")"; tell open$n
     rm -f /tmp/direct*; world python3 direct.py 198.51.100.1 "$direct" /tmp/direct & directs=$!
     heard $F clients$n > /dev/null; sleep 10; must grep -q 'came=open opened=open' /tmp/direct; inside "$machine" "psql -At -h 127.0.0.1 -U postgres bench -c 'select distinct client_addr from pg_stat_activity where client_addr is not null'" | paste -sd' ' - | tee /tmp/seen; must grep -q '203.0.113.2' /tmp/seen
