@@ -19,7 +19,7 @@ Noticed by: front
    struct place *p = here();
    if (skb->mark == FROM_THE_NEW) { skb->mark = 0; return NEXT; }
 -  return p && p->gone ? DROP : NEXT;
-+  return NEXT;
++  return p ? NEXT : DROP;
  }
  
  /** At the old end of the line, what the machine answers: it enters the old port as if the machine still sat there. */
