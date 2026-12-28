@@ -6,7 +6,7 @@ vm=${VM:-/tmp/vm}; address=${ADDRESS:-198.51.100.1}; card=line${address##*.}; ke
 on() { ${MOST:+timeout -k 5 $MOST} ssh -q -i "$key" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=5 -o ServerAliveInterval=2 -o ServerAliveCountMax=3 "me@$address" "$@"; }
 there() { on ". ~/virtax/env; $*"; }
 # Its memory is set aside before it starts, in large pages that the kernel of this computer never moves, splits, joins or takes away.
-# With RAM=ordinary it is like that of any program, and then machines in it come upon wrong contents (disturbed.sh shows it).
+# With RAM=ordinary it is like that of any program. On GitHub's computers at Microsoft machines then come upon wrong contents (disturbed.sh).
 set_aside() {
   [ "${RAM:-}" != ordinary ] || { echo "the memory of server ${address##*.} is ordinary"; return; }
   local need=$(($(numfmt --from=iec "${MEMORY:-9G}") / 2097152)) had; had=$(cat /proc/sys/vm/nr_hugepages)
