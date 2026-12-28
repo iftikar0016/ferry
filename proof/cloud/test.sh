@@ -2,7 +2,8 @@
 # ferry move between two servers that stand far apart, Intel and AMD, with clients on a third computer that come over the
 # internet, and then with a front, until the old server is switched off for good. Runs on the clients' computer, and tells the
 # others over SSH what to do. Their addresses are in ~/cloud.env: OLD, NEW, FRONT and ME. ferry is ~/ferry.tar.gz, the key ~/cloud.key.
-#   test.sh [PART...]     PART is `prepare`, `moves` or `front`; without one it is all three
+#   test.sh [PART...]     PART is `prepare`, `moves` or `front`; without one it is all three. `update` puts another ferry on servers
+#   that are prepared, and `older` moves a machine there that a ferry before 0.6.0 has made ready
 set -uo pipefail; cd "$(dirname "$0")" || exit; . ~/cloud.env; export PACE=${PACE:-.03} PATIENCE=40; out=~/out; mkdir -p $out; fails=0 user=${CLOUD_USER:-ferry}
 MOVES=${MOVES:-10} FRONTS=${FRONTS:-5} STAY=${STAY:-60} EVERY=${EVERY:-120} VIRTAX=${VIRTAX:-latest} SMALL=${SMALL:-}
 trap 'echo "CLOUD done, $fails wrong"; touch $out/ended' EXIT
@@ -40,6 +41,16 @@ prepare() {
   on $FRONT 'ferry --version' < /dev/null > /dev/null || { wrong "the front has no ferry"; exit 1; }
   say "WAYS | old to new $(away $OLD $NEW) ms, clients to old $(away $FRONT $OLD) ms, front to new $(away $FRONT $NEW) ms, clients to front $(ping -c 10 -i .2 $FRONT | tail -1 | cut -d/ -f5) ms"
 }
+update() {
+  local at; for at in $OLD $NEW $FRONT; do on $at 'sudo pkill -INT -x ferry; sleep 1; cat > from/ferry.tar.gz && cd from && sha256sum ferry.tar.gz > SHA256SUMS && sudo env FERRY_FROM=file://$HOME/from sh ../ferry/install.sh 2> /dev/null' < ~/ferry.tar.gz || { wrong "no new ferry on $at"; exit 1; }; done | sort | uniq -c
+}
+# What was made ready before 0.6.0 may be refused, and has to be told what helps.
+older() {
+  local code said; code=$(receives $NEW); said=$(on $OLD "ferry move shop '$code'" < /dev/null 2>&1) && { say "OLDER | it moved as it was"; return; }
+  echo "$said" | tail -6; grep -q 'It was made ready by an older ferry. Say `ferry ready shop` once more' <<< "$said" || wrong "it does not say what helps"
+  on $OLD 'ferry ready shop --grace 5' < /dev/null; sleep 5; on $OLD "ferry move shop '$code'" < /dev/null || wrong "it does not move after that"; [ "$(phase $NEW)" = running ] && say "OLDER | made ready once more, it moved with the same words" || wrong "it is not there"
+  on $OLD 'ferry moves --end shop' < /dev/null > /dev/null 2>&1; gone $OLD; gone $NEW
+}
 # machine CALLS: a new `shop` on the old server, with Postgres at full work, that has been made ready
 machine() {
   gone $OLD; gone $NEW; local program=../postgres.sh size='--cpus 2 --memory 2G'; [ -z "$SMALL" ] || { program=../postgres-small.sh size='--memory 1G'; }
@@ -66,6 +77,7 @@ moves() {
     on $here 'sleep 1; ferry moves' < /dev/null >> $out/move.$k 2>&1; answered; held=$(grep -oE 'held still for [0-9.]+ s' $out/move.$k | head -1)
     [ "$(phase $there)" = running ] || wrong "it is $(phase $there) at the new place"; [ -n "$first" ] && [ "$(boot $there)" = "$first" ] || wrong "it started anew"; whole $there
     say "MOVE | $k |$(model $here) to$(model $there) | $held | $(result)"; [ $fails = $bad ] || why $there move.$k
+    [ -n "$held" ] || { say "it did not move: the rest of this is not tried"; return; }
     on $here 'ferry moves --end shop' < /dev/null > /dev/null 2>&1; gone $here; for _ in $(seq 60); do on $there 'ferry moves' < /dev/null | grep -q '^No machine' && break; sleep .5; done
     code=$here here=$there there=$code; [ $fails -lt 5 ] || { say "too much is wrong to go on"; return; }
   done
@@ -93,5 +105,5 @@ front() {
   off=$(date +%s); say "OFF | the old server is gone"; kill -0 $talks 2> /dev/null || wrong "the clients had ended before that"; answered; say "FRONT | went on for $(($(date +%s) - off)) s after the old server was gone | $(result)"; whole $NEW; [ $fails = 0 ] || why $NEW end; on $FRONT 'ferry fronts' < /dev/null
 }
 [ $# -gt 0 ] || set -- prepare moves front
-for part in "$@"; do case $part in prepare|moves|front) say "--- $part"; $part;; *) wrong "there is no part $part";; esac; done
+for part in "$@"; do case $part in prepare|update|older|moves|front) say "--- $part"; $part;; *) wrong "there is no part $part";; esac; done
 [ $fails = 0 ]
