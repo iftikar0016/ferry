@@ -2,7 +2,7 @@
 # to the branch front-test; proof/front/plan.json says which parts run.
 name: front
 on:
-  push: { branches: [front-test, front-final] }
+  push: { branches: [small61] }
   workflow_dispatch:
     inputs:
       parts: { description: Which parts, as JSON; those of the plan when empty, default: '', type: string }
