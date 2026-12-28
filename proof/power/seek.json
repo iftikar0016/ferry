@@ -1,11 +1,17 @@
 {
- "built": "52333000619",
+ "built": "none",
  "tests": [
   {
-   "name": "pairs",
+   "name": "plain-hyperv",
+   "on": "intel.*(8573C|6973P).*microsoft",
+   "times": 2,
+   "run": "proof/power/disturbed.sh quiet:30 compact:30 split:15 join:15 split:15 join:15 split:15 join:15 churn:20 churn:20 churn:20 churn:20 churn:20 churn:20"
+  },
+  {
+   "name": "plain-no-evmcs",
    "on": "intel.*microsoft",
-   "times": 3,
-   "run": "proof/power/pairs.sh visit visit visit visit visit visit visit visit visit visit visit"
+   "times": 1,
+   "run": "KVM=enlightened_vmcs=0 proof/power/disturbed.sh quiet:30 split:15 join:15 split:15 join:15 split:15 join:15 churn:20 churn:20 churn:20 churn:20 churn:20 churn:20"
   }
  ]
 }

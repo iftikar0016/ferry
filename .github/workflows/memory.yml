@@ -22,6 +22,7 @@ jobs:
       - if: steps.is.outputs.name != ''
         run: |
           mkdir -p /tmp/ferry /tmp/out; built=$(jq -r .built proof/power/seek.json)
+          [ "$built" != none ] || exit 0
           gh run download "$built" -n ferry -D /tmp/ferry; gh run download "$built" -n machine -D /tmp/ferry; ls -l /tmp/ferry
       - if: steps.is.outputs.name != ''
         env: { RUN: "${{ steps.is.outputs.run }}", N: "${{ matrix.n }}" }
