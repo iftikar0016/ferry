@@ -407,7 +407,17 @@ On a visit the machine was held still for 0.03 to 0.05 s on the way in and for 0
 | Right after it was home | 2 | 638 | 0 | 15 to 20 s |
 
 - These 40 cuts are from [one run](https://github.com/iftikar0016/ferry/actions/runs/52133662497) and [another](https://github.com/iftikar0016/ferry/actions/runs/52138066652), with virtax 0.1.23. Both are red. In two of the 26 cuts no row had been confirmed from the tab yet, and the test counts that as a failure: they say nothing about rows. And five times the virtual server itself did not start again after a cut; those are not among the 40.
-- **That is more than virtax keeps by itself.** Without a visit 21 cuts took the last confirmed rows in 6, between 1 and 377 of them. virtax [documents](https://docs.virtax.dev/internals/storage) this: it takes a flush for done once its storage server has the write, and a power loss can take what is not on the disk yet. A second Postgres on the same server and the same disk, but without virtax, lost none of 71,259 rows in these cuts. So the test's disk keeps what was flushed.
+- **That is more than virtax keeps by itself.** We cut the power 663 more times while the machine was at home, with virtax 0.1.24 ([run](https://github.com/iftikar0016/ferry/actions/runs/52232321220)):
+
+  | Where the machine was | Cuts | Cuts that lost confirmed rows | The most in one cut |
+  |---|---|---|---|
+  | In the tab, or just leaving or coming home: rows confirmed from the tab (the 40 cuts above) | 40 | 0 | 0 |
+  | At home, and Ferry not even installed | 201 | 75 | 181 |
+  | At home, while virtax captured and copied it, without Ferry | 402 | 214 | 228 |
+  | At home, while Ferry copied it for a visit (a build of ours with a fault: none of its visits began) | 60 | 22 | 804 |
+
+  virtax [documents](https://docs.virtax.dev/internals/storage) this: it takes a flush for done once its storage server has the write, and a power loss can take what is not on the disk yet. A second Postgres on the same server and the same disk, but without virtax, lost none of 3,033,217 rows in these 663 cuts. So the test's disk keeps what was flushed.
+- **One damaged database, not explained:** the night before, in 23 cuts with that same faulty build, Postgres did not start again after one, with the machine at home ([run](https://github.com/iftikar0016/ferry/actions/runs/52177518660)). In the 663 cuts it did not happen again, but none of the 60 with Ferry was on that model of processor, a Xeon Platinum 8573C. So we do not know whose fault it was.
 - So the same goes for a machine before its visit and once it is home again: in three of the cuts on the way home or right after, 20 rows were lost that had been confirmed when it was home.
 - **Broken on purpose:** with the server's log only in its memory, 104 to 854 confirmed rows were gone after each cut ([run](https://github.com/iftikar0016/ferry/actions/runs/52123625334), red because of other tests in it).
 - Until Ferry 0.5.0 the machine started from its disk as it was when it left, and everything written during the visit was lost.
