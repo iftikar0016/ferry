@@ -1,17 +1,41 @@
 {
- "built": "none",
+ "built": "52333000619",
  "tests": [
   {
-   "name": "plain-hyperv",
-   "on": "intel.*(8573C|6973P).*microsoft",
-   "times": 2,
-   "run": "proof/power/disturbed.sh quiet:30 compact:30 split:15 join:15 split:15 join:15 split:15 join:15 churn:20 churn:20 churn:20 churn:20 churn:20 churn:20"
+   "name": "old-way",
+   "on": "intel.*microsoft",
+   "times": 4,
+   "run": "ONE_BY_ONE=$([ $((N % 2)) = 0 ] && echo ordinary || echo aside) proof/power/pairs.sh visit visit visit visit visit visit visit visit visit visit"
   },
   {
-   "name": "plain-no-evmcs",
+   "name": "disturbed",
    "on": "intel.*microsoft",
+   "times": 2,
+   "run": "proof/power/disturbed.sh quiet:30 split:15 join:15 split:15 join:15 split:15 join:15 churn:20 churn:20 churn:20 churn:20 churn:20 churn:20"
+  },
+  {
+   "name": "disturbed-amazon",
+   "on": "intel.*amazon",
    "times": 1,
-   "run": "KVM=enlightened_vmcs=0 proof/power/disturbed.sh quiet:30 split:15 join:15 split:15 join:15 split:15 join:15 churn:20 churn:20 churn:20 churn:20 churn:20 churn:20"
+   "run": "proof/power/disturbed.sh quiet:30 split:15 join:15 split:15 join:15 split:15 join:15 churn:20 churn:20 churn:20 churn:20 churn:20 churn:20"
+  },
+  {
+   "name": "power",
+   "on": "intel.*amazon",
+   "times": 1,
+   "run": "proof/power/power.sh away came home"
+  },
+  {
+   "name": "workers",
+   "on": "intel.*amazon",
+   "times": 1,
+   "run": "proof/workers/refuses.sh"
+  },
+  {
+   "name": "rehearse",
+   "on": "intel.*amazon",
+   "times": 1,
+   "run": "proof/cloud/rehearse.sh"
   }
  ]
 }

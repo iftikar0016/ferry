@@ -31,16 +31,18 @@ look() {
     out=$(there "timeout 20 vx machine exec $m -- sh -c 'dmesg | grep -cE \"fatal signal|segfault|general protection|invalid opcode|BUG|Oops|Bad page|detected stalls|soft lockup\"; true'" 2>&1 | tail -1)
     [[ $out =~ ^[0-9]+$ ]] || { word="$word NO ANSWER,"; out="$(cut -c1-90 <<< "$out") $(there "vx --json machine get $m" 2> /dev/null | jq -r .phase)"; }; [ "$out" = 0 ] || word="$word CRASHES,"; ! grep -qE '^ended with|Segmentation|Bus error|Illegal' <<< "$log" || word="$word A PROGRAM ENDED,"
     ! grep -q WRONG <<< "$log" || word="$word WRONG CONTENTS $(grep -c WRONG <<< "$log") times,"; if [ "${reads:-0}" -gt "$(cat "$vm/reads.$n" 2> /dev/null || echo -1)" ]; then echo "${reads:-0}" > "$vm/reads.$n"; elif [ $(($(date +%s) - $(stat -c %Y "$vm/reads.$n"))) -gt 60 ]; then word="$word NO FURTHER,"; fi
-    echo "machine $n: ${word:-fine,} read ${reads:-0} times, $(grep -oE '^summed [0-9]+' <<< "$log" | tail -1) times, crashes: $out"; done
+    echo "machine $n: ${word:-fine,} read ${reads:-0} times, $(grep -oE '^summed [0-9]+' <<< "$log" | tail -1) times, crashes: $out"; grep -h WRONG <<< "$log" | head -4 | cut -c1-230 | sed 's/^/  it says: /'; done
   out=$(on 'tail -1 said; grep -c WRONG said; sudo dmesg | grep -cE "segfault|general protection|BUG|Oops|Bad page"' | paste -sd'|' -); [[ $out = *"|0|0" ]] || up="$up, DAMAGED"; echo "the server itself: $up, $out"
 }
 bad() { grep -qE 'NO ANSWER|CRASHES|ENDED|WRONG|NO FURTHER|DOES NOT ANSWER|ANOTHER START|DAMAGED' <<< "$1"; }
 for v in a b; do $v eval 'on "cat machines" > $vm/machines'; done; wrong=0; tested=0; declare -A broke
 # Nothing begins before every program has read all of its memory a few times.
-for _ in $(seq 60); do slow=0; for v in a b; do $v eval 'look > $vm/look; cat $vm/reads.*' | awk '$1 < 3 { few = 1 } END { exit !few }' && slow=1; done; [ $slow = 1 ] || break; sleep 5; done; [ $slow = 0 ] || { echo "NOT SET UP | the programs do not come on"; cat /tmp/vm-{a,b}/look; exit 1; }
+for _ in $(seq 60); do slow=0; for v in a b; do $v eval 'look > $vm/look; cat $vm/reads.*' | awk '$1 < 3 { few = 1 } END { exit !few }' && slow=1; done; [ $slow = 1 ] || break; sleep 5; done
+# A machine on ordinary memory may be broken before that. Then there is nothing left to disturb in it.
+[ $slow = 0 ] || { cat /tmp/vm-{a,b}/look; if bad "$(cat /tmp/vm-a/look)" && ! bad "$(cat /tmp/vm-b/look)"; then broke[a]="nothing, by itself"; else echo "NOT SET UP | the programs do not come on"; exit 1; fi; }
 for part in "$@"; do how=${part%:*} seconds=${part#*:}; declare -A was; for v in a b; do was[$v]=$($v moved); done; began=$(cut -d' ' -f1 /proc/uptime)
   ./disturb.sh "$how" "$seconds" $(for v in a b; do $v eval 'echo "$(cat $vm/qemu.pid),$(tr " " , < $vm/lies)"'; done); tested=$((tested + 1))
-  for v in a b; do read -r u0 g0 <<< "${was[$v]}"; read -r u1 g1 <<< "$($v moved)"; said=$($v look); word=whole; bad "$said" && { word=DAMAGED; [ -z "${broke[$v]:-}" ] || word="DAMAGED BEFORE"; [ -n "${broke[$v]:-}" ] || { broke[$v]=$how; $v moved_when "$began" | awk '{ n[$1] += $3; k = $1 } END { for (k in n) print k, n[k] }' | sort -n | head -12 | paste -sd';' | sed 's/^/  moved at which second: /'; }; [ $v = a ] || wrong=1; }
+  for v in a b; do if [ $v = a ] && [ -n "${broke[a]:-}" ]; then echo "DAMAGED BEFORE | $how for $seconds s | ordinary memory"; continue; fi; read -r u0 g0 <<< "${was[$v]}"; read -r u1 g1 <<< "$($v moved)"; said=$($v look); word=whole; bad "$said" && { word=DAMAGED; [ -n "${broke[$v]:-}" ] || { broke[$v]=$how; $v moved_when "$began" | awk '{ n[$1] += $3; k = $1 } END { for (k in n) print k, n[k] }' | sort -n | head -12 | paste -sd';' | sed 's/^/  moved at which second: /'; }; [ $v = a ] || wrong=1; }
     echo "$word | $how for $seconds s | $($v named) | taken away $((${u1:-0} - ${u0:-0})) times, asked whether used $((${g1:-0} - ${g0:-0})) times"; sed 's/^/    /' <<< "$said"; done
 done
 for v in a b; do echo "=== $($v named): it broke at: ${broke[$v]:-never}"; echo "who moved it:"; $v who_moved 10; echo "by which way:"; $v by_which_way 7; [ -z "${broke[$v]:-}" ] || { for m in $(cat /tmp/vm-$v/machines); do $v there "timeout 20 vx machine exec $m -- sh -c 'dmesg | tail -25'; timeout 20 vx machine logs $m | grep -vE '^summed|times, 0 pages' | head -60" 2>&1 | cut -c1-230 | sed 's/^/  inside: /'; done
