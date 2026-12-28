@@ -25,8 +25,8 @@ jobs:
       - run: . ~/virtax/env; echo "**${{ matrix.what }}**, $(ferry --version), $(vx version 2>&1 | head -1)" | tee -a "$GITHUB_STEP_SUMMARY"
       - run: |
           . ~/virtax/env; export OUT=/tmp/out; mkdir -p $OUT; set -o pipefail; case '${{ matrix.what }}' in
-            'push and land') proof/round.sh 3 2>&1 | tee /tmp/said; [ "$(grep -c 'log whole' /tmp/said)" -ge 3 ];;
-            'land early') proof/early.sh 60 2>&1 | tee /tmp/said; [ "$(grep -c ' is whole: ' /tmp/said)" -ge 8 ];;
+            'push and land') proof/round.sh 3 2>&1 | tee /tmp/counted; [ "$(grep -c 'log whole' /tmp/counted)" -ge 3 ];;
+            'land early') proof/early.sh 60 2>&1 | tee /tmp/counted; [ "$(grep -c ' is whole: ' /tmp/counted)" -ge 8 ];;
             *) proof/visit/new.sh 6; left=$(sudo journalctl -u 'ferry-visit-*' --no-pager -o cat | grep -c 'runs in the tab, and was held still' || true); echo "$left visits"; [ "$left" -ge 6 ];; esac
       - if: failure()
         run: sudo journalctl -u 'virtax-*' -n 400 --no-pager -o cat | sed 's/\x1b\[[0-9;]*m//g' | grep -vE ' INFO | DEBUG ' | cut -c1-400 | tail -30; sudo dmesg | grep -v apparmor | tail -10
