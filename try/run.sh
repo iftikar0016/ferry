@@ -43,14 +43,16 @@ opens)
   token=$(head -c 24 /dev/urandom | base64 | tr '+/' '-_')
   TOKEN=$token CLIENTS=$at/clients.json STATE=$at/gate.json ENDS=${ends}000 nohup node try/gate.mjs 7700 7602 > "$at/gate" 2>&1 &
   fetched "https://github.com/cloudflare/cloudflared/releases/download/$tunnel/cloudflared-linux-amd64" $cloudflared "$at/cloudflared"; chmod +x "$at/cloudflared"
+  command -v dig > /dev/null || { sudo apt-get update -qq; sudo apt-get install -y -qq bind9-dnsutils; } > /dev/null 2>&1
+  names=$(dig +short NS trycloudflare.com | head -1); names=${names:-kevin.ns.cloudflare.com}
   # Now and then a tunnel is not given out, or not reached. Then another is asked for.
   for try in 1 2 3 4 5; do
     log=$at/tunnel.$try; nohup "$at/cloudflared" tunnel --no-autoupdate --url http://127.0.0.1:7700 > "$log" 2>&1 & way=$!
     address=; for _ in $(seq 40); do grep -aq 'Registered tunnel connection' "$log" && address=$(grep -aoE 'https://[a-z0-9-]+\.trycloudflare\.com' "$log" | head -1); [ -n "$address" ] && break; sleep 1; done
-    # Its name is a few seconds old. Whoever asks too soon hears that there is no such name, and this computer would remember that
-    # for long. So Cloudflare's own name server is asked, and nothing here remembers it.
-    [ -z "$address" ] || for _ in $(seq 30); do
-      sleep 2; name=${address#https://}; there=$(curl -s -m 5 -H 'accept: application/dns-json' "https://1.1.1.1/dns-query?name=$name&type=A" | jq -r '[.Answer[]? | select(.type == 1) | .data][0] // empty' 2> /dev/null)
+    # Its name is a few seconds old, or not there yet for a minute. Whoever asks too soon hears that there is no such name, and a name
+    # server that others share remembers that for a minute, for everybody. So the one is asked that has the names itself.
+    [ -z "$address" ] || for _ in $(seq 50); do
+      sleep 2; name=${address#https://}; there=$(dig +short +time=3 +tries=1 A "$name" @"$names" 2> /dev/null | grep -m1 -E '^[0-9.]+$')
       [ -n "$there" ] && [ "$(curl -s -m 8 --resolve "$name:443:$there" "$address/numbers" | jq -r '.clients // 0' 2> /dev/null)" = $clients ] && break 2
     done
     say "tunnel $try is not reached (${address:-no address}, ${there:-no name yet})"; tail -n 6 "$log" | cut -c1-220; kill $way; address=

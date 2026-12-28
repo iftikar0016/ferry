@@ -42,11 +42,13 @@ prepare() {
   say "WAYS | old to new $(away $OLD $NEW) ms, clients to old $(away $FRONT $OLD) ms, front to new $(away $FRONT $NEW) ms, clients to front $(ping -c 10 -i .2 $FRONT | tail -1 | cut -d/ -f5) ms"
 }
 update() {
-  local at; for at in $OLD $NEW $FRONT; do on $at 'sudo pkill -INT -x ferry; sleep 1; cat > from/ferry.tar.gz && cd from && sha256sum ferry.tar.gz > SHA256SUMS && sudo env FERRY_FROM=file://$HOME/from sh ../ferry/install.sh 2> /dev/null' < ~/ferry.tar.gz || { wrong "no new ferry on $at"; exit 1; }; done | sort | uniq -c
+  local at; for at in $OLD $NEW $FRONT; do on $at 'sudo pkill -INT -f "^/usr/local/bin/ferry receive"; sleep 2; cat > from/ferry.tar.gz && cd from && sha256sum ferry.tar.gz > SHA256SUMS && sudo env FERRY_FROM=file://$HOME/from sh ../ferry/install.sh 2> /dev/null' < ~/ferry.tar.gz || { wrong "no new ferry on $at"; exit 1; }; done | sort | uniq -c
 }
 # What was made ready before 0.6.0 may be refused, and has to be told what helps.
 older() {
-  local code said; code=$(receives $NEW); said=$(on $OLD "ferry move shop '$code'" < /dev/null 2>&1) && { say "OLDER | it moved as it was"; return; }
+  local code said was=https://github.com/iftikar0016/ferry/releases/download/v0.5.2; machine "$ME"
+  on $OLD "curl -fsSL $was/install.sh | sudo env FERRY_FROM=$was sh; ferry ready shop --grace 5; sudo env FERRY_FROM=file://\$HOME/from sh ferry/install.sh" < /dev/null; sleep 5
+  code=$(receives $NEW); said=$(on $OLD "ferry move shop '$code'" < /dev/null 2>&1) && { say "OLDER | it moved as it was"; return; }
   echo "$said" | tail -6; grep -q 'It was made ready by an older ferry. Say `ferry ready shop` once more' <<< "$said" || wrong "it does not say what helps"
   on $OLD 'ferry ready shop --grace 5' < /dev/null; sleep 5; on $OLD "ferry move shop '$code'" < /dev/null || wrong "it does not move after that"; [ "$(phase $NEW)" = running ] && say "OLDER | made ready once more, it moved with the same words" || wrong "it is not there"
   on $OLD 'ferry moves --end shop' < /dev/null > /dev/null 2>&1; gone $OLD; gone $NEW
