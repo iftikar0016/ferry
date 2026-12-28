@@ -54,10 +54,11 @@ up() {
   local me name zone type disk size kind n=0 more; me=$(dig +short -4 TXT o-o.myaddr.l.google.com @ns1.google.com | tr -d '"'); [[ $me =~ ^[0-9.]+$ ]] || { echo "no address of this computer's: $me"; exit 1; }
   plan; rm -f "$OUT"/{key,key.pub,known,addresses,began,ended}; ssh-keygen -q -t ed25519 -N '' -C ferry -f "$key"; date +%s > "$OUT/began"
   # From here on whatever goes wrong takes everything down again.
-  trap 'echo "that did not work: all of it is deleted again"; down; exit 1' ERR INT TERM; set -eE
-  g networks create $NET --subnet-mode=custom > /dev/null 2>&1
-  for zone in $(awk '{ sub(/-[a-z]$/, "", $2); print $2 }' <<< "$SERVERS" | sort -u); do n=$((n + 1)); g networks subnets create "ferry-test-$zone" --network=$NET --region="$zone" --range=10.20.$n.0/24 > /dev/null 2>&1; done
-  g firewall-rules create ferry-test-ssh --network=$NET --allow=tcp:22 --source-ranges="$me/32" > /dev/null 2>&1
+  # One that is still being made is waited for first, or it would be there after the rest is gone.
+  trap 'trap - ERR INT TERM; set +eE; exec >&3 2>&3; tail -3 "$OUT/why" 2> /dev/null; echo "that did not work: all of it is deleted again"; wait; down; exit 1' ERR INT TERM; exec 3>&1; set -eE
+  g networks create $NET --subnet-mode=custom > /dev/null 2> "$OUT/why"
+  for zone in $(awk '{ sub(/-[a-z]$/, "", $2); print $2 }' <<< "$SERVERS" | sort -u); do n=$((n + 1)); g networks subnets create "ferry-test-$zone" --network=$NET --region="$zone" --range=10.20.$n.0/24 > /dev/null 2> "$OUT/why"; done
+  g firewall-rules create ferry-test-ssh --network=$NET --allow=tcp:22 --source-ranges="$me/32" > /dev/null 2> "$OUT/why"
   while read -r name zone type disk size kind _; do
     more=(--subnet="ferry-test-${zone%-*}"); [ "${type%%-*}" != n4d ] || more=(--network-interface="subnet=ferry-test-${zone%-*},nic-type=GVNIC")
     [ "$kind" != nested ] || more+=(--enable-nested-virtualization)
@@ -69,7 +70,7 @@ up() {
   for n in $(jobs -p); do wait "$n" || { grep -hE 'ERROR|- ' "$OUT"/*.made; false; }; done
   g instances list --filter="labels.purpose=$LABEL" --format='value(name,networkInterfaces[0].accessConfigs[0].natIP)' > "$OUT/addresses"; [ "$(grep -cE '[0-9]$' "$OUT/addresses")" = "$(wc -l <<< "$SERVERS" | tr -d ' ')" ]
   # They reach each other at their outer addresses, as strangers' servers would. Nobody else reaches them, but for this computer.
-  g firewall-rules create ferry-test-each-other --network=$NET --allow=tcp,udp,icmp --source-ranges="$(awk '{ print $2 "/32" }' "$OUT/addresses" | paste -sd, -)" > /dev/null 2>&1
+  g firewall-rules create ferry-test-each-other --network=$NET --allow=tcp,udp,icmp --source-ranges="$(awk '{ print $2 "/32" }' "$OUT/addresses" | paste -sd, -)" > /dev/null 2> "$OUT/why"
   # Google has to know itself when each of them ends.
   while read -r name zone _; do g instances describe "$name" --zone "$zone" --format='value(name,scheduling.instanceTerminationAction,resourceStatus.scheduling.terminationTimestamp,cpuPlatform)' | tee -a "$OUT/ends"; [ "$(g instances describe "$name" --zone "$zone" --format='value(scheduling.instanceTerminationAction)')" = DELETE ]; done <<< "$SERVERS"
   while read -r name _; do for _ in $(seq 40); do s "$name" true 2> /dev/null < /dev/null && continue 2; sleep 3; done; echo "$name does not answer"; false; done <<< "$SERVERS"
