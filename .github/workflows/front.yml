@@ -22,20 +22,32 @@ jobs:
           sudo apt-get install -y -qq musl-tools > /dev/null && rustup target add x86_64-unknown-linux-musl
           for rule in $(jq -r '.broken // empty' proof/front/plan.json); do echo "BROKEN ON PURPOSE: $rule"; git apply "proof/rules/$rule.patch"; done
           cargo build --release --target x86_64-unknown-linux-musl --bin ferry && cp target/x86_64-unknown-linux-musl/release/ferry .
-      # The packet programs alone, without virtax: on one computer, with a machine that is only a program.
-      - run: |
-          cargo build --release --target x86_64-unknown-linux-musl -p ferry-way --example front; sudo modprobe -a wireguard geneve sch_plug sch_netem || true
-          sudo FRONT=$PWD/target/x86_64-unknown-linux-musl/release/examples/front proof/front/model.sh 0.5 0.3 2>&1 | tee /tmp/model
-          grep -q "own address" /tmp/model; grep -q "no other port is open" /tmp/model; grep -q '^chat *20 open, 0 broke' /tmp/model; grep -q '^bulk *3 open, 0 broke' /tmp/model; grep -q '^outward *1 open, 1 broke' /tmp/model
-      # The services of a front and of a server behind it, killed and robbed of their lines while clients talk; and the one that keeps a
-      # front silent until it stands has to come before the network.
-      - run: |
-          sudo env PATH="$PWD:$PATH" proof/front/alone.sh
-          sudo ./ferry front --at 192.0.2.7; for u in ferry-front ferry-front-silent; do systemd-analyze verify /etc/systemd/system/$u.service; done; systemctl show ferry-front-silent -p Before | tee /tmp/before; grep -q network-pre.target /tmp/before
-          systemctl is-active ferry-front ferry-front-silent; sudo ./ferry fronts; sudo ./ferry uninstall && { echo "it was uninstalled though this server is a front"; exit 1; } || true
-          sudo ./ferry front --end; sudo ./ferry fronts; [ -z "$(ls /etc/systemd/system/ferry-* 2> /dev/null; sudo nft list tables | grep ferry; ip -br link | grep ferry)" ]
+      - run: cargo build --release --target x86_64-unknown-linux-musl -p ferry-way --example front && cp target/x86_64-unknown-linux-musl/release/examples/front front-model
       - uses: actions/upload-artifact@v4
         with: { name: ferry, path: ferry, retention-days: 3 }
+      - uses: actions/upload-artifact@v4
+        with: { name: front-model, path: front-model, retention-days: 3 }
+  # What needs no virtax and one computer: the packet programs, with a machine that is only a program; the services of a front and of a
+  # server behind it, killed and robbed of their lines while clients talk; and a front under systemd, from its beginning to its end.
+  alone:
+    needs: build
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with: { name: ferry }
+      - uses: actions/download-artifact@v4
+        with: { name: front-model }
+      - run: |
+          chmod +x ferry front-model; sudo modprobe -a wireguard geneve sch_plug sch_netem || true
+          sudo FRONT=$PWD/front-model proof/front/model.sh 0.5 0.3 2>&1 | tee /tmp/model
+          grep -q "own address" /tmp/model; grep -q "no other port is open" /tmp/model; grep -q "a silent neighbour is known" /tmp/model; grep -q '^chat *20 open, 0 broke' /tmp/model; grep -q '^bulk *3 open, 0 broke' /tmp/model; grep -q '^outward *1 open, 1 broke' /tmp/model
+      - run: sudo env PATH="$PWD:$PATH" proof/front/alone.sh
+      - run: |
+          sudo ./ferry front --at 192.0.2.7; for u in ferry-front ferry-front-silent; do systemd-analyze verify /etc/systemd/system/$u.service; done; systemctl show ferry-front-silent -p Before | tee /tmp/before; grep -q network-pre.target /tmp/before
+          systemctl is-active ferry-front ferry-front-silent; sudo ./ferry fronts; if sudo ./ferry uninstall; then echo "it was uninstalled though this server is a front"; exit 1; fi
+          sudo ./ferry front --end; sudo ./ferry fronts; left=$(ls /etc/systemd/system/ferry-* 2> /dev/null || true; sudo nft list tables | grep ferry || true; ip -br link | grep ferry || true); echo "left: ${left:-nothing}"; [ -z "$left" ]
   part:
     needs: build
     strategy: { fail-fast: false, max-parallel: 6, matrix: { what: "${{ fromJSON(needs.build.outputs.parts) }}" } }

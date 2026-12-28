@@ -3,7 +3,7 @@
 # network of its own. While clients talk to it by the front, both services are killed, lose their lines and are started anew.
 #   alone.sh      as root; `ferry` is the program that is tested. It takes about a minute
 set -eu; cd "$(dirname "$0")/../move"; x() { local n=$1; shift; ip netns exec $n "$@"; }
-for n in C W F O G; do ip netns add $n; ip -n $n link set lo up; done
+for n in C W F O N G P; do ip netns del $n 2> /dev/null || true; done; for n in C W F O G; do ip netns add $n; ip -n $n link set lo up; done
 wire() { ip link add wan netns $1 type veth peer name $1 netns W; ip -n $1 addr add 10.$2.0.2/24 dev wan; ip -n W addr add 10.$2.0.1/24 dev $1; ip -n W link set $1 up; ip -n $1 link set wan up; ip -n $1 route add default via 10.$2.0.1; x W tc qdisc add dev $1 root netem delay 5ms limit 20000 2> /dev/null || true; }
 wire C 1; wire F 2; wire O 3; x W sysctl -qw net.ipv4.ip_forward=1
 # The machine's port has the name that virtax would give it: the hash of `mch_a/eth0`.
