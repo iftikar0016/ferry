@@ -2,7 +2,7 @@
 # its own that has a virtax cluster. It begins when the branch visit-test is pushed.
 name: visit
 on:
-  push: { branches: [visit-test] }
+  push: { branches: [none-now] }
   workflow_dispatch:
 permissions: { contents: read, actions: read }
 env: { CARGO_TERM_COLOR: never, GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }

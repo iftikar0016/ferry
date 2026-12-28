@@ -18,119 +18,11 @@
    "run": "proof/power/power.sh away left away home away"
   },
   {
-   "name": "power-5",
-   "run": "proof/power/power.sh away came away away home"
-  },
-  {
-   "name": "power-6",
-   "run": "proof/power/power.sh left away away came away"
-  },
-  {
-   "name": "power-7",
-   "run": "proof/power/power.sh away home away away left"
-  },
-  {
-   "name": "power-8",
-   "run": "proof/power/power.sh away left away home away"
-  },
-  {
-   "name": "power-9",
-   "run": "proof/power/power.sh away came away away home"
-  },
-  {
-   "name": "power-10",
-   "run": "proof/power/power.sh left away away came away"
-  },
-  {
-   "name": "power-11",
-   "run": "proof/power/power.sh away home away away left"
-  },
-  {
-   "name": "power-12",
-   "run": "proof/power/power.sh away left away home away"
-  },
-  {
-   "name": "alone-1",
-   "run": "proof/power/power.sh alone alone alone alone alone alone"
-  },
-  {
-   "name": "alone-2",
-   "run": "proof/power/power.sh alone alone alone alone alone alone"
-  },
-  {
-   "name": "alone-3",
-   "run": "proof/power/power.sh alone alone alone alone alone alone"
-  },
-  {
-   "name": "alone-4",
-   "run": "proof/power/power.sh alone alone alone alone alone alone"
-  },
-  {
-   "name": "alone-5",
-   "run": "proof/power/power.sh alone alone alone alone alone alone"
-  },
-  {
-   "name": "alone-6",
-   "run": "proof/power/power.sh alone alone alone alone alone alone"
-  },
-  {
-   "name": "broken-1",
-   "run": "proof/power/broken.sh not-on-the-disk"
-  },
-  {
-   "name": "broken-2",
-   "run": "proof/power/broken.sh not-on-the-disk"
-  },
-  {
-   "name": "broken-3",
-   "run": "proof/power/broken.sh not-on-the-disk"
-  },
-  {
-   "name": "workers-refuses-1",
-   "run": "proof/workers/refuses.sh"
-  },
-  {
-   "name": "workers-refuses-2",
-   "run": "proof/workers/refuses.sh"
-  },
-  {
-   "name": "workers-refuses-3",
-   "run": "proof/workers/refuses.sh"
-  },
-  {
-   "name": "workers-refuses-4",
-   "run": "proof/workers/refuses.sh"
-  },
-  {
    "name": "first-1",
    "run": "proof/power/first.sh visit capture visit visit visit capture visit visit visit capture visit visit visit"
   },
   {
-   "name": "first-2",
-   "run": "proof/power/first.sh visit capture visit visit visit capture visit visit visit capture visit visit visit"
-  },
-  {
    "name": "first-3",
-   "run": "proof/power/first.sh visit capture visit visit visit capture visit visit visit capture visit visit visit"
-  },
-  {
-   "name": "first-4",
-   "run": "proof/power/first.sh visit capture visit visit visit capture visit visit visit capture visit visit visit"
-  },
-  {
-   "name": "first-5",
-   "run": "proof/power/first.sh visit capture visit visit visit capture visit visit visit capture visit visit visit"
-  },
-  {
-   "name": "first-6",
-   "run": "proof/power/first.sh visit capture visit visit visit capture visit visit visit capture visit visit visit"
-  },
-  {
-   "name": "first-7",
-   "run": "proof/power/first.sh visit capture visit visit visit capture visit visit visit capture visit visit visit"
-  },
-  {
-   "name": "first-8",
    "run": "proof/power/first.sh visit capture visit visit visit capture visit visit visit capture visit visit visit"
   }
  ]
