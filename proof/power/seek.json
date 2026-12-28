@@ -1,0 +1,7 @@
+{
+ "built": "52333000619",
+ "tests": [
+  { "name": "disturbed", "on": "intel.*microsoft", "times": 3, "run": "proof/power/disturbed.sh quiet:60 browser:120 compact:90 churn:120" },
+  { "name": "disturbed-amazon", "on": "intel.*amazon", "times": 1, "run": "proof/power/disturbed.sh quiet:60 browser:120 compact:90 churn:120" }
+ ]
+}

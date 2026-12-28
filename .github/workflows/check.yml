@@ -2,7 +2,7 @@
 name: check
 on:
   push:
-    branches-ignore: [visit-test, power-test, front-test, front-final]
+    branches-ignore: [visit-test, power-test, front-test, front-final, crashes-test]
     paths-ignore: ['**.md']
   workflow_dispatch:
   workflow_call:

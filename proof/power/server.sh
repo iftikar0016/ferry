@@ -4,11 +4,19 @@
 vm=${VM:-/tmp/vm}; address=${ADDRESS:-198.51.100.1}; card=line${address##*.}; key=/tmp/vmkey; mkdir -p "$vm"
 on() { ssh -q -i "$key" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=5 -o ServerAliveInterval=2 -o ServerAliveCountMax=3 "me@$address" "$@"; }
 there() { on ". ~/virtax/env; $*"; }
+# Its memory is set aside before it starts, in large pages that the kernel of this computer never moves, splits, joins or takes away.
+# With RAM=ordinary it is like that of any program, and then machines in it come upon wrong contents (disturbed.sh shows it).
+set_aside() {
+  [ "${RAM:-}" != ordinary ] || { echo "the memory of server ${address##*.} is ordinary"; return; }
+  local need=$(($(numfmt --from=iec "${MEMORY:-9G}") / 2097152)) had; had=$(cat /proc/sys/vm/nr_hugepages)
+  for _ in 1 2 3 4 5; do sudo sh -c "sync; echo 3 > /proc/sys/vm/drop_caches; echo 1 > /proc/sys/vm/compact_memory; echo $((had + need)) > /proc/sys/vm/nr_hugepages"; [ "$(cat /proc/sys/vm/nr_hugepages)" -lt $((had + need)) ] || { echo "the memory of server ${address##*.} is set aside: $need large pages"; return; }; sleep 1; done
+  echo "NOT TESTED | this computer has no $need large pages to set aside: $(($(cat /proc/sys/vm/nr_hugepages) - had))"; exit 1
+}
 # make_server: the server's disk with Ubuntu, and its line, on which this computer is the world outside
 make_server() {
   # A virtual server on GitHub's computers, which are virtual themselves, and a machine in it: with AMD's processors that crawls.
   grep -q GenuineIntel /proc/cpuinfo || { echo "NOT TESTED | this computer has no processor of Intel's: $(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2)"; exit 1; }
-  { sudo apt-get update -qq && sudo apt-get install -y -qq qemu-system-x86 qemu-utils nbdkit cloud-image-utils; } > "$vm/apt" 2>&1 || { tail -5 "$vm/apt"; exit 1; }; sudo chmod a+rw /dev/kvm
+  { sudo apt-get update -qq && sudo apt-get install -y -qq qemu-system-x86 qemu-utils nbdkit cloud-image-utils; } > "$vm/apt" 2>&1 || { tail -5 "$vm/apt"; exit 1; }; sudo chmod a+rw /dev/kvm; set_aside
   [ -e "$key" ] || ssh-keygen -q -t ed25519 -N '' -f "$key"
   [ -e /tmp/ubuntu.img ] || curl -fsSL -o /tmp/ubuntu.img https://cloud-images.ubuntu.com/releases/26.04/release/ubuntu-26.04-server-cloudimg-amd64.img
   qemu-img convert -O raw /tmp/ubuntu.img "$vm/disk"; truncate -s 60G "$vm/disk"
@@ -24,7 +32,8 @@ power_on() {
   # The kernel lets go of the line a moment after the program that had it is gone. Started too soon, the new one ends at once.
   for _ in $(seq 100); do [ "$(cat "/sys/class/net/$card/carrier" 2> /dev/null)" = 1 ] || break; sleep .1; done
   rm -f "$vm/nbd" "$vm"/*.pid; nbdkit -U "$vm/nbd" -P "$vm/nbdkit.pid" --filter=cache file "$vm/disk" cache=writeback
-  for _ in $(seq 20); do qemu-system-x86_64 -enable-kvm -cpu host -smp 3 -m "${MEMORY:-9G}" -display none -serial "file:$vm/console" -pidfile "$vm/qemu.pid" -monitor "unix:$vm/monitor,server=on,wait=off" -daemonize \
+  local ram=(); [ "${RAM:-}" = ordinary ] || ram=(-object "memory-backend-memfd,id=ram,size=${MEMORY:-9G},hugetlb=on,hugetlbsize=2M,prealloc=on" -machine memory-backend=ram)
+  for _ in $(seq 20); do qemu-system-x86_64 -enable-kvm -cpu host -smp 3 -m "${MEMORY:-9G}" "${ram[@]}" -display none -serial "file:$vm/console" -pidfile "$vm/qemu.pid" -monitor "unix:$vm/monitor,server=on,wait=off" -daemonize \
     -drive "file=nbd:unix:$vm/nbd,format=raw,if=virtio,cache=none" -drive "file=$vm/seed,format=raw,if=virtio" -device virtio-rng-pci \
     -netdev tap,id=line,ifname=$card,script=no,downscript=no -device virtio-net-pci,netdev=line,csum=off,guest_csum=off,gso=off,host_tso4=off,host_tso6=off,host_ecn=off,host_ufo=off,guest_tso4=off,guest_tso6=off,guest_ecn=off,guest_ufo=off,mac=52:54:00:00:00:0${address##*.} 2> "$vm/qemu.says" && break; sleep .5; done; [ -e "$vm/qemu.pid" ] || { echo "the virtual server is not started: $(cat "$vm/qemu.says")"; return 1; }
   for _ in $(seq 90); do on true && return; sleep 1; done; echo "the server does not come up"; what_it_does; return 1

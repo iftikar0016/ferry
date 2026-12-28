@@ -1,0 +1,29 @@
+# Whether the crashes of new machines come from the memory of the virtual servers they run on (proof/power/disturbed.sh and
+# first.sh). It begins when the branch crashes-test is pushed. Each job looks which computer it got and takes a test that wants one.
+name: memory
+on:
+  push: { branches: [crashes-test] }
+  workflow_dispatch:
+permissions: { contents: read, actions: read }
+env: { CARGO_TERM_COLOR: never, GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+jobs:
+  seek:
+    strategy: { fail-fast: false, max-parallel: 6, matrix: { n: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60] } }
+    name: "seek ${{ matrix.n }}"
+    runs-on: ubuntu-26.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v5
+      - id: is
+        run: python3 proof/power/seek.py proof/power/seek.json
+      - if: steps.is.outputs.name != ''
+        uses: actions/upload-artifact@v4
+        with: { name: "took-${{ steps.is.outputs.name }}-${{ matrix.n }}", path: /tmp/took, retention-days: 1 }
+      - if: steps.is.outputs.name != ''
+        run: |
+          mkdir -p /tmp/ferry /tmp/out; built=$(jq -r .built proof/power/seek.json)
+          gh run download "$built" -n ferry -D /tmp/ferry; gh run download "$built" -n machine -D /tmp/ferry; ls -l /tmp/ferry
+      - if: steps.is.outputs.name != ''
+        env: { RUN: "${{ steps.is.outputs.run }}", N: "${{ matrix.n }}" }
+        run: |
+          export OUT=/tmp/out; set +e; ( eval "$RUN" ) 2>&1 | tee /tmp/out/said; exit "${PIPESTATUS[0]}"
