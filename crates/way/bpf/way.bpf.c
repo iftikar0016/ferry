@@ -17,7 +17,8 @@ enum { BY_THE_OLD = 1, BY_THE_NEW = 2 };
 struct { __uint(type, BPF_MAP_TYPE_LRU_HASH); __uint(max_entries, 262144); __type(key, struct flow); __type(value, __u32); } ways SEC(".maps");
 
 // At the old place: the connections that go on through it, when each was last used and who has said that it ends.
-enum { WORLD_ENDED = 1, MACHINE_ENDED = 2 };
+// A reset from the world is only noted: whether the machine takes it for one, it says itself when it is asked.
+enum { WORLD_ENDED = 1, MACHINE_ENDED = 2, WORLD_RESET = 4 };
 struct last { __u64 used; __u64 ended; };
 struct { __uint(type, BPF_MAP_TYPE_LRU_HASH); __uint(max_entries, 262144); __type(key, struct flow); __type(value, struct last); } open SEC(".maps");
 
@@ -26,10 +27,11 @@ inline struct place *here(void) { __u32 zero = 0; return map_lookup(&place, &zer
 /** Keeps count of the connections that go through the old place, and of what else has ports. */
 inline void used(struct seen *s, __u64 ends) {
   if ((s->flow.protocol != IPPROTO_TCP && s->flow.protocol != IPPROTO_UDP) || !s->flow.near_port) return;
-  if (s->flags & RST) { map_delete(&open, &s->flow); return; }
+  if ((s->flags & RST) && ends == MACHINE_ENDED) { map_delete(&open, &s->flow); return; }
   struct last *known = map_lookup(&open, &s->flow), is = { .used = now() };
-  if (known && !(s->flags & SYN)) is.ended = known->ended;
+  if (known && !(s->flags & SYN)) is.ended = known->ended & ~WORLD_RESET;
   if (s->flags & FIN) is.ended |= ends;
+  if (s->flags & RST) is.ended |= WORLD_RESET;
   map_update(&open, &s->flow, &is, BPF_ANY);
 }
 

@@ -34,7 +34,10 @@ const MACHINES: &str = "1450";
 const LINES: u32 = 1420;
 /// How long a connection that neither end has closed is taken for open though nothing goes over it.
 const QUIET: Duration = Duration::from_secs(2 * 3600);
-/// The same for what has no connection, such as UDP.
+/// Who has said that a connection ends, as the programs note it.
+const BOTH_ENDED: u64 = 3;
+const WORLD_RESET: u64 = 4;
+/// For how long something counts as going on that has no connection, such as UDP.
 const NO_CONNECTION: Duration = Duration::from_secs(180);
 /// How long [`Line::knocks`] may not ask about the same connection again. Linux keeps one that has ended for 60 seconds more, and
 /// its timers for that are coarse: measured were 62 to 64.
@@ -172,6 +175,12 @@ fn hung(programs: &mut Ebpf, name: &str, device: &str, way: TcAttachType, pin: &
     Ok(())
 }
 
+/// Whether `device` is there and up. One that ferry was killed over is there, but not up.
+fn is_up(device: &str) -> bool {
+    let flags = std::fs::read_to_string(format!("/sys/class/net/{device}/flags")).unwrap_or_default();
+    u32::from_str_radix(flags.trim().trim_start_matches("0x"), 16).is_ok_and(|flags| flags & 1 == 1)
+}
+
 /// A new key of a line's end.
 #[must_use]
 pub fn fresh_key() -> [u8; 32] {
@@ -266,16 +275,14 @@ impl Line {
     /// Whether it has that second tunnel.
     #[must_use]
     pub fn has_relay(&self) -> bool {
-        number_of(&self.relay()).is_ok()
+        is_up(&self.relay())
     }
 
     /// Whether the line is there.
     #[must_use]
     pub fn is_laid(&self) -> bool {
-        // The tunnel is set up last. One that ferry was killed over is there, but not up.
-        let flags = std::fs::read_to_string(format!("/sys/class/net/{}/flags", self.tunnel())).unwrap_or_default();
-        let is_up = u32::from_str_radix(flags.trim().trim_start_matches("0x"), 16).is_ok_and(|flags| flags & 1 == 1);
-        is_up && number_of(&self.device()).is_ok()
+        // The tunnel is set up last.
+        is_up(&self.tunnel()) && number_of(&self.device()).is_ok()
     }
 
     fn take_away_devices(&self) {
@@ -390,7 +397,11 @@ impl Line {
     ///
     /// When there is no way here.
     pub fn open(&self) -> Result<usize> {
-        Ok(self.through()?.iter().filter(|one| one.protocol == TCP).count())
+        let now = since_the_start()?;
+        let is_open = |Flow(flow): &Flow, last: &Last| {
+            flow[8] == TCP && last.ended & BOTH_ENDED != BOTH_ENDED && last.ended & WORLD_RESET == 0 && now.saturating_sub(Duration::from_nanos(last.used)) < QUIET
+        };
+        Ok(self.flows()?.iter().flatten().filter(|(flow, last)| is_open(flow, last)).count())
     }
 
     fn flows(&self) -> Result<HashMap<MapData, Flow, Last>> {
@@ -398,7 +409,8 @@ impl Line {
         Ok(map.try_into()?)
     }
 
-    /// What goes on through the old place: the TCP connections that nobody has ended, and what else went through a short while ago.
+    /// What goes on through the old place: the TCP connections that have not been ended by both sides, however long they have said
+    /// nothing, and what else went through a short while ago. Some may be gone all the same: see [`Line::knocks`].
     ///
     /// # Errors
     ///
@@ -409,7 +421,7 @@ impl Line {
         for (Flow(flow), last) in self.flows()?.iter().flatten() {
             let quiet = now.saturating_sub(Duration::from_nanos(last.used));
             let one = Through::of(&flow, quiet);
-            if last.ended != 3 && quiet < if one.protocol == TCP { QUIET } else { NO_CONNECTION } {
+            if if one.protocol == TCP { last.ended & BOTH_ENDED != BOTH_ENDED } else { quiet < NO_CONNECTION } {
                 all.push(one);
             }
         }

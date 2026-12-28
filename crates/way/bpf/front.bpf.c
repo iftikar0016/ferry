@@ -121,26 +121,33 @@ SEC("classifier") int front_out(struct __sk_buff *skb) {
 struct served { __u32 front, port, address, after; };
 struct { __uint(type, BPF_MAP_TYPE_ARRAY); __uint(max_entries, 1); __type(key, __u32); __type(value, struct served); } served SEC(".maps");
 
-// The connections that came by the front, and when each was last used: their answers go back there. All others are not its business.
-struct { __uint(type, BPF_MAP_TYPE_LRU_HASH); __uint(max_entries, 262144); __type(key, struct flow); __type(value, __u64); } fronted SEC(".maps");
+// The connections that came by the front, when each was last used and who has said that it ends: their answers go back there. All
+// others are not its business. One that has ended stays here, as its last words have to find their way too.
+enum { WORLD_ENDED = 1, MACHINE_ENDED = 2 };
+struct last { __u64 used, ended; };
+struct { __uint(type, BPF_MAP_TYPE_LRU_HASH); __uint(max_entries, 262144); __type(key, struct flow); __type(value, struct last); } fronted SEC(".maps");
 
 // The TCP connections that did not come by the front: they need this server. Those with a neighbour in the machine's own cluster
 // virtax does not note anywhere, so they are noted here.
-struct { __uint(type, BPF_MAP_TYPE_LRU_HASH); __uint(max_entries, 65536); __type(key, struct flow); __type(value, __u64); } others SEC(".maps");
+struct { __uint(type, BPF_MAP_TYPE_LRU_HASH); __uint(max_entries, 65536); __type(key, struct flow); __type(value, struct last); } others SEC(".maps");
 
-inline void noted(struct seen *s) {
-  __u64 used = now();
-  if (s->flow.protocol != IPPROTO_TCP || !s->flow.near_port) return;
-  if (s->flags & RST) map_delete(&others, &s->flow); else map_update(&others, &s->flow, &used, BPF_ANY);
+/** Notes a packet of a connection. What the machine resets has ended; a reset from elsewhere may be anybody's. */
+inline void noted(void *map, struct seen *s, __u64 ends) {
+  if (!s->flow.near_port) return;
+  struct last *known = map_lookup(map, &s->flow), is = { .used = now() };
+  if (known && !(s->flags & SYN)) is.ended = known->ended;
+  if (s->flags & FIN) is.ended |= ends;
+  if ((s->flags & RST) && ends == MACHINE_ENDED) is.ended = WORLD_ENDED | MACHINE_ENDED;
+  map_update(map, &s->flow, &is, BPF_ANY);
 }
 
 inline struct served *serves(void) { __u32 zero = 0; return map_lookup(&served, &zero); }
 
 /** On a server, what comes for the machine by the front: from the front itself, or, while it moves, by its old server. */
 SEC("classifier") int served_line(struct __sk_buff *skb) {
-  struct served *p = serves(); struct seen s; __u64 used = now();
+  struct served *p = serves(); struct seen s;
   if (!p || !see(skb, 0, &s) || s.target != p->address) return DROP;
-  if (s.flow.near_port) map_update(&fronted, &s.flow, &used, BPF_ANY);
+  noted(&fronted, &s, WORLD_ENDED);
   if (p->after) return redirect(p->after, 0);
   headers_first(skb);
   skb->mark = FROM_THE_FRONT;
@@ -154,7 +161,7 @@ SEC("classifier") int served_in(struct __sk_buff *skb) {
   if (!see(skb, 0, &s)) return NEXT;
   // The same client may come directly later on, from the same port.
   if (s.flow.protocol == IPPROTO_TCP && (s.flags & (SYN | ACK)) == SYN) map_delete(&fronted, &s.flow);
-  noted(&s);
+  if (s.flow.protocol == IPPROTO_TCP) noted(&others, &s, WORLD_ENDED);
   return NEXT;
 }
 
@@ -162,10 +169,12 @@ SEC("classifier") int served_in(struct __sk_buff *skb) {
 SEC("classifier") int served_out(struct __sk_buff *skb) {
   struct served *p = serves(); struct seen s;
   if (!p || skb->mark == FROM_THE_NEW || !see(skb, 1, &s) || s.source != p->address) return NEXT;
-  __u64 *known = map_lookup(&fronted, &s.flow);
-  if (!known) { noted(&s); return NEXT; }
+  if (!map_lookup(&fronted, &s.flow)) {
+    if (s.flow.protocol == IPPROTO_TCP) noted(&others, &s, MACHINE_ENDED);
+    return NEXT;
+  }
   if (s.flow.protocol == IPPROTO_TCP && (s.flags & (SYN | ACK)) == SYN) { map_delete(&fronted, &s.flow); return NEXT; }
   if (p->after) return DROP;
-  *known = now();
+  noted(&fronted, &s, MACHINE_ENDED);
   return redirect(p->front, 0);
 }

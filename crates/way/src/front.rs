@@ -18,7 +18,7 @@ use aya::{Ebpf, Pod};
 use defguard_wireguard_rs::key::Key;
 use defguard_wireguard_rs::{Kernel, WGApi, WireguardInterfaceApi as _};
 
-use super::{Line, MACHINES, PINS, QUIET, hung, ip, laid, number_of, peer, since_the_start};
+use super::{BOTH_ENDED, Last, Line, MACHINES, NO_CONNECTION, PINS, hung, ip, is_up, laid, number_of, peer, since_the_start};
 
 static PROGRAMS: &[u8] = aya::include_bytes_aligned!(concat!(env!("OUT_DIR"), "/front.bpf.o"));
 
@@ -112,20 +112,22 @@ fn holds<K: Pod + Eq + std::hash::Hash, V: Pod>(pins: &Path, name: &str, entries
     left.iter().try_for_each(|key| Ok(map.remove(key)?))
 }
 
-fn noted(pins: &Path, map: &str) -> Result<HashMap<MapData, [u8; 12], u64>> {
+fn noted(pins: &Path, map: &str) -> Result<HashMap<MapData, [u8; 12], Last>> {
     pinned(pins, map, Map::LruHashMap, |map| Ok(map.try_into()?))
 }
 
-/// The connections in a map that something came of lately.
-fn lately(pins: &Path, map: &str) -> Result<Vec<[u8; 12]>> {
-    let since = since_the_start()?.saturating_sub(QUIET).as_nanos();
-    Ok(noted(pins, map)?.iter().flatten().filter(|(_, used)| u128::from(*used) >= since).map(|(flow, _)| flow).collect())
+/// The connections in a map that may still go on: of TCP those that have not ended or only just now, however long they have said
+/// nothing, and of what has no connection what was used a short while ago.
+fn going_on(pins: &Path, map: &str) -> Result<Vec<[u8; 12]>> {
+    let lately = since_the_start()?.saturating_sub(NO_CONNECTION).as_nanos();
+    let goes_on = |flow: &[u8; 12], last: &Last| u128::from(last.used) >= lately || (flow[8] == TCP && last.ended & BOTH_ENDED != BOTH_ENDED);
+    Ok(noted(pins, map)?.iter().flatten().filter(|(flow, last)| goes_on(flow, last)).map(|(flow, _)| flow).collect())
 }
 
 fn notes(pins: &Path, map: &str, flows: &[[u8; 12]]) -> Result<()> {
-    let now = u64::try_from(since_the_start()?.as_nanos())?;
+    let used = u64::try_from(since_the_start()?.as_nanos())?;
     let mut map = noted(pins, map)?;
-    flows.iter().try_for_each(|flow| Ok(map.insert(flow, now, 0)?))
+    flows.iter().try_for_each(|flow| Ok(map.insert(flow, Last { used, ended: 0 }, 0)?))
 }
 
 fn tunnel_laid(name: &str, kind: &[&str]) -> Result<()> {
@@ -157,7 +159,7 @@ impl Front {
     /// Whether all of it is there, as [`Front::lay`] leaves it.
     #[must_use]
     pub fn is_laid(&self) -> bool {
-        number_of(&self.device()).is_ok() && number_of(&self.tunnel()).is_ok() && self.pins().join("whole").exists()
+        number_of(&self.device()).is_ok() && is_up(&self.tunnel()) && self.pins().join("whole").exists()
     }
 
     /// Lays the line for all servers and puts the programs at the `card` that the world comes in by, with `address`.
@@ -308,7 +310,8 @@ impl Served {
 
     #[must_use]
     pub fn is_laid(&self) -> bool {
-        number_of(&self.device()).is_ok() && number_of(&self.tunnel()).is_ok()
+        // The tunnel is set up last.
+        number_of(&self.device()).is_ok() && is_up(&self.tunnel())
     }
 
     /// Puts the programs at the machine's `port`, before all others there. What comes by the `relay` of a move, if there is one,
@@ -323,6 +326,10 @@ impl Served {
         // The kernel's own file system for this takes no dots in a name.
         let beside = |name: &str| PathBuf::from(PINS).join(format!("{}-{name}", self.device()));
         let (making, before) = (beside("making"), beside("before"));
+        // Killed right between the two steps below, it left the programs that work under the other name.
+        if !pins.exists() && before.exists() {
+            std::fs::rename(&before, &pins)?;
+        }
         for left in [&making, &before] {
             let _ = std::fs::remove_dir_all(left);
         }
@@ -334,7 +341,7 @@ impl Served {
             programs.map(map).with_context(|| format!("no map called {map}"))?.pin(making.join(map))?;
         }
         // What the ones before know, and once more what they have learned until these are in their places.
-        let brought = || ["fronted", "others"].iter().try_for_each(|map| notes(&making, map, &lately(&pins, map).unwrap_or_default()));
+        let brought = || ["fronted", "others"].iter().try_for_each(|map| notes(&making, map, &going_on(&pins, map).unwrap_or_default()));
         brought()?;
         hung(&mut programs, "served_out", port, TcAttachType::Ingress, &making.join("served_out"))?;
         hung(&mut programs, "served_in", port, TcAttachType::Egress, &making.join("served_in"))?;
@@ -357,11 +364,12 @@ impl Served {
         self.pins().join("served").exists()
     }
 
-    /// Whether that way is at the machine's port as it is now: a machine that was started anew has another by the same name.
+    /// Whether that way is at the machine's port and at the tunnel as they are now: a machine that was started anew has another
+    /// port by the same name, and so has a line that was laid anew.
     #[must_use]
     pub fn is_at(&self, port: &str) -> bool {
-        let led = pinned(&self.pins(), "served", Map::Array, |map| Ok(Array::<_, Here>::try_from(map)?.get(&0, 0)?.port));
-        matches!((led, number_of(port)), (Ok(led), Ok(is)) if led == is)
+        let led = pinned(&self.pins(), "served", Map::Array, |map| Ok(Array::<_, Here>::try_from(map)?.get(&0, 0)?));
+        matches!((led, number_of(port), number_of(&self.tunnel())), (Ok(led), Ok(port), Ok(front)) if led.port == port && led.front == front)
     }
 
     /// Whether what comes by the front goes after the machine, over the relay of its move, and nothing goes back from here.
@@ -382,7 +390,7 @@ impl Served {
     ///
     /// When there is no way here.
     pub fn known(&self) -> Result<Vec<[u8; 12]>> {
-        lately(&self.pins(), "fronted")
+        going_on(&self.pins(), "fronted")
     }
 
     /// The TCP connections that did not come by it, and so need this very server. Some may have ended.
@@ -391,7 +399,7 @@ impl Served {
     ///
     /// When there is no way here.
     pub fn others(&self) -> Result<Vec<[u8; 12]>> {
-        lately(&self.pins(), "others")
+        going_on(&self.pins(), "others")
     }
 
     /// Has connections known here as having come by the front: at the new server of a machine that brings them along.
