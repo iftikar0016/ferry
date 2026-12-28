@@ -9,10 +9,11 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use anyhow::{Context as _, Result, anyhow, bail, ensure};
+use ferry_bill::Processor;
 use ferry_dock::blocks::{Disk, Storage};
 use ferry_dock::follow::{Before, Follow, Written};
 use ferry_dock::memory::Memory;
-use ferry_dock::{Dock, Original, assets_file, state};
+use ferry_dock::{Dock, Original, assets_file, is_ready, processor, state};
 use virtax::{Client, Machine, MachineId, Net, Phase};
 
 use super::record::{Measured, Record, Step};
@@ -178,6 +179,11 @@ async fn moves(record: &mut Record, client: &Client) -> Result<()> {
     let range = networks.iter().find(|one| one.id == nets[0].network).and_then(|one| one.range.clone());
 
     let original = Original::of(&id).await?;
+    // Nothing is copied before the new server has said that the machine can go on there.
+    let state = looked_at(record, client, &machine, &original).await?;
+    let could = tokio::task::block_in_place(|| asks(record, &state))?;
+    record.say(could);
+    trial::at("old-asked", &record.line());
     let memory = Memory::of(&format!("virtax-{id}"))?;
     // From here on everything it writes is noted: its memory's marks begin anew, and its disks' logs with the capture.
     let layers = Before::look()?;
@@ -355,6 +361,64 @@ async fn moves(record: &mut Record, client: &Client) -> Result<()> {
     Ok(())
 }
 
+/// The machine's state as it is now, for which it has to be held still for a moment. That is kept first: if ferry is killed in
+/// that moment, the next one lets the machine go on.
+async fn looked_at(record: &mut Record, client: &Client, machine: &Machine, original: &Original) -> Result<Vec<u8>> {
+    let handle = client.machine(&machine.id);
+    record.now(Step::Holds, format!("{} is held still for a moment, to see what it needs", machine.name))?;
+    let since = Instant::now();
+    handle.pause().wait().await.context("virtax does not hold it still")?;
+    trial::at("old-looks", &record.line());
+    let state = original.save().await?;
+    handle.resume().wait().await.context("virtax does not let it go on")?;
+    say::step(&format!("it was held still for {:.3} s to look at it", since.elapsed().as_secs_f64()));
+    record.now(Step::Copies, format!("{} runs, and the new server is asked whether it can go on there", machine.name))?;
+    Ok(state)
+}
+
+/// Asks the new server whether a machine in this state could go on there, and says that it can. That it cannot, and what
+/// helps, is an error.
+fn asks(record: &Record, state: &[u8]) -> Result<String> {
+    let here = processor::here()?;
+    let machine = processor::of(&state::read(state)?)?;
+    let (mut sends, mut reads) = reached(record)?;
+    sends.say(&Old::Asks { version: wire::VERSION, name: record.name.clone(), here: here.clone() })?;
+    sends.whole(Kind::State, state)?;
+    sends.flush()?;
+    reads.patience(Duration::from_secs(60))?;
+    let answer = reads.words().context("the new server does not answer: does it have the same version of ferry?")?;
+    verdict(&record.name, &machine, answer)
+}
+
+/// What the new server's answer means for the machine, which was shown the processor `machine`.
+fn verdict(name: &str, machine: &Processor, answer: New) -> Result<String> {
+    let is_ready = is_ready(machine);
+    match answer {
+        New::Fits { on, signature } => {
+            let how = if is_ready { "it was made ready to travel" } else { "all that its processor was shown to have is there" };
+            // Linux looks once, when it starts, which faults of its processor it has to guard against.
+            let guards = match signature == machine.signature {
+                true => "",
+                false => ". Its kernel keeps the guards against faults of processors that it chose for its old one, until it is started anew",
+            };
+            Ok(format!("{name} can move as it is, to {on}: {how}{guards}"))
+        }
+        New::Lacks { on, lacks, ready } => {
+            let list = |of: &[String]| of.iter().map(|one| format!("\n  - {one}")).collect::<String>();
+            let helps = match (is_ready, ready.is_empty()) {
+                (false, true) => format!(
+                    "Make it ready first: `ferry ready {name}` restarts it once. Then say the same `ferry move` again, the new server still waits"
+                ),
+                (false, false) => format!("`ferry ready` would not help, as a machine made ready needs what is not there either:{}", list(&ready)),
+                (true, _) => "It was made ready already, and can go to another server only".to_owned(),
+            };
+            bail!("nothing of it was copied. It cannot go on on the new server, {on}, for want of:{}\n{helps}", list(&lacks))
+        }
+        New::Refuse(why) | New::Never(why) => bail!("nothing of it was copied. The new server does not take it: {why}"),
+        other => bail!("the new server says {other:?} out of turn"),
+    }
+}
+
 /// The fingerprints of the memory and the disks of the machine, which is paused: its disks as virtax itself copies them.
 async fn fingerprints(
     client: &Client,
@@ -519,18 +583,22 @@ pub(crate) async fn copy(
     Ok((point, held))
 }
 
+/// The first connection to the new server. The line is there at once, but its other end may not have heard of this one yet.
+fn reached(record: &Record) -> Result<(Sends, Reads)> {
+    let since = Instant::now();
+    loop {
+        match call(record) {
+            Ok(both) => return Ok(both),
+            Err(error) if since.elapsed() > Duration::from_secs(30) => return Err(error),
+            Err(_) => std::thread::sleep(Duration::from_millis(200)),
+        }
+    }
+}
+
 /// Offers the machine, and waits until there is a place for it.
 pub(crate) fn offered(record: &Record, offer: Offer, state: &[u8], assets: &[u8]) -> Result<(Sends, Reads)> {
     tokio::task::block_in_place(|| {
-        let since = Instant::now();
-        // The line is there at once, but the other end may not have heard of this one yet.
-        let (mut sends, mut reads) = loop {
-            match call(record) {
-                Ok(both) => break both,
-                Err(error) if since.elapsed() > Duration::from_secs(30) => return Err(error),
-                Err(_) => std::thread::sleep(Duration::from_millis(200)),
-            }
-        };
+        let (mut sends, mut reads) = reached(record)?;
         sends.say(&Old::Offer(Box::new(offer)))?;
         sends.whole(Kind::State, state)?;
         sends.whole(Kind::Assets, assets)?;
@@ -836,6 +904,20 @@ mod tests {
             decided
         };
         rounds.iter().enumerate().map(decide).collect()
+    }
+
+    #[test]
+    fn a_machine_that_lacks_something_there_is_not_sent_and_hears_what_helps() {
+        let machine = Processor { signature: 7, ..Processor::default() };
+        let said = |answer| verdict("shop", &machine, answer);
+        let lacks = |ready: &[&str]| New::Lacks { on: "X".into(), lacks: vec!["avx512f".into()], ready: ready.iter().map(|one| (*one).into()).collect() };
+        let helps = said(lacks(&[])).unwrap_err().to_string();
+        assert!(helps.contains("nothing of it was copied") && helps.contains("- avx512f") && helps.contains("`ferry ready shop`"), "{helps}");
+        let not = said(lacks(&["avx2"])).unwrap_err().to_string();
+        assert!(not.contains("would not help") && not.contains("- avx2"), "{not}");
+        assert!(said(New::Refuse("no".into())).is_err() && said(New::Ready).is_err());
+        let fits = |signature| said(New::Fits { on: "X".into(), signature }).unwrap();
+        assert!(!fits(7).contains("guards") && fits(8).contains("guards"));
     }
 
     #[test]

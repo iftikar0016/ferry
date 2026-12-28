@@ -235,7 +235,11 @@ pub async fn move_(args: Move) -> Result<()> {
     let moves_already = |one: &Record| one.old && !matches!(one.step, Step::Over | Step::Stays) && one.machine.as_deref() == Some(machine.id.as_str());
     ensure!(!Record::all()?.iter().any(moves_already), "{} moves already: see `ferry moves`", machine.name);
     let Invitation { number, at, new, old } = args.to;
-    ensure!(Record::read(number).is_err(), "this was used before: say `ferry receive` on the new server again");
+    if let Ok(before) = Record::read(number) {
+        // One that led to nothing may be used again: whether anything came by it, the new server knows.
+        ensure!(before.old && before.step == Step::Stays && before.is_over(), "this was used before: say `ferry receive` on the new server again");
+        let _ = std::fs::remove_file(before.words());
+    }
     let record = Record {
         number,
         old: true,

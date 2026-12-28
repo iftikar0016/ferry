@@ -9,14 +9,14 @@ use std::net::{Ipv4Addr, TcpStream};
 use std::time::Duration;
 
 use anyhow::{Context as _, Result, bail, ensure};
-use ferry_bill::Machine;
+use ferry_bill::{Machine, Processor};
 use serde::{Deserialize, Serialize};
 use serde::de::DeserializeOwned;
 
 /// Where the new server listens on the line.
 pub const PORT: u16 = 7601;
-/// The version of all this.
-pub const VERSION: u32 = 1;
+/// The version of all this. Since 2 the old server asks first whether the machine can go on there.
+pub const VERSION: u32 = 2;
 /// How many connections carry the machine.
 pub const CARRIERS: usize = 4;
 /// The most one frame holds.
@@ -57,7 +57,10 @@ impl Kind {
 /// What the old server says.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum Old {
-    /// The first of all on the first connection. The state and the assets follow, each in a frame of its own.
+    /// Whether a machine could go on there, before anything of it is copied. Its state follows. `here` is what the old server
+    /// can show a machine: what this one would be shown once it was made ready follows from it.
+    Asks { version: u32, name: String, here: Processor },
+    /// The first of all on the first connection that sends something. The state and the assets follow, each in a frame of its own.
     Offer(Box<Offer>),
     /// The first on a connection that carries the machine.
     Carrier { number: usize },
@@ -78,6 +81,10 @@ pub enum Old {
 /// What the new server says.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum New {
+    /// It can go on there, on a processor of this name and signature.
+    Fits { on: String, signature: u32 },
+    /// It cannot, for want of this. `ready` is what it would still lack if it was made ready first: nothing when that helps.
+    Lacks { on: String, lacks: Vec<String>, ready: Vec<String> },
     /// There is a place for the machine.
     Take,
     /// There is none, and why.

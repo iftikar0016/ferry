@@ -22,22 +22,62 @@ const TSC_DEADLINE: u32 = 0x6e0;
 /// The most a processor's clock may differ before KVM has to scale it, in millionths.
 const TOLERATED: u64 = 250;
 
+/// What a register of CPUID says, and what it takes for a machine to go on that was shown it.
+enum Says {
+    /// Each of these bits is something the processor can do: it has to be here as well.
+    Can(u32),
+    /// Numbers, by their lowest bit and how many bits they have: here it may be no less.
+    Up(&'static [(u32, u32, &'static str)]),
+}
+use Says::{Can, Up};
+
 /// The registers of CPUID that say what a processor can do, and which of their bits a machine is shown as the host
-/// has them. The others say where the processor sits, or are set by the monitor or by the machine itself.
-const FEATURES: &[(u32, u32, usize, u32)] = &[
-    (1, 0, 2, !(1 << 31 | 1 << 24 | 1 << 27)),
-    (1, 0, 3, !(1 << 28 | 1 << 9)),
-    (7, 0, 1, u32::MAX),
-    (7, 0, 2, !(1 << 4)),
-    (7, 0, 3, u32::MAX),
-    (7, 1, 0, u32::MAX),
-    (0xd, 0, 0, u32::MAX),
-    (0xd, 0, 3, u32::MAX),
-    (0xd, 1, 0, u32::MAX),
-    (0x8000_0001, 0, 2, u32::MAX),
-    (0x8000_0001, 0, 3, u32::MAX),
-    (0x8000_0008, 0, 1, u32::MAX),
+/// has them.
+const FEATURES: &[(u32, u32, usize, Says)] = &[
+    (1, 0, 2, Can(!(1 << 31 | 1 << 24 | 1 << 27))),
+    (1, 0, 3, Can(!(1 << 28 | 1 << 9))),
+    (6, 0, 0, Can(u32::MAX)),
+    (6, 0, 2, Can(u32::MAX)),
+    (7, 0, 1, Can(u32::MAX)),
+    (7, 0, 2, Can(!(1 << 4))),
+    (7, 0, 3, Can(u32::MAX)),
+    (7, 1, 0, Can(u32::MAX)),
+    (7, 1, 1, Can(u32::MAX)),
+    (7, 1, 2, Can(u32::MAX)),
+    (7, 1, 3, Can(u32::MAX)),
+    (7, 2, 3, Can(u32::MAX)),
+    (0xa, 0, 0, Up(&[(0, 8, "version of the performance counters"), (8, 8, "performance counters")])),
+    (0xa, 0, 3, Up(&[(0, 5, "fixed performance counters")])),
+    (0xd, 0, 0, Can(u32::MAX)),
+    (0xd, 0, 3, Can(u32::MAX)),
+    (0xd, 1, 0, Can(u32::MAX)),
+    (0xd, 1, 2, Can(u32::MAX)),
+    (0xd, 1, 3, Can(u32::MAX)),
+    // What KVM itself does for a machine that asks it.
+    (0x4000_0001, 0, 0, Can(u32::MAX)),
+    (0x8000_0001, 0, 2, Can(u32::MAX)),
+    (0x8000_0001, 0, 3, Can(u32::MAX)),
+    (0x8000_0007, 0, 3, Can(u32::MAX)),
+    (0x8000_0008, 0, 0, Up(&[(0, 8, "bits of memory addresses")])),
+    (0x8000_0008, 0, 1, Can(u32::MAX)),
+    (0x8000_000a, 0, 3, Can(u32::MAX)),
+    (0x8000_0021, 0, 0, Can(u32::MAX)),
+    (0x8000_0021, 0, 2, Can(u32::MAX)),
+    (0x8000_0022, 0, 0, Can(u32::MAX)),
+    (0x8000_0022, 0, 1, Up(&[(0, 4, "performance counters")])),
 ];
+
+/// Leaves of which nothing more has to be here than `FEATURES` says: the rest of them is a name, the size of a cache, where
+/// the processor sits, or is set by the monitor or by the machine itself.
+const NO_MATTER: &[u32] = &[
+    0, 1, 2, 4, 5, 6, 7, 0xa, 0xb, 0x15, 0x16, 0x1f, 0x4000_0000, 0x4000_0001, 0x8000_0000, 0x8000_0001, 0x8000_0002, 0x8000_0003,
+    0x8000_0004, 0x8000_0005, 0x8000_0006, 0x8000_0007, 0x8000_0008, 0x8000_000a, 0x8000_0019, 0x8000_001a, 0x8000_001d,
+    0x8000_001e, 0x8000_0021, 0x8000_0022, 0x8000_0026,
+];
+
+/// The leaf that says where each part of the vector registers lies when they are saved. It is not the same everywhere: AMD puts
+/// some parts elsewhere than Intel.
+const LIES: u32 = 0xd;
 
 /// What the bits a machine may miss are called: leaf, index, register, bit.
 const CALLED: &[(u32, u32, usize, u32, &str)] = &[
@@ -68,6 +108,9 @@ const CALLED: &[(u32, u32, usize, u32, &str)] = &[
     (0x8000_0008, 0, 1, 0, "clzero"), (0x8000_0008, 0, 1, 2, "xsaveerptr"), (0x8000_0008, 0, 1, 9, "wbnoinvd"),
     (0x8000_0008, 0, 1, 12, "ibpb"), (0x8000_0008, 0, 1, 14, "ibrs"), (0x8000_0008, 0, 1, 15, "stibp (amd)"),
     (0x8000_0008, 0, 1, 24, "ssbd (amd)"),
+    (7, 1, 3, 4, "avx_vnni_int8"), (7, 1, 3, 5, "avx_ne_convert"), (7, 1, 3, 14, "prefetchi"), (7, 1, 3, 19, "avx10"),
+    (0xd, 1, 0, 4, "xfd"), (0x4000_0001, 0, 0, 11, "kvm's way to wake other processors (pv_send_ipi)"),
+    (0x8000_0007, 0, 3, 8, "a clock that never changes its pace (invariant tsc)"),
 ];
 
 fn called(leaf: u32, index: u32, register: usize, bit: u32) -> String {
@@ -160,7 +203,8 @@ pub fn here() -> Result<Shown> {
     })
 }
 
-/// What a machine that was shown `machine` lacks on a worker that has `here`, in words; nothing when it can go on.
+/// What a machine that was shown `machine` lacks on a worker that has `here`, in words; nothing when it can go on. What this
+/// ferry does not know has to be here just as the machine was shown it.
 #[must_use]
 pub fn lacks(machine: &Shown, here: &Shown) -> Vec<String> {
     if machine.vendor != here.vendor && !crate::is_ready(machine) {
@@ -174,13 +218,50 @@ pub fn lacks(machine: &Shown, here: &Shown) -> Vec<String> {
         here.leaves.iter().map(|leaf| ((leaf.0, leaf.1), leaf.2)).collect();
     let mut lacks = Vec::new();
     for CpuidLeaf(leaf, index, shown) in &machine.leaves {
-        for (_, _, register, mask) in FEATURES.iter().filter(|known| (known.0, known.1) == (*leaf, *index)) {
-            let there = has.get(&(*leaf, *index)).map_or(0, |registers| registers[*register]);
-            let missing = shown[*register] & mask & !there;
-            lacks.extend((0..32).filter(|bit| missing >> bit & 1 == 1).map(|bit| called(*leaf, *index, *register, bit)));
+        let there = has.get(&(*leaf, *index)).copied().unwrap_or_default();
+        for (_, _, register, says) in FEATURES.iter().filter(|known| (known.0, known.1) == (*leaf, *index)) {
+            let (shown, there) = (shown[*register], there[*register]);
+            match says {
+                Can(mask) => {
+                    let missing = shown & mask & !there;
+                    lacks.extend((0..32).filter(|bit| missing >> bit & 1 == 1).map(|bit| called(*leaf, *index, *register, bit)));
+                }
+                Up(numbers) => {
+                    let of = |all: u32, from: u32, bits: u32| all >> from & ((1 << bits) - 1);
+                    lacks.extend(numbers.iter().filter_map(|&(from, bits, what)| {
+                        let (shown, there) = (of(shown, from, bits), of(there, from, bits));
+                        (shown > there).then(|| format!("{what}: {shown}, and here {there}"))
+                    }));
+                }
+            }
+        }
+        // Where the parts lie that it has. That a part is not here at all is said above.
+        let parts_here = has.get(&(LIES, 0)).map_or(0, |registers| registers[0]);
+        let is_part = *leaf == LIES && *index > 1;
+        if is_part && 1u32.checked_shl(*index).is_some_and(|part| parts_here & part != 0) && *shown != there {
+            lacks.push(format!("its vector registers saved in the same way: part {index} lies elsewhere here"));
+        }
+        if !is_part && *leaf != LIES && !NO_MATTER.contains(leaf) && *shown != there {
+            lacks.push(format!("cpuid {leaf:#x}.{index} as it was shown it: this ferry does not know what that says"));
         }
     }
     lacks
+}
+
+/// The processor a machine would be shown by [`Dock::make_ready`](crate::Dock::make_ready) on a worker that has `here`.
+#[must_use]
+pub fn made_ready(here: &Shown) -> Shown {
+    Shown { leaves: here.leaves.iter().filter_map(crate::ready::seen).collect(), ..here.clone() }
+}
+
+/// Whether a machine can count time here as fast as where its clock counts at `khz`.
+///
+/// # Errors
+///
+/// When KVM is not there.
+pub fn counts_at(khz: u32) -> Result<bool> {
+    let vcpu = Kvm::new().context("cannot open /dev/kvm")?.create_vm()?.create_vcpu(0)?;
+    Ok(khz == 0 || vcpu.get_tsc_khz().unwrap_or(0) == khz || vcpu.set_tsc_khz(khz).is_ok())
 }
 
 fn maker(vendor: &str) -> &str {
@@ -358,6 +439,49 @@ mod tests {
         assert_eq!(lacks(&machine, &older), ["avx512f"]);
         assert_eq!(lacks(&older, &machine), [""; 0]);
         assert_eq!(lacks(&machine, &shown("GenuineIntel", vec![])), ["avx2", "avx512f"]);
+    }
+
+    #[test]
+    fn what_kvm_does_for_a_machine_has_to_be_here_as_well() {
+        let machine = shown("GenuineIntel", vec![CpuidLeaf(0x4000_0001, 0, [1 << 11, 0, 0, 0])]);
+        assert!(lacks(&machine, &shown("GenuineIntel", vec![]))[0].contains("pv_send_ipi"));
+    }
+
+    #[test]
+    fn a_number_may_be_larger_here_and_not_smaller() {
+        let with = |bits: u32| shown("GenuineIntel", vec![CpuidLeaf(0x8000_0008, 0, [48 << 8 | bits, 0, 0, 0])]);
+        assert_eq!(lacks(&with(52), &with(46)), ["bits of memory addresses: 52, and here 46"]);
+        assert!(lacks(&with(46), &with(52)).is_empty());
+    }
+
+    #[test]
+    fn what_ferry_does_not_know_has_to_be_the_same() {
+        let with = |says| shown("GenuineIntel", vec![CpuidLeaf(0x29, 0, [says, 0, 0, 0])]);
+        assert!(lacks(&with(6), &with(7))[0].contains("0x29"), "more is no better when nobody knows what it says");
+        assert!(lacks(&with(6), &with(6)).is_empty());
+        // Of what is known, only what matters is asked for: a cache may be larger, the processor sit elsewhere.
+        let cache = |says| shown("GenuineIntel", vec![CpuidLeaf(4, 0, [says; 4]), CpuidLeaf(0xb, 1, [says; 4])]);
+        assert!(lacks(&cache(6), &cache(7)).is_empty());
+    }
+
+    #[test]
+    fn vector_registers_have_to_lie_where_they_did() {
+        let with = |parts: u32, at: u32| shown("GenuineIntel", vec![CpuidLeaf(0xd, 0, [parts, 0, 0, 0]), CpuidLeaf(0xd, 9, [8, at, 0, 0])]);
+        assert_eq!(lacks(&with(1 << 9, 2688), &with(1 << 9, 2432)).len(), 1);
+        assert!(lacks(&with(1 << 9, 2688), &with(1 << 9, 2688)).is_empty());
+        assert_eq!(lacks(&with(1 << 9, 2688), &with(0, 2432)), ["xsave of pku"], "said once");
+    }
+
+    #[test]
+    fn a_machine_made_ready_is_shown_less_and_known_by_it() {
+        let name = |part: u32| CpuidLeaf(0x8000_0002 + part, 0, [0x2020_2020; 4]);
+        let here = shown("GenuineIntel", vec![CpuidLeaf(7, 0, [2, 1 << 16 | 1 << 5, 0, 0]), CpuidLeaf(7, 1, [16, 0, 0, 0]), CpuidLeaf(0x14, 0, [1; 4]), name(0), name(1), name(2)]);
+        let ready = made_ready(&here);
+        assert!(crate::is_ready(&ready) && !crate::is_ready(&here));
+        assert_eq!(ready.leaves[0], CpuidLeaf(7, 0, [0, 1 << 5, 0, 0]));
+        assert_eq!(ready.leaves.len(), 4, "leaves that it may not see are not shown at all");
+        let other = shown("AuthenticAMD", vec![CpuidLeaf(7, 0, [0, 1 << 5, 0, 0])]);
+        assert!(lacks(&ready, &other).is_empty() && !lacks(&here, &other).is_empty());
     }
 
     #[test]

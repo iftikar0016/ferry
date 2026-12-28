@@ -10,8 +10,8 @@ use std::process::Command;
 use ferry_way::Line;
 
 /// The steps of the old server, in their order, and of the new one. The test goes through all of them.
-pub const OLD: [&str; 10] =
-    ["old-begun", "old-offered", "old-copied", "old-holds", "old-paused", "old-sent", "old-given", "old-gone", "old-told", "old-runs"];
+pub const OLD: [&str; 12] =
+    ["old-begun", "old-looks", "old-asked", "old-offered", "old-copied", "old-holds", "old-paused", "old-sent", "old-given", "old-gone", "old-told", "old-runs"];
 pub const NEW: [&str; 9] =
     ["new-offered", "new-made", "new-placed", "new-came", "new-settled", "new-ready", "new-told", "new-resumed", "new-runs"];
 

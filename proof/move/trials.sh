@@ -8,7 +8,7 @@
 # from its records.
 set -uo pipefail
 cd "$(dirname "$0")"; role=$1 part=$2 of=$3; . ./both.sh; export FERRY_TRIAL=/run/ferry-trial; fails=0
-steps=(old-begun old-offered old-copied old-holds old-paused old-sent old-given old-gone old-told old-runs new-offered new-made new-placed new-came new-settled new-ready new-told new-resumed new-runs)
+steps=(old-begun old-looks old-asked old-offered old-copied old-holds old-paused old-sent old-given old-gone old-told old-runs new-offered new-made new-placed new-came new-settled new-ready new-told new-resumed new-runs)
 # From these steps on the machine is given away. A ferry killed there leaves it at the new server, and before at the old one.
 after="^(old-gone|old-told|old-runs|new-told|new-resumed|new-runs) (kill|cut 8)$"
 trials=(); for s in "${steps[@]}"; do trials+=("$s kill" "$s cut 8"); done; trials+=("none" "old-gone cut 45 taken-back" "none resumed" "old-gone cut 25 taken-over" "none restarted" "none line-lost")

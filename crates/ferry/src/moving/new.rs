@@ -12,6 +12,7 @@ use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use anyhow::{Context as _, Result, anyhow, bail, ensure};
+use ferry_bill::Processor;
 use ferry_dock::blocks::{Disk, Storage};
 use ferry_dock::memory::Memory;
 use ferry_dock::{Dock, Held, assets_file, processor, state};
@@ -131,6 +132,18 @@ async fn visit(record: &mut Record, listener: &TcpListener, mut sends: Sends, mu
         let words: Old = tokio::task::block_in_place(|| reads.words())?;
         match (words, record.step) {
             (Old::Alive, _) => sends.say(&New::Alive)?,
+            // Nothing is begun by that: whoever asks may come again.
+            (Old::Asks { version, name, here }, Step::Waits) => {
+                let state = tokio::task::block_in_place(|| reads.whole(Kind::State))?;
+                let answer = match version == wire::VERSION {
+                    true => could(&state, &here).unwrap_or_else(|error| New::Refuse(format!("{error:#}"))),
+                    false => New::Refuse(OTHER_VERSION.to_owned()),
+                };
+                if !matches!(answer, New::Fits { .. }) {
+                    record.say(format!("{name} cannot come as it is: its old server says why. This one still waits"));
+                }
+                sends.say(&answer)?;
+            }
             (Old::Offer(offer), Step::Waits) => {
                 record.who = offer.who;
                 record.now(Step::Copies, format!("{} comes from {}", offer.machine.name, record.name))?;
@@ -145,7 +158,7 @@ async fn visit(record: &mut Record, listener: &TcpListener, mut sends: Sends, mu
                 sends.say(&New::Ready)?;
             }
             // Whatever is here came by the first use, and nobody else has a say in it.
-            (Old::Offer(_), _) => sends.say(&New::Refuse("this was used before: say `ferry receive` there again".to_owned()))?,
+            (Old::Offer(_) | Old::Asks { .. }, _) => sends.say(&New::Refuse("this was used before: say `ferry receive` there again".to_owned()))?,
             (Old::Stay { .. }, Step::Waits) => sends.say(&New::Never("nothing has come yet".to_owned()))?,
             (Old::Go { who } | Old::Stay { who } | Old::Over { who }, _) if who != record.who => {
                 sends.say(&New::Never("another machine has come by this".to_owned()))?;
@@ -235,7 +248,7 @@ async fn receive(
     sends: &mut Sends,
     reads: &mut Reads,
 ) -> Result<()> {
-    ensure!(offer.version == wire::VERSION, "the two servers have different versions of ferry");
+    ensure!(offer.version == wire::VERSION, OTHER_VERSION);
     let (first, assets) = tokio::task::block_in_place(|| Ok::<_, anyhow::Error>((reads.whole(Kind::State)?, reads.whole(Kind::Assets)?)))?;
     let empty = fits(&first)?;
     let assets = keep_assets(&offer.assets, &assets)?;
@@ -341,20 +354,43 @@ async fn receive(
     }
 }
 
+const OTHER_VERSION: &str = "the two servers have different versions of ferry";
+
 /// Whether a machine in this state can go on on this worker, asked before anything is made for it. Answers the registers
 /// that are left out here.
 fn fits(bytes: &[u8]) -> Result<Vec<(u32, u64)>> {
-    let state = state::read(bytes)?;
-    let mut lacks = processor::lacks(&processor::of(&state)?, &processor::here()?);
-    let mut empty = Vec::new();
-    if lacks.is_empty() {
-        let tried = processor::try_on(&state)?;
-        (lacks, empty) = (tried.refused, tried.empty);
-    }
+    let (lacks, empty) = lacks(bytes, &processor::here()?)?;
     if !lacks.is_empty() {
         return Err(crate::land::Refused(lacks).into());
     }
     Ok(empty)
+}
+
+/// What a machine in this state lacks on this worker, which has `here`, and the registers that are left out here.
+fn lacks(bytes: &[u8], here: &Processor) -> Result<(Vec<String>, Vec<(u32, u64)>)> {
+    let state = state::read(bytes)?;
+    let lacks = processor::lacks(&processor::of(&state)?, here);
+    if !lacks.is_empty() {
+        return Ok((lacks, Vec::new()));
+    }
+    let tried = processor::try_on(&state)?;
+    Ok((tried.refused, tried.empty))
+}
+
+/// Answers a server that asks whether its machine in this state could go on here, and if not, whether it could once it was
+/// made ready there: on a server that has `there`.
+fn could(state: &[u8], there: &Processor) -> Result<New> {
+    let here = processor::here()?;
+    let (on, signature) = (here.model.clone(), here.signature);
+    let (lacks, _) = lacks(state, &here)?;
+    if lacks.is_empty() {
+        return Ok(New::Fits { on, signature });
+    }
+    let mut ready = processor::lacks(&processor::made_ready(there), &here);
+    if !processor::counts_at(there.tsc_khz)? {
+        ready.push(format!("a clock that can count at {:.1} MHz, as its own does", f64::from(there.tsc_khz) / 1000.0));
+    }
+    Ok(New::Lacks { on, lacks, ready })
 }
 
 fn keep_assets(name: &str, bytes: &[u8]) -> Result<Option<(String, PathBuf)>> {
@@ -562,6 +598,10 @@ mod tests {
             let (mut sends, mut reads) = both(there, Duration::from_secs(5)).unwrap();
             let ask = |old| {
                 sends.say(&old).unwrap();
+                if matches!(old, Old::Asks { .. }) {
+                    sends.whole(Kind::State, b"none").unwrap();
+                    sends.flush().unwrap();
+                }
                 reads.words().unwrap()
             };
             asked.into_iter().map(ask).collect()
@@ -585,6 +625,20 @@ mod tests {
             memory: 0,
             assets: String::new(),
         }))
+    }
+
+    #[test]
+    fn who_only_asks_begins_nothing() {
+        let folder = tempfile::tempdir().unwrap();
+        crate::moving::record::FOLDER.set(Some(folder.path().to_owned()));
+        let mut record = sample(39, Step::Waits);
+        record.old = false;
+        let asks = |version| Old::Asks { version, name: "shop".to_owned(), here: Processor::default() };
+        // The state that follows is none, so the answer is no in any case.
+        let (said, after) = answers(record, vec![asks(wire::VERSION), asks(1)]);
+        assert!(said.iter().all(|word| matches!(word, New::Refuse(_))), "{said:?}");
+        assert!(matches!(&said[1], New::Refuse(why) if why == OTHER_VERSION), "{said:?}");
+        assert_eq!((after.step, after.who, after.name.as_str()), (Step::Waits, 0, "shop"));
     }
 
     #[test]
