@@ -23,7 +23,7 @@ jobs:
           sudo apt-get install -y -qq wireguard-tools > /dev/null 2>&1; (umask 077; sudo sh -c 'wg genkey > /etc/wireguard/key'); echo "KEY=$(sudo cat /etc/wireguard/key | wg pubkey)" >> "$GITHUB_ENV"
           echo "CPU=$(grep -m1 'model name' /proc/cpuinfo | sed 's/.*: //')" >> "$GITHUB_ENV"; grep -m1 'model name' /proc/cpuinfo; uname -r; curl -s https://ipinfo.io/json | jq -c '{city}'; gcc -O2 -o /tmp/relay proof/front/relay.c
       - run: |
-          (python3 -u proof/front/meet.py "$ME" "$NAME" > /tmp/meet.log 2>&1; echo "ended with $?" >> /tmp/meet.log) &
+          (c=0; python3 -u proof/front/meet.py "$ME" "$NAME" > /tmp/meet.log 2>&1 || c=$?; echo "ended with $c" >> /tmp/meet.log) &
           for i in $(seq 60); do [ -e /tmp/ready ] && break; sleep 1; done
       - uses: actions/upload-artifact@v4
         with: { name: "meet-${{ matrix.me }}-${{ env.NAME }}", path: "/tmp/meet/${{ matrix.me }}.json", retention-days: 1 }
