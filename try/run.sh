@@ -41,10 +41,15 @@ opens)
   fetched "https://github.com/cloudflare/cloudflared/releases/download/$tunnel/cloudflared-linux-amd64" $cloudflared "$at/cloudflared"; chmod +x "$at/cloudflared"
   # Now and then a tunnel is not given out, or not reached. Then another is asked for.
   for try in 1 2 3 4 5; do
-    nohup "$at/cloudflared" tunnel --no-autoupdate --url http://127.0.0.1:7700 > "$at/tunnel" 2>&1 & way=$!
-    address=; for _ in $(seq 30); do address=$(grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' "$at/tunnel" | head -1); [ -n "$address" ] && break; sleep 1; done
-    [ -z "$address" ] || for _ in $(seq 30); do [ "$(curl -s -m 5 "$address/numbers" | jq -r '.clients // 0' 2> /dev/null)" = $clients ] && break 2; sleep 1; done
-    say "tunnel $try is not reached: $(tail -1 "$at/tunnel" | cut -c1-200)"; kill $way; address=
+    log=$at/tunnel.$try; nohup "$at/cloudflared" tunnel --no-autoupdate --url http://127.0.0.1:7700 > "$log" 2>&1 & way=$!
+    address=; for _ in $(seq 40); do grep -aq 'Registered tunnel connection' "$log" && address=$(grep -aoE 'https://[a-z0-9-]+\.trycloudflare\.com' "$log" | head -1); [ -n "$address" ] && break; sleep 1; done
+    # Its name is a few seconds old. Whoever asks too soon hears that there is no such name, and this computer would remember that
+    # for long. So Cloudflare's own name server is asked, and nothing here remembers it.
+    [ -z "$address" ] || for _ in $(seq 30); do
+      sleep 2; name=${address#https://}; there=$(curl -s -m 5 -H 'accept: application/dns-json' "https://1.1.1.1/dns-query?name=$name&type=A" | jq -r '[.Answer[]? | select(.type == 1) | .data][0] // empty' 2> /dev/null)
+      [ -n "$there" ] && [ "$(curl -s -m 8 --resolve "$name:443:$there" "$address/numbers" | jq -r '.clients // 0' 2> /dev/null)" = $clients ] && break 2
+    done
+    say "tunnel $try is not reached (${address:-no address}, ${there:-no name yet})"; tail -n 6 "$log" | cut -c1-220; kill $way; address=
   done
   [ -n "$address" ] || fail "no tunnel was given out. Start the workflow again"
   link="$address/$token#$key"; echo "$link" > "$at/link"; echo "$((ends))" > "$at/ends"

@@ -14,7 +14,7 @@ jobs:
       - run: echo "BEGAN=$(date +%s)" >> "$GITHUB_ENV"
       - uses: actions/checkout@v5
         with: { persist-credentials: false }
-      - name: make a virtax cluster with a Redis in it (about 4 minutes)
+      - name: make a virtax cluster with a Redis in it (about 2 minutes)
         run: try/run.sh make
       - name: YOUR LINK IS IN HERE
         run: try/run.sh opens

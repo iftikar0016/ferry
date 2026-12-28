@@ -50,7 +50,7 @@ No program starts again. A counter counts on, a database keeps its clients, an o
 A live server comes from a computer of GitHub's into your own browser tab, while clients outside stay connected to it. Then it goes home. You need a GitHub account and nothing else.
 
 1. **[Fork this repository](https://github.com/iftikar0016/ferry/fork).** In your fork open *Actions*, and allow workflows with the green button.
-2. **Choose *try* on the left, then *Run workflow*.** After about five minutes the page of that run shows a link, under *your link*.
+2. **Choose *try* on the left, then *Run workflow*.** After about three minutes the page of that run shows a link, under *your link*.
 3. **Open the link and press the button.** The server comes into your tab. *Send it home* takes it back, and so does closing the tab.
 
 The page shows how many clients are connected, how many of their writes were confirmed, and how many are lost: that has to stay 0. Type `redis-cli monitor` in the shell there, and you see each write arrive in your browser.
