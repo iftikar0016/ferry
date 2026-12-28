@@ -1,6 +1,6 @@
 # Draft for the README: a front, so that the old server can be switched off
 
-Not part of the README yet. Each section says where it belongs. NUMBERS marks what is still to be measured.
+Not part of the README yet. Each section says where it belongs.
 
 ## After "Moving a machine to another cluster"
 
@@ -39,7 +39,7 @@ What it costs, and what it cannot do:
 
 - **Clients have to use the front's address from the start.** Whoever connects to the server itself needs that server.
 - **The front has to stay on.** If it is off, those who come by it wait, and after some time their connections break. It is one more server to look after.
-- **Every packet takes a detour** over the front and back. In our tests a short question to Postgres took as much longer as a packet needs between the front and the server and back, and at most 2.5 ms more. So the front belongs near its servers or near its clients.
+- **Every packet takes a detour** over the front and back. A short question to Postgres takes about as much longer as a packet needs between the front and the server and back: 1.0 ms in place of 0.2 where the front was 0.8 ms away, and 17 to 50 ms where it was 20 to 46 ms away. So the front belongs near its servers or near its clients.
 - **Connections that the machine opened itself end with the old server.** Most programs open them again. `ferry moves` lists them, so that you can decide.
 - The front has to be reached at one UDP port (7700) by every server the machine moves to, and at the ports you name by the clients. Everything else on it stays as it was.
 - IPv4, TCP and UDP. A UDP packet that is too large for one piece (more than 1,422 bytes) does not get through.
@@ -54,16 +54,20 @@ What it costs, and what it cannot do:
 
 | From | To | Held still | Went on without the old server | Long connections broken | Clients that came and went, broken | Confirmed writes lost |
 |---|---|---|---|---|---|---|
+| AMD EPYC 9V45 | EPYC 7763 | 0.52 s | 109 s | 0 of 32 | 0 of 61 | 0 of 46,232 |
 | AMD EPYC 9V45 | EPYC 9V74 | 0.38 s | 87 s | 0 of 32 | 0 of 59 | 0 of 59,962 |
 | Intel Xeon 8370C | AMD EPYC 9V45 | 0.31 s | 110 s | 0 of 32 | 0 of 67 | 0 of 72,314 |
 | AMD EPYC 9V45 | EPYC 7763 | 0.43 s | 37 s | 0 of 32 | 0 of 46 | 0 of 22,488 |
 
-- **The third is a red run,** the first of all: Ferry never said that the old server can be switched off, and the test ended it all the same. The cause was Ferry's own: it asked the machine about each old connection twice a second, and by the rules of TCP each question begins the last minute of an ending connection anew. Now it asks once. The second is from a run in which a rule about something else was broken on purpose (below).
-- **The longest wait** of a client on a long connection was 0.58 s, and of one that came and went 1.31 s. Of about 23,700 questions over UDP 13 got no answer.
-- **The delay:** a short question to Postgres took 0.2 to 0.6 ms at the server itself, and 17 to 46 ms by the front, which was as far away as that: a packet needed 20 to 46 ms there and back.
+- **The first** is from [the last round](https://github.com/iftikar0016/ferry/actions/runs/52309241664), which was green as a whole, and the second from [an earlier one](https://github.com/iftikar0016/ferry/actions/runs/52299403526). The third is from a run in which a rule about something else was broken on purpose (below).
+- **The last is [a red run](https://github.com/iftikar0016/ferry/actions/runs/52282908855),** the first in which all of this worked: Ferry never said that the old server can be switched off, and the test ended it all the same. The cause was Ferry's own. It asked the machine about each old connection twice a second, and by the rules of TCP each question begins the last minute of an ending connection anew. Now it asks once, and again only after 75 seconds.
+- **The longest wait** of a client on a long connection was 0.64 s, and of one that came and went 1.31 s. Of 32,967 questions over UDP 28 got no answer.
+- **"It can be switched off"** came 67 to 91 s after the last connection that needed the old server had ended, because of others that were just ending. Where there were none it came after 2 s.
 - **Killed and cut on purpose** ([`proof/front/trials.sh`](proof/front/trials.sh)): 55 trials with Postgres in the machine and four clients that write by the front. Ferry was killed, and in another move a line cut for 8 seconds, at each of 23 steps, on all three servers. Nine more: one without any trouble; a front that lost its services, lines and programs in the middle; one that was off when the move was to begin, so that nothing moved; one that was deaf after the machine had been given away, so that Ferry had to say no until it heard again; an old server that was started anew; a new one that lost its lines; an old machine that somebody woke up; one taken back by hand; and a front killed while the machine was put behind it. All 55 were right. After each move the old server was cut off from everything as soon as Ferry said that it may be switched off, and the clients went on. No connection broke, and of 369,047 confirmed writes none was lost. The clients waited at most 0.8 s when Ferry was killed, and 16 s when a line was cut for 8.
-- **Back and forth:** AGAIN
+- **Back and forth on the same connections** ([`proof/front/again.sh`](proof/front/again.sh), [run](https://github.com/iftikar0016/ferry/actions/runs/52307683249)): a machine moved between two clusters 6 times in 9 minutes, and another 8 times in 12. After each move Ferry said that the server it had left can be switched off, and that one was cut off from the front and from the other until it was to get the machine again. The same 31 connections went on through all of it, 20 conversations, 3 downloads and 8 clients that wrote. None broke, nor did any of 361 clients that came and went, and of 317,419 confirmed writes none was lost. The machine was held still for 0.31 to 0.63 s each time, and nobody waited longer than 0.89 s. One part of that run is red: the test took an empty line for a packet.
 - **Without virtax,** on one computer ([`proof/front/alone.sh`](proof/front/alone.sh)): the services of a front and of a server are killed, and then all their lines and packet programs are taken away, while 23 clients talk. None broke, and the longest wait was 2 s.
+
+- **Not one run of the final code:** small things were still changed between the runs, and the trials ran before the last of them. The complete test comes after merging.
 
 ## In "Earlier work"
 
