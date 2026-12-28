@@ -40,11 +40,15 @@ for v in a b; do $v eval 'on "cat machines" > $vm/machines'; done; wrong=0; test
 for _ in $(seq 60); do slow=0; for v in a b; do $v eval 'look > $vm/look; cat $vm/reads.*' | awk '$1 < 3 { few = 1 } END { exit !few }' && slow=1; done; [ $slow = 1 ] || break; sleep 5; done
 # A machine on ordinary memory may be broken before that. Then there is nothing left to disturb in it.
 [ $slow = 0 ] || { cat /tmp/vm-{a,b}/look; if bad "$(cat /tmp/vm-a/look)" && ! bad "$(cat /tmp/vm-b/look)"; then broke[a]="nothing, by itself"; else echo "NOT SET UP | the programs do not come on"; exit 1; fi; }
+# The same program on this computer itself, outside every virtual server, disturbed as they are.
+nice -n 10 /tmp/memory 99999 256 > /tmp/here 2>&1 & here=$!; sleep 8; at_here="$here,$(where_it_lies $here | tr ' ' ,)"
 for part in "$@"; do how=${part%:*} seconds=${part#*:}; declare -A was; for v in a b; do was[$v]=$($v moved); done; began=$(cut -d' ' -f1 /proc/uptime)
-  ./disturb.sh "$how" "$seconds" $(for v in a b; do $v eval 'echo "$(cat $vm/qemu.pid),$(tr " " , < $vm/lies)"'; done); tested=$((tested + 1))
+  ./disturb.sh "$how" "$seconds" $(for v in a b; do $v eval 'echo "$(cat $vm/qemu.pid),$(tr " " , < $vm/lies)"'; done) "$at_here"; tested=$((tested + 1))
   for v in a b; do if [ $v = a ] && [ -n "${broke[a]:-}" ]; then echo "DAMAGED BEFORE | $how for $seconds s | ordinary memory"; continue; fi; read -r u0 g0 <<< "${was[$v]}"; read -r u1 g1 <<< "$($v moved)"; said=$($v look); word=whole; bad "$said" && { word=DAMAGED; [ -n "${broke[$v]:-}" ] || { broke[$v]=$how; $v moved_when "$began" | awk '{ n[$1] += $3; k = $1 } END { for (k in n) print k, n[k] }' | sort -n | head -12 | paste -sd';' | sed 's/^/  moved at which second: /'; }; [ $v = a ] || wrong=1; }
     echo "$word | $how for $seconds s | $($v named) | taken away $((${u1:-0} - ${u0:-0})) times, asked whether used $((${g1:-0} - ${g0:-0})) times"; sed 's/^/    /' <<< "$said"; done
+  echo "    this computer itself: $(tail -1 /tmp/here), $(grep -c WRONG /tmp/here) WRONG, $(sudo dmesg | grep -cE 'segfault|general protection') crashes"
 done
+grep -m 10 WRONG /tmp/here | sed 's/^/  this computer itself: /'; sudo dmesg | grep -E 'segfault|general protection' | head -5 | sed 's/^/  this computer itself: /'
 for v in a b; do echo "=== $($v named): it broke at: ${broke[$v]:-never}"; echo "who moved it:"; $v who_moved 10; echo "by which way:"; $v by_which_way 7; [ -z "${broke[$v]:-}" ] || { for m in $(cat /tmp/vm-$v/machines); do $v there "timeout 20 vx machine exec $m -- sh -c 'dmesg | tail -25'; timeout 20 vx machine logs $m | grep -vE '^summed|times, 0 pages' | head -60" 2>&1 | cut -c1-230 | sed 's/^/  inside: /'; done
     $v on 'grep WRONG said | head; sudo dmesg | tail -15; sudo journalctl -b -p warning -n 15 --no-pager -o cat' 2>&1 | cut -c1-230 | sed 's/^/  the server: /'; tail -25 "/tmp/vm-$v/console" | cut -c1-200 | sed 's/^/  its console: /'; }; done
 sudo dmesg | grep -iE 'kvm|hyper-v|bug|ept' | tail -12 | cut -c1-200

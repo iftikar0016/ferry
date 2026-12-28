@@ -2,7 +2,7 @@
 # takes away a piece, it tells KVM first, and that is what is counted here. For the server that `vm` names.
 traces=/sys/kernel/tracing/instances
 # where_it_lies: from where to where the server's memory lies in the program that runs it
-where_it_lies() { sudo cat "/proc/$(cat "$vm/qemu.pid")/maps" | python3 -c 'import re,sys
+where_it_lies() { sudo cat "/proc/${1:-$(cat "$vm/qemu.pid")}/maps" | python3 -c 'import re,sys
 print(*max(((int(a, 16), int(b, 16)) for a, b in re.findall(r"^([0-9a-f]+)-([0-9a-f]+) rw", sys.stdin.read(), re.M)), key=lambda r: r[1] - r[0]))'; }
 watch_it() {
   local from to; read -r from to < <(where_it_lies); echo "$from $to" > "$vm/lies"; local at=$traces/server${address##*.}
