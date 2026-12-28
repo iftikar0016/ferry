@@ -481,9 +481,10 @@ mod tests {
     #[test]
     fn a_machine_made_ready_is_shown_less_and_known_by_it() {
         let name = |part: u32| CpuidLeaf(0x8000_0002 + part, 0, [0x2020_2020; 4]);
-        let here = shown("GenuineIntel", vec![CpuidLeaf(7, 0, [2, 1 << 16 | 1 << 5, 0, 0]), CpuidLeaf(7, 1, [16, 0, 0, 0]), CpuidLeaf(0x14, 0, [1; 4]), name(0), name(1), name(2)]);
+        let here = shown("GenuineIntel", vec![CpuidLeaf(7, 0, [2, 1 << 16 | 1 << 9 | 1 << 5, 0, 0]), CpuidLeaf(7, 1, [16, 0, 0, 0]), CpuidLeaf(0x14, 0, [1; 4]), name(0), name(1), name(2)]);
         let ready = made_ready(&here);
         assert!(crate::is_ready(&ready) && !crate::is_ready(&here));
+        // Neither AVX-512, which is on few, nor erms, which a cloud may hide on a processor that has it.
         assert_eq!(ready.leaves[0], CpuidLeaf(7, 0, [0, 1 << 5, 0, 0]));
         assert_eq!(ready.leaves.len(), 4, "leaves that it may not see are not shown at all");
         let other = shown("AuthenticAMD", vec![CpuidLeaf(7, 0, [0, 1 << 5, 0, 0])]);

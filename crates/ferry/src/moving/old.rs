@@ -460,7 +460,9 @@ fn verdict(name: &str, machine: &Processor, answer: New) -> Result<String> {
                     "Make it ready first: `ferry ready {name}` restarts it once. Then say the same `ferry move` again, the new server still waits"
                 ),
                 (false, false) => format!("`ferry ready` would not help, as a machine made ready needs what is not there either:{}", list(&ready)),
-                (true, _) => "It was made ready already, and can go to another server only".to_owned(),
+                // Before 0.6.0 a machine made ready was shown one thing more, which some servers hide.
+                (true, true) => format!("It was made ready by an older ferry. Say `ferry ready {name}` once more, which restarts it. Then say the same `ferry move` again, the new server still waits"),
+                (true, false) => "It was made ready already, and can go to another server only".to_owned(),
             };
             bail!("nothing of it was copied. It cannot go on on the new server, {on}, for want of:{}\n{helps}", list(&lacks))
         }
@@ -1083,6 +1085,16 @@ mod tests {
         let not = said(lacks(&["avx2"])).unwrap_err().to_string();
         assert!(not.contains("would not help") && not.contains("- avx2"), "{not}");
         assert!(said(New::Refuse("no".into())).is_err() && said(New::Ready).is_err());
+        let name = |part: u32, says: &[u8]| {
+            let word = |at: usize| u32::from_le_bytes(std::array::from_fn(|byte| says.get(part as usize * 16 + at * 4 + byte).copied().unwrap_or(0)));
+            ferry_bill::CpuidLeaf(0x8000_0002 + part, 0, std::array::from_fn(word))
+        };
+        let ours = b"x86-64-v3 (made ready to travel by ferry)";
+        let before = Processor { leaves: (0..3).map(|part| name(part, ours)).collect(), ..Processor::default() };
+        assert!(is_ready(&before));
+        let again = verdict("shop", &before, lacks(&[])).unwrap_err().to_string();
+        assert!(again.contains("`ferry ready shop` once more"), "{again}");
+        assert!(verdict("shop", &before, lacks(&["avx2"])).unwrap_err().to_string().contains("another server only"));
         let fits = |signature| said(New::Fits { on: "X".into(), signature }).unwrap();
         assert!(!fits(7).contains("guards") && fits(8).contains("guards"));
     }

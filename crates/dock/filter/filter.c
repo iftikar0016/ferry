@@ -79,9 +79,10 @@ static int seen(struct leaf *l)
 		if (l->index)
 			return 0;
 		l->eax = 0;
-		// fsgsbase tsc_adjust bmi1 avx2 smep bmi2 erms invpcid rdseed adx smap clflushopt clwb
-		l->ebx &= BIT(0) | BIT(1) | BIT(3) | BIT(5) | BIT(7) | BIT(8) | BIT(9) | BIT(10) | BIT(18) | BIT(19) |
-			  BIT(20) | BIT(23) | BIT(24);
+		// fsgsbase tsc_adjust bmi1 avx2 smep bmi2 invpcid rdseed adx smap clflushopt clwb. Not erms, which only says that
+		// one way to copy is fast: Google hides it on AMD's processors, and virtax refuses what is hidden.
+		l->ebx &= BIT(0) | BIT(1) | BIT(3) | BIT(5) | BIT(7) | BIT(8) | BIT(10) | BIT(18) | BIT(19) | BIT(20) |
+			  BIT(23) | BIT(24);
 		l->ecx = l->edx = 0;
 		return 1;
 	case 0xd:
