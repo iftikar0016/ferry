@@ -23,8 +23,8 @@ jobs:
           grep -m1 'model name' /proc/cpuinfo; uname -r; curl -s https://ipinfo.io/json | jq -c '{city}'
       # Two ways through the address translation: one for the test, one for ferry's own line.
       - run: |
-          (python3 -u proof/move/meet.py "$ME" "$OTHER" 41641 > /tmp/meet.log 2>&1; echo "ended with $?" >> /tmp/meet.log) &
-          (READY=/tmp/ready2 FOUND=/tmp/path2.json python3 -u proof/move/meet.py "${ME}b" "${OTHER}b" 41642 > /tmp/meet2.log 2>&1; echo "ended with $?" >> /tmp/meet2.log) &
+          (c=0; python3 -u proof/move/meet.py "$ME" "$OTHER" 41641 > /tmp/meet.log 2>&1 || c=$?; echo "ended with $c" >> /tmp/meet.log) &
+          (READY=/tmp/ready2 FOUND=/tmp/path2.json python3 -u proof/move/meet.py "${ME}b" "${OTHER}b" 41642 > /tmp/meet2.log 2>&1 || c=$?; echo "ended with ${c:-0}" >> /tmp/meet2.log) &
           for i in $(seq 60); do [ -e /tmp/ready ] && [ -e /tmp/ready2 ] && break; sleep 1; done
       - uses: actions/upload-artifact@v4
         with: { name: "meet-${{ env.ME }}", path: "/tmp/${{ env.ME }}.json", retention-days: 1 }
