@@ -33,6 +33,7 @@ jobs:
           sudo env PATH="$PWD:$PATH" proof/front/alone.sh
           sudo ./ferry front --at 192.0.2.7; for u in ferry-front ferry-front-silent; do systemd-analyze verify /etc/systemd/system/$u.service; done; systemctl show ferry-front-silent -p Before | tee /tmp/before; grep -q network-pre.target /tmp/before
           systemctl is-active ferry-front ferry-front-silent; sudo ./ferry fronts; sudo ./ferry uninstall && { echo "it was uninstalled though this server is a front"; exit 1; } || true
+          sudo ./ferry front --end; sudo ./ferry fronts; [ -z "$(ls /etc/systemd/system/ferry-* 2> /dev/null; sudo nft list tables | grep ferry; ip -br link | grep ferry)" ]
       - uses: actions/upload-artifact@v4
         with: { name: ferry, path: ferry, retention-days: 3 }
   part:

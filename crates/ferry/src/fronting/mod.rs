@@ -159,6 +159,9 @@ pub struct Front {
     /// The network card that clients come in by; the one that leads to the internet when left out
     #[arg(long)]
     card: Option<String>,
+    /// Has this server be a front no more. No machine may stand behind it
+    #[arg(long, conflicts_with_all = ["at", "card"])]
+    end: bool,
 }
 
 /// What to put behind a front.
@@ -201,6 +204,9 @@ fn card(asked: Option<&str>) -> Result<(String, Ipv4Addr)> {
 }
 
 pub fn front(args: Front) -> Result<()> {
+    if args.end {
+        return stand::is_none();
+    }
     let mut stand = match Stand::read()? {
         Some(stand) => {
             ensure!(args.at.is_none() && args.card.is_none(), "this server is a front already, at {}: say `ferry front` alone for one more machine", stand.at);

@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use anyhow::{Context as _, Result, ensure};
+use anyhow::{Context as _, Result, bail, ensure};
 use ferry_way::{Behind, Seat, TCP, apart, fresh_key, public};
 use serde::{Deserialize, Serialize};
 
@@ -243,6 +243,26 @@ pub fn ends(name: &str) -> Result<bool> {
         stand.remove(number);
         Ok(true)
     })
+}
+
+/// Has this server be a front no more, and waits until nothing of it is left.
+pub fn is_none() -> Result<()> {
+    let number = {
+        let _alone = alone("lock")?;
+        let stand = Stand::read()?.context("this server is no front")?;
+        if let Some(one) = stand.machines.iter().find(|one| one.at.is_some()) {
+            bail!("{0} still stands behind it: say `ferry fronts --end {0}` on its server first", one.name);
+        }
+        std::fs::remove_file(file())?;
+        stand.number
+    };
+    let since = Instant::now();
+    while is_there(number) || std::path::Path::new("/etc/systemd/system").join(format!("{UNIT}.service")).exists() {
+        ensure!(since.elapsed() < Duration::from_secs(20), "its service does not end: see `journalctl -u {UNIT}`");
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    eprintln!("This server is a front no more");
+    Ok(())
 }
 
 /// Whether the front's lines are laid, and its programs at their places.
