@@ -22,6 +22,9 @@ struct Seated {
     seat: u16,
     server: [u8; 32],
     number: u32,
+    /// Whether the machine may be heard from there: where it is, and where it is on its way to. Not where it was before, even if
+    /// somebody lets a copy go on there.
+    may: bool,
     /// Where it was last heard from. A front that was started anew calls it there, and has not to wait until it is called.
     from: Option<SocketAddr>,
 }
@@ -99,7 +102,7 @@ impl Stand {
     /// Makes room for one more machine, and says what its server needs to come.
     pub fn invites(&mut self) -> Result<Invitation> {
         let (seat, server) = (self.free()?, fresh_key());
-        self.seats.push(Seated { seat, server: public(server), number: seat.into(), from: None });
+        self.seats.push(Seated { seat, server: public(server), number: seat.into(), may: true, from: None });
         self.machines.push(Machine { number: seat.into(), name: String::new(), address: Ipv4Addr::UNSPECIFIED, at: None, turn: 0, doors: Vec::new() });
         Ok(Invitation { number: seat.into(), at: self.at, new: public(self.own), old: server })
     }
@@ -144,13 +147,16 @@ impl Stand {
                 }
                 self.seats.retain(|one| one.number != number || one.seat == seat);
                 let new = self.free()?;
-                self.seats.push(Seated { seat: new, server, number, from: None });
+                self.seats.push(Seated { seat: new, server, number, may: true, from: None });
                 Ok(Says::Seat(new))
             }
             Asks::Here { turn } => {
                 let machine = &mut self.machines[at];
                 if turn > machine.turn && machine.at.is_some() {
                     (machine.at, machine.turn) = (Some(seat), turn);
+                    for one in self.seats.iter_mut().filter(|one| one.number == number) {
+                        one.may = one.seat == seat;
+                    }
                 } else if !is_here {
                     // Whoever says something older has not heard that it was taken elsewhere since.
                     return no("the machine is on another server since");
@@ -187,7 +193,7 @@ impl Stand {
                 number: one.number,
                 machine: one.address,
                 at: Seat(one.at?),
-                may: self.seats.iter().filter(|seated| seated.number == one.number).map(|seated| Seat(seated.seat)).collect(),
+                may: self.seats.iter().filter(|seated| seated.number == one.number && seated.may).map(|seated| Seat(seated.seat)).collect(),
                 doors: one.doors.iter().map(|open| open.door()).collect(),
             })
         };
@@ -462,13 +468,13 @@ mod tests {
         assert_eq!(stand.behinds()[0].may.len(), 2);
         assert_eq!(asks(&mut stand, new, Asks::Here { turn: 2 }), Says::Done);
         assert_eq!(asks(&mut stand, new, Asks::Here { turn: 2 }), Says::Done, "said twice");
-        assert_eq!(stand.behinds()[0].at, Seat(new));
+        assert_eq!((stand.behinds()[0].at, &stand.behinds()[0].may), (Seat(new), &vec![Seat(new)]), "the old one is still heard");
         assert!(is_no(&asks(&mut stand, old, Asks::Here { turn: 1 })) && is_no(&asks(&mut stand, old, Asks::Here { turn: 2 })));
         assert_eq!(asks(&mut stand, old, Asks::Where), Says::At { seat: Some(new), turn: 2 });
         // Somebody took it back at the old one, and the new one says only later that it had it.
         assert_eq!(asks(&mut stand, old, Asks::Here { turn: 3 }), Says::Done);
         assert!(is_no(&asks(&mut stand, new, Asks::Here { turn: 2 })));
-        assert_eq!(stand.behinds()[0].at, Seat(old));
+        assert_eq!((stand.behinds()[0].at, &stand.behinds()[0].may), (Seat(old), &vec![Seat(old)]), "two are heard");
     }
 
     #[test]

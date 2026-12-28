@@ -431,12 +431,18 @@ fn keep_way(record: &Record) {
         let anew = !line.has_way();
         if anew {
             line.lead(port, address)?;
-            line.forward(true)?;
-            if record.old {
-                line.is_gone(true)?;
-            }
         }
-        passage.map_or(Ok(()), |passage| passage.ways(Some(record), anew))
+        if !record.old && anew {
+            line.forward(true)?;
+        }
+        // Before the old place sends on what came there itself: nothing that came by the front is to be taken for that.
+        passage.map_or(Ok(()), |passage| passage.ways(Some(record), anew))?;
+        if record.old {
+            // Said whatever was there: a ferry may have been killed before it could.
+            line.forward(true)?;
+            line.is_gone(true)?;
+        }
+        Ok(())
     };
     if let Err(error) = led() {
         eprintln!("ferry: the machine's packets have no way here yet: {error:#}");
@@ -520,7 +526,7 @@ async fn is_off(number: u32) -> Result<()> {
         }
         tokio::select! {
             () = tokio::time::sleep(Duration::from_millis(100)) => {}
-            _ = tokio::signal::ctrl_c() => {
+            _ = tokio::signal::ctrl_c(), if record.is_wished("off") => {
                 let _ = std::fs::remove_file(record.wish());
                 bail!("this server stays on for {}", record.name);
             }

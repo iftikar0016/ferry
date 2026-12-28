@@ -60,7 +60,7 @@ NUMBERS
 
 ## In "Its safety rules, broken on purpose"
 
-Eight more rows. The last four are noticed by the test with three computers (`proof/front/plan.json` can name one of them under `broken`; the run has to fail then):
+Nine more rows. The last four are noticed by the test with three computers (`proof/front/plan.json` can name one of them under `broken`; the run has to fail then):
 
 | The rule | How it was broken | Noticed by |
 |---|---|---|
@@ -68,6 +68,7 @@ Eight more rows. The last four are noticed by the test with three computers (`pr
 | [Only the server that has the machine lets another one in at the front.](proof/rules/only-who-has-it-lets-in.patch) | any server of the machine may | program tests, new |
 | [Only the server that has the machine takes it from behind the front.](proof/rules/only-who-has-it-ends-it.patch) | any server of the machine may | program tests, new |
 | [A port of a front leads to one machine alone.](proof/rules/a-door-is-one-machines.patch) | the last machine that asks for it gets it | program tests, new |
+| [At a front a machine is heard from one place alone, once it has said where it runs, even if somebody lets a copy go on elsewhere.](proof/rules/only-one-is-heard-at-the-front.patch) | it is heard from wherever it was before | program tests, new |
 | [An old server may be switched off only once the front sends to the new one.](proof/rules/off-once-the-front-sends-elsewhere.patch) | the front is not asked | NUMBERS |
 | [A connection that came to the old server itself counts as needing it, also when it says nothing.](proof/rules/silent-connections-count.patch) | only what says something counts | NUMBERS |
 | [The new server is told which connections came by the front.](proof/rules/who-came-by-the-front-is-told.patch) | it is told of none | NUMBERS |

@@ -241,18 +241,15 @@ impl Passage {
         Ok(())
     }
 
-    /// The machine goes on here after all. `again` says that it had been given away: then the front may have been told of another
-    /// server, and has to hear it.
-    pub fn stays(&mut self, again: bool) -> Result<()> {
+    /// The machine goes on here after all. Whether it had been given away, and the front was told of another server, is known for
+    /// sure to nobody by now: so the front hears in any case that it is here, by a turn after the new server's.
+    pub fn stays(&mut self) -> Result<()> {
         if self.served().has_way() {
             self.served().after(None)?;
         }
         self.change(|one| {
             (one.by, one.gone) = (None, false);
-            if again {
-                // One more than the new server's.
-                (one.turn, one.told) = (one.turn + 2, false);
-            }
+            (one.turn, one.told) = (one.turn + 2, false);
         })
     }
 
@@ -322,7 +319,9 @@ pub fn keeps(id: u32) -> Result<()> {
         let record = passage.by.map(Record::read).transpose()?;
         let mut pause = Duration::from_millis(500);
         if record.as_ref().is_some_and(Record::is_over) && !passage.gone {
-            passage.change(|one| one.by = None)?;
+            // Unless the next one has begun meanwhile.
+            let over = passage.by;
+            passage.change(|one| one.by = one.by.filter(|by| Some(*by) != over))?;
             continue;
         }
         // While a move holds the machine or has taken it away, its own service sees to the packets.

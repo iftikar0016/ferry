@@ -207,8 +207,9 @@ async fn visit(record: &mut Record, listener: &TcpListener, mut sends: Sends, mu
                 return Ok(());
             }
             (Old::Over { .. }, Step::Runs | Step::Over) => {
-                sends.say(&New::Over)?;
+                // Written first: a ferry that is killed in between would send to a line that nobody is at any more.
                 record.now(Step::Over, format!("{} has nothing at its old place any more", record.name))?;
+                sends.say(&New::Over)?;
                 // The answer goes over a line that is taken away next.
                 tokio::time::sleep(Duration::from_secs(2)).await;
                 return Ok(());

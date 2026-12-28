@@ -207,6 +207,8 @@ pub fn front(args: Front) -> Result<()> {
     if args.end {
         return stand::is_none();
     }
+    // Nobody else writes it meanwhile.
+    let kept = alone("lock")?;
     let mut stand = match Stand::read()? {
         Some(stand) => {
             ensure!(args.at.is_none() && args.card.is_none(), "this server is a front already, at {}: say `ferry front` alone for one more machine", stand.at);
@@ -224,6 +226,7 @@ pub fn front(args: Front) -> Result<()> {
     };
     let invitation = stand.invites()?;
     stand.keep()?;
+    drop(kept);
     let (unit, number) = (stand::UNIT, stand.number.to_string());
     // As a firewall is started: before the network is, and waited for.
     let silent = format!(
@@ -253,6 +256,11 @@ pub async fn behind(args: Behind) -> Result<()> {
     cluster::is_here(&machine, &here.name)?;
     let id = machine.id.as_str();
     ensure!(!visiting::is_away(id)?, "{} is on a visit: have it come home first", machine.name);
+    ensure!(machine.phase == virtax::Phase::Running, "{} does not run", machine.name);
+    // No move begins meanwhile, and none may be under way: it would not know of the front.
+    let _alone = moving::record::alone()?;
+    let moves = |one: &moving::record::Record| one.machine.as_deref() == Some(id) && !one.is_over();
+    ensure!(!moving::record::Record::all()?.iter().any(moves), "{} moves, or has moved and its old server still sends on: see `ferry moves`", machine.name);
     if let Some(one) = Passage::of(id)? {
         bail!("{} stands behind {} already: `ferry fronts --end {}` ends that", machine.name, one.reached(), one.name);
     }

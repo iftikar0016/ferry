@@ -70,7 +70,7 @@ pub async fn go_on(mut record: Record) -> Result<()> {
         line.lay(&record.ends())?;
     }
     let client = cluster::connect().await?;
-    let (mut why, mut again) = ("ferry was ended here before the machine was gone".to_owned(), false);
+    let mut why = "ferry was ended here before the machine was gone".to_owned();
     if record.step == Step::Copies && !record.begun {
         record.begun = true;
         record.keep()?;
@@ -84,11 +84,11 @@ pub async fn go_on(mut record: Record) -> Result<()> {
     {
         // From here on it is as if it had never been given away: a ferry that is killed now does not offer it again.
         record.now(Step::Holds, format!("{} goes on here again", record.name))?;
-        (why, again) = (taken_back, true);
+        why = taken_back;
     }
     // Nothing that failed before the machine was given away takes it from here.
     if matches!(record.step, Step::Copies | Step::Holds) {
-        stays(&mut record, &client, &why, again).await?;
+        stays(&mut record, &client, &why).await?;
     }
     if record.step == Step::Stays {
         tells(&mut record).await?;
@@ -109,8 +109,7 @@ fn call(record: &Record) -> Result<(Sends, Reads)> {
 }
 
 /// Gives the machine back to itself here: it was never let go on elsewhere, and will not be.
-/// `taken_back` says that it had been given away before.
-async fn stays(record: &mut Record, client: &Client, why: &str, taken_back: bool) -> Result<()> {
+async fn stays(record: &mut Record, client: &Client, why: &str) -> Result<()> {
     let id = MachineId::from(record.machine.clone().context("the move has no machine")?);
     if record.line().has_way() {
         record.line().is_gone(false)?;
@@ -119,7 +118,7 @@ async fn stays(record: &mut Record, client: &Client, why: &str, taken_back: bool
     }
     if let Some(mut passage) = Passage::of_move(record.number)? {
         // Whoever comes by the front finds it here again.
-        passage.stays(taken_back)?;
+        passage.stays()?;
     }
     if let Ok(original) = Original::of(id.as_str()).await {
         let _ = original.throttle(1.0).await;
@@ -319,10 +318,11 @@ async fn moves(record: &mut Record, client: &Client) -> Result<()> {
     trial::at("old-paused", &record.line());
     // What comes for it now waits for its new place.
     record.line().gather();
-    record.line().forward(true)?;
+    // First what comes by the front, so that none of it is taken for something that came to this server itself.
     if let Some(passage) = &passage {
         passage.served().after(Some(&record.line()))?;
     }
+    record.line().forward(true)?;
     let state = original.save().await?;
     say::step("its state is taken");
     record.took("state taken");
@@ -575,24 +575,38 @@ async fn sends_on(record: &mut Record, client: &Client) -> Result<()> {
         passage.change(|one| one.gone = true)?;
     }
     expected(record, passage.as_ref());
-    let (mut waits, mut asked) = (String::new(), Asked::new());
+    let (mut waits, mut asked, mut looked) = (String::new(), Asked::new(), false);
     let broken = loop {
+        // Decided before, by a ferry that was killed since: the new server may have taken its line away by now.
+        if let Some(broken) = ended(record) {
+            break broken;
+        }
         if record.is_wished("end") {
             break record.line().through().map_or(0, |all| all.len());
         }
-        if record.is_wished("off") {
-            let needs = tokio::task::block_in_place(|| needs(record, passage.as_ref(), &mut asked))?;
-            if needs.is_empty() {
-                break 0;
-            }
-            let said = format!("{} still needs this server: {}", record.name, needs.join("; "));
-            if said != waits {
-                record.say(said.clone());
-                waits = said;
+        let off = record.is_wished("off");
+        // Once in any case: many that virtax knows of have ended long ago, and are not to be counted.
+        if off || !looked {
+            looked = true;
+            match tokio::task::block_in_place(|| needs(record, passage.as_ref(), &mut asked)) {
+                Err(error) if !off => eprintln!("ferry: it is not known what goes on through this server: {error:#}"),
+                Ok(_) if !off => {}
+                needs => {
+                    let needs = needs?;
+                    if needs.is_empty() {
+                        break 0;
+                    }
+                    let said = format!("{} still needs this server: {}", record.name, needs.join("; "));
+                    if said != waits {
+                        record.say(said.clone());
+                        waits = said;
+                    }
+                }
             }
         }
         tokio::time::sleep(Duration::from_millis(500)).await;
     };
+    record.wished(&format!("{ENDED}{broken}"))?;
     // Stopped before the way ends: until then nobody hears it, whatever it does.
     if let Some(left) = client.machines().list().await?.into_iter().find(|one| one.id.as_str() == id)
         && left.phase != Phase::Stopped
@@ -628,6 +642,13 @@ async fn sends_on(record: &mut Record, client: &Client) -> Result<()> {
             record.name
         ),
     )
+}
+
+/// The wish that a ferry leaves for the next one once the forwarding ends, with how many connections that breaks.
+const ENDED: &str = "ended ";
+
+fn ended(record: &Record) -> Option<usize> {
+    std::fs::read_to_string(record.wish()).ok()?.strip_prefix(ENDED)?.parse().ok()
 }
 
 /// Counts every connection that began here before the machine went, also one that has said nothing since. What came by the

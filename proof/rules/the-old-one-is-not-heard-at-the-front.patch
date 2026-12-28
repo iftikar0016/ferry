@@ -4,11 +4,11 @@ Noticed by: front
 
 --- a/crates/way/bpf/front.bpf.c
 +++ b/crates/way/bpf/front.bpf.c
-@@ -165,7 +165,6 @@
-   __u64 *known = map_lookup(&fronted, &s.flow);
-   if (!known) { noted(&s); return NEXT; }
+@@ -174,7 +174,6 @@
+     return NEXT;
+   }
    if (s.flow.protocol == IPPROTO_TCP && (s.flags & (SYN | ACK)) == SYN) { map_delete(&fronted, &s.flow); return NEXT; }
 -  if (p->after) return DROP;
-   *known = now();
+   noted(&fronted, &s, MACHINE_ENDED);
    return redirect(p->front, 0);
  }
