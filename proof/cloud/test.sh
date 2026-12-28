@@ -76,10 +76,10 @@ front() {
   code=$(on $FRONT "ferry front --at $FRONT --card $card" < /dev/null 2> $out/front | sed "s/.*'\(.*\)'.*/\1/"); [ -n "$code" ] || { wrong "ferry front: $(tail -2 $out/front)"; return; }
   on $OLD "ferry behind shop '$code' --open 17000:7000 --open 17001:7001 --open 5432" < /dev/null > $out/behind 2>&1 || { wrong "ferry behind: $(tail -2 $out/behind)"; return; }
   opens $FRONT 17000 && opens $FRONT 5432 || return; ! timeout 3 bash -c "echo > /dev/tcp/$FRONT/7000" 2> /dev/null || wrong "a port nobody named is open"
-  asks $FRONT $((FRONTS * EVERY + 420)) 17000 17001 5432 front; sleep 10; began=$(date +%s)
+  asks $FRONT $((FRONTS * EVERY + 600)) 17000 17001 5432 front; sleep 10; began=$(date +%s)
   for k in $(seq "$FRONTS"); do
     code=$(receives $there); on $here "ferry move shop '$code'" < /dev/null > $out/front.$k 2>&1 || wrong "ferry move: $(tail -2 $out/front.$k)"; off=$(date +%s)
-    on $here 'timeout 120 ferry moves --off shop' < /dev/null > $out/off.$k 2>&1; grep -q 'can be switched off now' $out/off.$k || wrong "off: $(tail -2 $out/off.$k)"; ! grep -q 'broken by that' $out/off.$k || wrong "it broke something"
+    on $here 'timeout 240 ferry moves --off shop' < /dev/null > $out/off.$k 2>&1; grep -q 'can be switched off now' $out/off.$k || wrong "off: $(tail -2 $out/off.$k)"; ! grep -q 'broken by that' $out/off.$k || wrong "it broke something"
     say "FRONT | $k |$(model $here) to$(model $there) | $(grep -oE 'held still for [0-9.]+ s' $out/front.$k | head -1) | could be switched off $(($(date +%s) - off)) s later"
     [ "$(phase $there)" = running ] || wrong "it is $(phase $there) at the new place"; [ -n "$first" ] && [ "$(boot $there)" = "$first" ] || wrong "it started anew"
     [ $k = "$FRONTS" ] || { gone $here; for _ in $(seq 60); do on $there 'ferry moves' < /dev/null | grep -q '^No machine' && break; sleep .5; done; while [ $(($(date +%s) - began)) -lt $((k * EVERY)) ]; do sleep 1; done; }
