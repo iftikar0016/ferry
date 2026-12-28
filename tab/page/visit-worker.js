@@ -78,6 +78,33 @@ const hand = (bytes, does) => {
 const AHEAD = 64, FEW = 4, MANY = 32;
 const ahead = new Map();
 let until = "", many = FEW;
+/// The files that virtax shows a machine, its first program among them, sealed. Whatever it does first needs many of them.
+const shown = new Map();
+
+/** The pieces in an answer, each with its size before it: there are fewer than were asked for at the end of a disk. */
+function* those(answer) {
+  const all = new Uint8Array(answer), sizes = new DataView(answer);
+  for (let from = 0, size; from + 4 <= all.length; from += 4 + size) {
+    size = sizes.getUint32(from, true);
+    yield all.slice(from + 4, from + 4 + size);
+  }
+}
+
+/** Brings all that virtax shows the machine, while that still runs on its server. What does not come so is fetched when it is
+ *  needed, as pieces of a disk are. */
+async function shows(size) {
+  let next = 0;
+  const brings = async () => {
+    for (let at; (at = next) < Math.ceil(size / PIECE) && !over; ) {
+      next += MANY;
+      const answer = await fetch(new URL(`piece/${visit}/1/${at}/${MANY}`, import.meta.url));
+      if (!answer.ok) return;
+      let number = at;
+      for (const sealed of those(await answer.arrayBuffer())) shown.set(number++, sealed);
+    }
+  };
+  await Promise.allSettled([brings(), brings(), brings()]);
+}
 
 /** A part of the machine that has not come: it stands still until this is here. On a far line each question costs the way there
  *  and back, and a program is many pieces that are read one after the other. So a few that follow come with each, and twice as
@@ -85,11 +112,14 @@ let until = "", many = FEW;
 function piece(part, at, into) {
   for (let tries = 0; ; tries++) {
     try {
-      if (!ahead.has(`${part}/${at}`)) asks(part, at);
-      const sealed = ahead.get(`${part}/${at}`);
-      ahead.delete(`${part}/${at}`);
-      machine.HEAPU8.set(seals.piece(part, at, sealed), into);
-      return;
+      let sealed = part === 1 ? shown.get(at) : undefined;
+      if (sealed) shown.delete(at);
+      else {
+        if (!ahead.has(`${part}/${at}`)) asks(part, at);
+        sealed = ahead.get(`${part}/${at}`);
+        ahead.delete(`${part}/${at}`);
+      }
+      return void machine.HEAPU8.set(seals.piece(part, at, sealed), into);
     } catch (error) { if (tries === 2) throw new Error(`a part of the machine does not come: ${error.message}`); }
   }
 }
@@ -102,15 +132,8 @@ function asks(part, at) {
   ask.timeout = 4000;
   ask.send();
   if (ask.status !== 200) throw new Error(`the server answers ${ask.status}`);
-  // Each has its size before it. There are fewer at the end of a disk.
-  const all = new Uint8Array(ask.response), sizes = new DataView(ask.response);
-  let from = 0, number = at;
-  for (; from + 4 <= all.length; number++) {
-    const size = sizes.getUint32(from, true);
-    ahead.set(`${part}/${number}`, all.slice(from + 4, from + 4 + size));
-    from += 4 + size;
-    told++;
-  }
+  let number = at;
+  for (const sealed of those(ask.response)) { ahead.set(`${part}/${number++}`, sealed); told++; }
   if (number === at) throw new Error("the server sends nothing");
   until = `${part}/${number}`;
   for (const old of ahead.keys()) { if (ahead.size <= AHEAD) break; if (old !== `${part}/${at}`) ahead.delete(old); }
@@ -137,6 +160,7 @@ const does = {
       if (!fits) throw new Error("this browser has no room for a machine as large as this");
       if (index) for (let at = 0; at < Math.ceil(part.size / PIECE); at++) machine._ferry_missing(index, at);
     });
+    shows(assets);
     say("comes", { name, memory });
   },
   /// Pages of its memory: their numbers, then what is not as it was in each. One whose highest bit is set holds zeros.
