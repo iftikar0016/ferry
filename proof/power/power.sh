@@ -56,6 +56,9 @@ n=0; for how in "$@"; do
   [ "$(there 'ls -d /var/lib/ferry/visits/*/ 2> /dev/null | wc -l')" = 0 ] || not "something is left"
   [ $good = 0 ] && word=OK || { word=WRONG; fails=$((fails + 1)); }
   echo "$word | $n | $how | $(awk "BEGIN { printf \"%.1f\", $at - ${left:-$at} }") s after it left | $said | answers again $took s after the server | before: $was | tables $whole${why:+ | $why}"
+  # A database that is not as it was says why itself.
+  [ "$whole" = "whole 0" ] || { there 'm=$(vx --json machine list | jq -r "[.. | objects | select(.name? == \"shop\") | .id][0]"); timeout 40 vx machine exec $m -- sh -c "tail -40 /var/log/pg.log; dmesg | tail -20; ls -la /var/lib/postgresql/data | head -30"; timeout 20 vx machine logs $m | tail -30' 2>&1 | cut -c1-220 | sed 's/^/  inside: /'
+    on "sudo journalctl -b -u virtax-storage -u virtax-worker --no-pager -o cat | sed 's/\x1b\[[0-9;]*m//g' | grep -iE 'WARN|ERROR|torn|replay|recover' | head -30" | cut -c1-300 | sed 's/^/  outside: /'; }
   [ $how != away ] || [ "$inside" -gt 0 ] || tail -25 "$vm/tab" | cut -c1-300 | sed "s/^/  the tab: /"
   [ -z "${steps:-}" ] || sed 's/^/  before the cut: /' <<< "$steps"; steps=; sed 's/^/  clients: /' "$vm/clients" | sort | uniq -c | head -3
   on "sudo journalctl -b -u 'ferry-visit-*' --no-pager -o cat | grep -vE 'Consumed|Deactivated'" | tail -${LINES_SAID:-6} | sed 's/^/  said: /' | cut -c1-260
