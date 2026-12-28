@@ -7,7 +7,7 @@
 //! So ferry's sockets are listened on by a process of their own, the [`post`], which does nothing else and may be
 //! ended at any time. The worker lets the machine go only when that process is gone, and one that has ended is still there
 //! until its parent, ferry, has asked how it ended. So ferry asks at once, whatever else it does. And a socket that still takes
-//! connections counts as a monitor that is there, so ferry's takes none from the moment on in which that process is gone.
+//! connections counts as a monitor that is there, so ferry's is closed as soon as its berth is given up: see [`Berth::take`].
 
 use std::io::Read as _;
 use std::os::fd::{AsRawFd as _, OwnedFd};
@@ -21,6 +21,7 @@ use anyhow::{Context as _, Result, ensure};
 use nix::sys::signal::{Signal, kill};
 use nix::sys::socket::{AddressFamily, SockFlag, SockType, UnixAddr, bind, socket};
 use nix::unistd::Pid;
+use tokio::sync::oneshot;
 
 /// The argument that makes ferry's own program a [`post`].
 pub const POST: &str = "__post";
@@ -35,8 +36,9 @@ pub struct Berth {
     /// Where the monitor's own socket is meanwhile.
     pub aside: PathBuf,
     post: Arc<Mutex<Child>>,
-    listens: Arc<OwnedFd>,
     left: bool,
+    /// Gone with the berth, which is how whoever serves its socket learns that it is to be closed.
+    _open: oneshot::Sender<()>,
 }
 
 /// Listens on the socket that is this process's standard input, says so, and waits to be ended.
@@ -58,8 +60,8 @@ fn held(post: &Mutex<Child>) -> MutexGuard<'_, Child> {
     post.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// Asks from now on whether `post` has ended, until it has, and closes the socket it listened on to everybody then.
-fn waited_for(post: Child, listens: Arc<OwnedFd>) -> Arc<Mutex<Child>> {
+/// Asks from now on whether `post` has ended, until it has.
+fn waited_for(post: Child) -> Arc<Mutex<Child>> {
     let post = Arc::new(Mutex::new(post));
     std::thread::spawn({
         let post = Arc::clone(&post);
@@ -67,20 +69,16 @@ fn waited_for(post: Child, listens: Arc<OwnedFd>) -> Arc<Mutex<Child>> {
             while matches!(held(&post).try_wait(), Ok(None)) {
                 std::thread::sleep(Duration::from_millis(5));
             }
-            takes_no_more(&listens);
         }
     });
     post
 }
 
-/// Whoever connects to this socket from now on is refused. Connections that are open stay.
-fn takes_no_more(listens: &OwnedFd) {
-    let _ = nix::sys::socket::shutdown(listens.as_raw_fd(), nix::sys::socket::Shutdown::Both);
-}
-
 impl Berth {
-    /// Puts ferry's socket under `path`, where a spare monitor listens, and the monitor's own aside.
-    pub fn take(path: &Path) -> Result<(Self, UnixListener)> {
+    /// Puts ferry's socket under `path`, where a spare monitor listens, and the monitor's own aside. The socket is to be
+    /// closed when what comes with it ends. It must not be shut down instead: the kernel then calls it ready for ever and
+    /// hands out nothing, and tokio asks again and again without a pause.
+    pub fn take(path: &Path) -> Result<(Self, UnixListener, oneshot::Receiver<()>)> {
         let (aside, making) = (path.with_extension(ASIDE), path.with_extension(MAKING));
         for old in [&aside, &making] {
             let _ = std::fs::remove_file(old);
@@ -105,10 +103,10 @@ impl Berth {
         std::fs::hard_link(path, &aside)
             .with_context(|| format!("cannot put {} aside", path.display()))?;
         std::fs::rename(&making, path)?;
-        let listens = Arc::new(fd.try_clone()?);
         let listener = UnixListener::from(fd);
         listener.set_nonblocking(true)?;
-        Ok((Self { path: path.to_owned(), aside, post: waited_for(post, Arc::clone(&listens)), listens, left: false }, listener))
+        let (open, closes) = oneshot::channel();
+        Ok((Self { path: path.to_owned(), aside, post: waited_for(post), left: false, _open: open }, listener, closes))
     }
 
     /// Puts the monitor's own socket back under its path.
@@ -149,7 +147,6 @@ impl Berth {
 impl Drop for Berth {
     fn drop(&mut self) {
         self.give_back();
-        takes_no_more(&self.listens);
         let mut post = held(&self.post);
         let _ = post.kill();
         let _ = post.wait();
@@ -204,19 +201,13 @@ mod tests {
     }
 
     #[test]
-    fn a_process_that_the_worker_ends_is_gone_at_once_and_so_is_its_socket() {
-        let at = std::env::temp_dir().join(format!("ferry-berth-{}.sock", std::process::id()));
-        let _ = std::fs::remove_file(&at);
-        let listener = UnixListener::bind(&at).unwrap();
-        let listens = Arc::new(OwnedFd::from(listener.try_clone().unwrap()));
-        let post = waited_for(Command::new("sleep").arg("60").spawn().unwrap(), listens);
+    fn a_process_that_the_worker_ends_is_gone_at_once() {
+        let post = waited_for(Command::new("sleep").arg("60").spawn().unwrap());
         let pid = Pid::from_raw(held(&post).id() as i32);
-        let answers = || std::os::unix::net::UnixStream::connect(&at).is_ok();
-        assert!(!gone(pid) && answers());
+        assert!(!gone(pid));
         kill(pid, Signal::SIGKILL).unwrap();
         for _ in 0..200 {
-            if gone(pid) && !answers() {
-                std::fs::remove_file(&at).unwrap();
+            if gone(pid) {
                 return;
             }
             std::thread::sleep(Duration::from_millis(10));

@@ -113,7 +113,7 @@ impl Traces {
         for id in std::mem::take(&mut self.machines) {
             let machine = self.client.machine(&id);
             within(MAKING, "the copy ferry made does not stop", machine.stop().force().wait()).await?;
-            machine.remove().disks(RemoveDisks::All).await?;
+            within(MAKING, "the copy ferry made is not removed", machine.remove().disks(RemoveDisks::All)).await?;
         }
         Ok(())
     }

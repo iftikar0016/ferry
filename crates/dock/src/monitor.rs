@@ -14,7 +14,7 @@ use http_body_util::{BodyExt as _, Full};
 use hyper::body::Incoming;
 use hyper_util::rt::{TokioExecutor, TokioIo};
 use prost::Message as _;
-use tokio::sync::{mpsc, watch};
+use tokio::sync::{mpsc, oneshot, watch};
 use tokio_stream::{Stream, StreamExt as _};
 use tonic::body::Body;
 use tonic::transport::{Channel, Endpoint, Uri};
@@ -558,7 +558,7 @@ async fn look(
         if !matches!(answer.into_inner().holding, Some(holding_answer::Holding::Spare(_))) {
             continue;
         }
-        let (berth, listener) = Berth::take(&path)?;
+        let (berth, listener, closes) = Berth::take(&path)?;
         let (holding, _) = watch::channel(spare());
         let stand = Arc::new(Stand {
             shared: Arc::clone(shared),
@@ -569,7 +569,7 @@ async fn look(
             passes: AtomicBool::new(false),
             used: AtomicBool::new(false),
         });
-        tokio::spawn(serve(listener, Arc::clone(&stand)));
+        tokio::spawn(serve(listener, closes, Arc::clone(&stand)));
         lock(berths).push((berth, stand));
     }
     Ok(())
@@ -579,12 +579,21 @@ fn spare() -> HoldingAnswer {
     HoldingAnswer { holding: Some(holding_answer::Holding::Spare(Unread {})) }
 }
 
-/// Serves every connection the worker opens to one berth.
-async fn serve(listener: std::os::unix::net::UnixListener, stand: Arc<Stand>) {
+/// Serves every connection the worker opens to one berth, until the berth is given up. What is open then stays open.
+async fn serve(listener: std::os::unix::net::UnixListener, mut closes: oneshot::Receiver<()>, stand: Arc<Stand>) {
     let Ok(listener) = tokio::net::UnixListener::from_std(listener) else {
         return;
     };
-    while let Ok((stream, _)) = listener.accept().await {
+    loop {
+        // Who has connected already is served first.
+        let came = tokio::select! {
+            biased;
+            came = listener.accept() => came,
+            _ = &mut closes => return,
+        };
+        let Ok((stream, _)) = came else {
+            return;
+        };
         let stand = Arc::clone(&stand);
         let mut left = stand.shared.left.subscribe();
         tokio::spawn(async move {
@@ -864,6 +873,23 @@ mod tests {
 
     fn filled(stand: &Stand) {
         *lock(&stand.shared.filled) = Some(Filled { state: vec![1, 2, 3], assets: None });
+    }
+
+    #[tokio::test]
+    async fn a_berth_that_is_given_up_takes_no_connections_and_keeps_nobody_busy() {
+        let at = std::env::temp_dir().join(format!("ferry-serve-{}.sock", std::process::id()));
+        let _ = std::fs::remove_file(&at);
+        let listener = std::os::unix::net::UnixListener::bind(&at).unwrap();
+        listener.set_nonblocking(true).unwrap();
+        let (open, closes) = oneshot::channel();
+        let serves = tokio::spawn(serve(listener, closes, Arc::new(stand(Ours::Asked))));
+        let answers = || std::os::unix::net::UnixStream::connect(&at).is_ok();
+        assert!(answers());
+        drop(open);
+        // On this test's one thread, a loop without a pause would never let this return.
+        tokio::time::timeout(Duration::from_secs(5), serves).await.unwrap().unwrap();
+        assert!(!answers());
+        std::fs::remove_file(&at).unwrap();
     }
 
     #[tokio::test]
