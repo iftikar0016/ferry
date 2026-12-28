@@ -1,0 +1,12 @@
+name: tunnel-test
+on: { push: { branches: [tunnel-test] } }
+jobs:
+  one:
+    strategy: { fail-fast: false, matrix: { n: [1, 2, 3, 4] } }
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          curl -fsSL -o /tmp/cf https://github.com/cloudflare/cloudflared/releases/download/2026.12.2/cloudflared-linux-amd64; chmod +x /tmp/cf; (cd /tmp && echo hello > numbers && python3 -m http.server 7700 > /dev/null 2>&1 &)
+          a=$(try/tunnel.sh /tmp/cf 7700 /numbers /tmp/t 600); how=$?; echo "TUNNEL $how $a"; [ $how = 0 ] && for i in 1 2 3; do curl -s -m 9 -o /dev/null -w 'TUNNEL by its name: %{http_code}\n' "$a/numbers"; sleep 5; done; exit $how
