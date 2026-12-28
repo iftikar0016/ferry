@@ -26,8 +26,8 @@ for ((t = part - 1; t < ${#trials[@]}; t += of)); do
     ferry behind $name "$(heard $F code$t)" --open 5432 > /tmp/behind 2>&1 || { cat /tmp/behind; echo "WRONG | $trial | not behind the front"; }; tell open$t; heard $F clients$t > /dev/null; sleep 4
     ferry move $name "$(heard $N invites$t)" > /tmp/move 2>&1 & moving=$!
     case $trial in *taken-back) for _ in $(seq 100); do grep -q 'does not answer' <<< "$(ferry moves 2> /dev/null)" && break; sleep .5; done; ferry moves --take-back $name > /dev/null 2>&1;; esac; wait $moving; good=0
-    case $trial in *old-anew) sleep 1; anew;; *resumed) sleep 2; vx machine resume "$machine" --wait > /dev/null 2>&1; sleep 8;; esac; tell moved$t; heard $N settled$t > /dev/null; here=$(phase $name) there=$(heard $N phase$t); off=
-    case "$here/$there" in running/none) where="stays at the old server"; [ $stays = no ] && good=1;; paused/running|running/running) where="runs at the new server"; [ $stays = yes ] && good=1; [[ $here = paused || $trial = *resumed ]] || good=1
+    case $trial in *old-anew) sleep 1; anew;; *resumed) sleep 2; vx machine resume "$machine" --wait > /dev/null 2>&1; tell resumed$t "$(ip -4 -o addr show | awk '/ferrys/ { print $4 }' | cut -d/ -f1)"; sleep 22;; esac; tell moved$t; heard $N settled$t > /dev/null; here=$(phase $name) there=$(heard $N phase$t); off=
+    case "$here/$there" in running/none) where="stays at the old server"; [ $stays = no ] && good=1;; paused/running|running/running) where="runs at the new server"; [ $stays = yes ] && good=1; [[ $trial = *resumed ]] && awake=running || awake=paused; [ $here = $awake ] || good=1
         # From when on may it be switched off? Never before the front sends to the new one, whatever ferry says.
         ferry moves --off $name > /tmp/off 2>&1 & offs=$!; [[ $trial != *front-deaf ]] || { sleep 12; if [ ! -d /proc/$offs ] || grep -q 'can be switched off' /tmp/off; then good=1; echo "it said so while the front was deaf"; fi; grep -q 'the front' /tmp/off || { good=1; echo "it does not say what is missing"; }; tell deaf$t; }
         for _ in $(seq 900); do [ -d /proc/$offs ] || break; sleep .1; done; grep -q 'can be switched off now' /tmp/off || { good=1; sed 's/^/  off: /' /tmp/off; }; [ "$(phase $name)" = stopped ] || good=1; severed line-old; severed move; off=", then without the old one";;
@@ -42,7 +42,9 @@ for ((t = part - 1; t < ${#trials[@]}; t += of)); do
     case $trial in
       *front-anew) heard $O moved$t > /dev/null; anew 3;; *front-off) sudo systemctl stop ferry-front; sleep 1; severed line-old; severed line-new; heard $O moved$t > /dev/null; way line-old; way line-new; sudo systemctl start ferry-front;;
       *front-deaf) heard $N came$t > /dev/null; sudo nft add table inet deaf; sudo nft 'add chain inet deaf in { type filter hook input priority 0; }'; sudo nft add rule inet deaf in tcp dport 7701 drop; heard $O deaf$t > /dev/null; sudo nft delete table inet deaf;; esac
-    heard $O off$t > /dev/null; sleep 12; touch /tmp/enough; wait $writes; tell said$t "$?|$(tail -1 /tmp/db)"
+    # What the woken old machine says must not even arrive here. It does have something to say: the answer to a long question.
+    case $trial in *resumed) world python3 long.py $D 5432 22 > /tmp/long 2>&1 & longs=$!; from=$(heard $O resumed$t); sudo timeout 20 tcpdump -lni "$(ip -br link | grep -oE '^ferryf[0-9a-f]{8}')" "src $from and udp port 6083 and udp[28:2] = 0x0800" > /tmp/old 2> /dev/null; heardold=; wait $longs; long=$?; cat /tmp/long; [ $long = 0 ] && [ ! -s /tmp/old ] || { heardold=1; echo "the old machine is heard here: $(wc -l < /tmp/old) packets"; };; *) heardold=;; esac
+    heard $O off$t > /dev/null; sleep 12; touch /tmp/enough; wait $writes; well=$?; [ -z "$heardold" ] || well=1; tell said$t "$well|$(tail -1 /tmp/db)"
     [ "$(heard $O word$t)" = OK ] || sudo journalctl -u 'ferry-*' --since '-4min' --no-pager -o cat | grep -vE 'Started|Starting|Deactivated|Consumed' | tail -20 | sed 's/^/  front: /'; swept_;;
   new)
     [ $t = $((part - 1)) ] || heard $O clean$((t - of)) > /dev/null; rm -f /tmp/code; (ferry receive --at $NEW:7601 --port 7600 > /tmp/code 2> /tmp/receive) & for _ in $(seq 100); do [ -s /tmp/code ] && break; sleep .1; done; tell invites$t "$(sed "s/.*'\(.*\)'/\1/" /tmp/code)"
