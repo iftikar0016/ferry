@@ -239,6 +239,8 @@ pub async fn move_(args: Move) -> Result<()> {
     let _alone = record::alone()?;
     let moves_already = |one: &Record| one.old && !matches!(one.step, Step::Over | Step::Stays) && one.machine.as_deref() == Some(machine.id.as_str());
     ensure!(!Record::all()?.iter().any(moves_already), "{} moves already: see `ferry moves`", machine.name);
+    // Its tab could open in the middle of the move, and both would take the machine for theirs.
+    ensure!(!visiting::is_on(machine.id.as_str())?, "{0} waits for its tab: end that first with `ferry visits --home {0}`", machine.name);
     let Invitation { number, at, new, old } = args.to;
     if let Ok(before) = Record::read(number) {
         // One that led to nothing may be used again: whether anything came by it, the new server knows.
@@ -449,6 +451,11 @@ fn keep_way(record: &Record) {
     }
 }
 
+/// Whether this machine is on its way by a move, or has one behind it that is not over yet.
+pub fn is_on(machine: &str) -> Result<bool> {
+    Ok(Record::all()?.iter().any(|one| one.machine.as_deref() == Some(machine) && !one.is_over()))
+}
+
 /// A machine whose move is not over, if there is one.
 pub fn under_way() -> Result<Option<String>> {
     Ok(Record::all()?.into_iter().find(|one| !one.is_over()).map(|one| one.name))
@@ -550,6 +557,19 @@ async fn ends(number: u32, yet: &str, is_done: impl Fn(&Record) -> bool) -> Resu
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn of_several_moves_each_machine_is_found() {
+        let folder = tempfile::tempdir().unwrap();
+        record::FOLDER.set(Some(folder.path().to_owned()));
+        for (number, machine, step) in [(1, "mch_a", Step::Copies), (2, "mch_b", Step::Runs), (3, "mch_c", Step::Over)] {
+            let mut one = record::sample(number, step);
+            one.machine = Some(machine.to_owned());
+            one.keep().unwrap();
+        }
+        assert!(is_on("mch_a").unwrap() && is_on("mch_b").unwrap());
+        assert!(!is_on("mch_c").unwrap() && !is_on("mch_d").unwrap());
+    }
 
     #[test]
     fn an_invitation_is_read_as_it_was_written_and_nothing_else_is() {

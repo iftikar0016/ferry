@@ -259,8 +259,7 @@ pub async fn behind(args: Behind) -> Result<()> {
     // No move begins meanwhile, and none may be under way: it would not know of the front.
     let _alone = moving::record::alone()?;
     ensure!(!visiting::is_on(id)?, "{0} is on a visit, or waits for its tab, and a machine behind a front cannot visit one yet: end that first with `ferry visits --home {0}`", machine.name);
-    let moves = |one: &moving::record::Record| one.machine.as_deref() == Some(id) && !one.is_over();
-    ensure!(!moving::record::Record::all()?.iter().any(moves), "{} moves, or has moved and its old server still sends on: see `ferry moves`", machine.name);
+    ensure!(!moving::is_on(id)?, "{} moves, or has moved and its old server still sends on: see `ferry moves`", machine.name);
     if let Some(one) = Passage::of(id)? {
         bail!("{} stands behind {} already: `ferry fronts --end {}` ends that", machine.name, one.reached(), one.name);
     }

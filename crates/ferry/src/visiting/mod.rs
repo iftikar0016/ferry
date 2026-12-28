@@ -86,7 +86,7 @@ pub async fn visit(args: Goes) -> Result<()> {
     // Looked at once more: from here on nobody can put it there.
     stands_free(machine.id.as_str(), &machine.name)?;
     ensure!(!Visit::all()?.iter().any(|one| one.step != Step::Over && one.machine == machine.id.as_str()), "{} is on a visit already: see `ferry visits`", machine.name);
-    ensure!(moving::under_way()?.is_none_or(|name| name != machine.name), "{} moves: see `ferry moves`", machine.name);
+    ensure!(!moving::is_on(machine.id.as_str())?, "{} moves: see `ferry moves`", machine.name);
     // Nobody is told of an address nobody answers at.
     drop(std::net::TcpListener::bind(args.listen).with_context(|| format!("cannot listen at {}", args.listen))?);
     let visit = Visit {
