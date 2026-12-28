@@ -2,7 +2,8 @@
 # Its disk has a cache that forgets: what was written but not flushed is in the memory of nbdkit, and goes with it when
 # `cut_power` kills both without a word. What was flushed stays. So it is as strict as a real disk with a real power cut.
 vm=${VM:-/tmp/vm}; address=${ADDRESS:-198.51.100.1}; card=line${address##*.}; key=/tmp/vmkey; mkdir -p "$vm"
-on() { ssh -q -i "$key" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=5 -o ServerAliveInterval=2 -o ServerAliveCountMax=3 "me@$address" "$@"; }
+# With MOST=SECONDS no command there takes longer: a server that is broken may never answer.
+on() { ${MOST:+timeout -k 5 $MOST} ssh -q -i "$key" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=5 -o ServerAliveInterval=2 -o ServerAliveCountMax=3 "me@$address" "$@"; }
 there() { on ". ~/virtax/env; $*"; }
 # Its memory is set aside before it starts, in large pages that the kernel of this computer never moves, splits, joins or takes away.
 # With RAM=ordinary it is like that of any program, and then machines in it come upon wrong contents (disturbed.sh shows it).

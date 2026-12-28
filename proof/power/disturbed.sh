@@ -5,7 +5,7 @@
 #   disturbed.sh HOW:SECONDS...      see disturb.sh; one after the other. It says what happened. It ends with 1 when the server with
 #                                    the memory set aside was damaged, or when nothing was tested.
 # With KVM="enlightened_vmcs=0" this computer's KVM is loaded anew with that, so without its special way of working under Hyper-V.
-set -uo pipefail; cd "$(dirname "$0")" || exit; . ./server.sh; . ./watch.sh; export MEMORY=${MEMORY:-5500M}
+set -uo pipefail; cd "$(dirname "$0")" || exit; . ./server.sh; . ./watch.sh; export MEMORY=${MEMORY:-5500M} MOST=900
 a() { vm=/tmp/vm-a address=198.51.100.1 card=line1 RAM=ordinary; "$@"; }; b() { vm=/tmp/vm-b address=198.51.100.3 card=line3 RAM=aside; "$@"; }
 s() { echo "  $(date +%T) $*"; }; named() { [ "$RAM" = ordinary ] && echo "ordinary memory" || echo "memory set aside"; }
 grep -m1 'model name' /proc/cpuinfo; echo "under this computer: $(systemd-detect-virt), kernel $(uname -r), $(free -m | awk '/^Mem/ { print $2 }') MB"

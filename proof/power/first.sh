@@ -6,7 +6,8 @@
 #   copy      a copy of it starts beside it, by virtax alone     asked     virtax captures it while its module is asked what it wrote
 #   reads     and what it wrote is read                      push      ferry pushes it: a capture and a copy that is read
 #   first.sh HOW...      a new machine for each word
-# With RAM=ordinary the server has ordinary memory, see server.sh. With TURNS=FILE two of these on one computer take turns (pairs.sh).
+# With RAM=ordinary the server has ordinary memory, see server.sh. With TURNS=FILE two of these on one computer take turns (pairs.sh), and
+# with ENOUGH=1 the first machine that breaks is the last: a server that is broken stays so.
 set -uo pipefail; cd "$(dirname "$0")"; . ./server.sh; . ./watch.sh; root=$PWD/../..; fails=0; notes=$vm/rows; : > "$notes"; export FERRY_STEPS=1
 s() { echo "  $(date +%T) $*"; }
 ferry_() { there "sudo --preserve-env=VIRTAX_API,VIRTAX_API_KEY,FERRY_STEPS ferry $*"; }
@@ -25,7 +26,7 @@ last() { awk -v now="$(date +%s.%N)" 'BEGIN { m = 0 } $4 > m { m = $4 } END { pr
 for how in "$@"; do
   turn; touch "$vm/begun"; n=$((n + 1)) notes=$vm/rows.$n; : > "$notes"; read -r took0 asked0 <<< "$(moved)"; began=$(cut -d' ' -f1 /proc/uptime)
   m=$(there '. ~/ids; cd ferry; c=$(vx --json disk copy $disk --name shop | jq -r .id); vx disk wait $c > /dev/null; m=$(vx --json machine create $c --name shop --memory 1G --net eth0=$net -- bash -c "$(cat proof/postgres-small.sh)" | jq -r .id); vx machine wait $m running > /dev/null; vx port route $way --to $m:eth0:5432 > /dev/null; echo $m' | tail -1)
-  wait_for 200 answers && wait_for 100 there "vx machine exec $m -- test -e /dev/shm/ready" || { echo "NOT SET UP | $n | $how | $(there "timeout 20 vx machine logs $m" 2>&1 | tail -3 | tr '\n' ' ' | cut -c1-300)"; there "vx machine stop $m --force --wait; vx machine remove $m --disks all" > /dev/null 2>&1; turn_over; continue; }; clocks="$(cut -d' ' -f1 /proc/uptime) $(there "vx machine exec $m -- cut -d' ' -f1 /proc/uptime" | tail -1)"
+  wait_for 200 answers && wait_for 100 there "vx machine exec $m -- test -e /dev/shm/ready" || { echo "NOT SET UP | $n | $how | $(there "timeout 20 vx machine logs $m" 2>&1 | tail -3 | tr '\n' ' ' | cut -c1-300)"; there "vx machine stop $m --force --wait; vx machine remove $m --disks all" > /dev/null 2>&1; turn_over; [ -z "${ENOUGH:-}" ] || break; continue; }; clocks="$(cut -d' ' -f1 /proc/uptime) $(there "vx machine exec $m -- cut -d' ' -f1 /proc/uptime" | tail -1)"
   crashed=$(there "vx machine exec $m -- sh -c 'dmesg | grep -cE \"segfault|general protection|invalid opcode|BUG|Oops\"'" | tail -1); python3 rows.py write $address "$port" "$notes" 4 1 > "$vm/clients" 2>&1 & writes=$!; sleep 6; said="$(wc -l < "$notes") rows before"
   went=; case $how in
     nothing) sleep 40;;
@@ -51,7 +52,7 @@ while True: b = b[1:] + b[:1]" & burns="$burns $!"; done; (timeout 30 ssh -q -i 
     psql -h $address -p "$port" -U postgres bench -Atc 'select pid, state, wait_event_type, wait_event, left(query, 40) from pg_stat_activity' 2>&1 | head -14 | sed 's/^/  postgres: /'
     there "timeout 20 vx machine logs $m" 2>&1 | tail -12 | cut -c1-240 | sed 's/^/  logs: /'; for _ in 1 2; do on 'sudo sh -c "cd /sys/kernel/debug/kvm; for f in exits halt_exits irq_injections hypercalls nested_run; do echo -n \"\$f \$(cat \$f 2> /dev/null) \"; done; echo"'; sleep 2; done | sed 's/^/  kvm: /'; on 'ps -eLo pcpu,comm,wchan:30 --sort=-pcpu | grep -iE "vmm|vcpu" | head -5; sudo dmesg | tail -6' | cut -c1-200 | sed 's/^/  server: /'
     [ $how != visit ] || { tail -3 "$vm/tab" | cut -c1-2500 | sed 's/^/  the tab: /'; on "sudo journalctl -u 'ferry-visit-*' --no-pager -o cat | grep -v 'round [0-9]* came' | tail -30" | cut -c1-200 | sed 's/^/  said: /'; }; }
-  touch "$notes.enough"; kill $writes 2> /dev/null; there "vx machine stop $m --force --wait; vx machine remove $m --disks all" > /dev/null 2>&1; turn_over
+  touch "$notes.enough"; kill $writes 2> /dev/null; there "vx machine stop $m --force --wait; vx machine remove $m --disks all" > /dev/null 2>&1; turn_over; [ $word = OK ] || [ -z "${ENOUGH:-}" ] || break
 done
 echo "who took memory away:"; who_moved 12; echo "by which way:"; by_which_way 90 | cut -c1-90
 echo "FIRST done"; [ $fails = 0 ]
