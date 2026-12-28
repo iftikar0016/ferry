@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Context as _, Result, bail};
 
-use crate::{links, moving, page, visiting};
+use crate::{fronting, links, moving, page, visiting};
 
 /// What to remove.
 #[derive(clap::Args)]
@@ -20,6 +20,9 @@ pub fn uninstall(args: Uninstall) -> Result<()> {
     }
     if let Some(name) = visiting::under_way()? {
         bail!("{name} is on a visit: see `ferry visits`");
+    }
+    if let Some(what) = fronting::under_way()? {
+        bail!("{what}: see `ferry fronts`");
     }
     let ferry = std::env::current_exe().context("ferry does not find itself")?;
     let mut files: Vec<PathBuf> = page::parts().into_iter().collect();

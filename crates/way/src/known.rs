@@ -122,14 +122,14 @@ impl Known {
         Ok(given)
     }
 
-    /// The connections with ports among them, each once, as the packet programs know them. virtax's key has the machine's address,
-    /// the other side's, both ports and the protocol.
+    /// The TCP connections among them, each once, as the packet programs know them. virtax's key has the machine's address, the other
+    /// side's, both ports and the protocol. Many have ended long ago, which virtax does not say.
     #[must_use]
     pub fn flows(&self) -> Vec<[u8; 12]> {
         let flow = |(_, key, _): &(PathBuf, [u8; KEY], Vec<u8>)| {
             let mut flow = [0; 12];
             flow[..9].copy_from_slice(&key[4..13]);
-            (matches!(key[12], super::TCP | super::UDP) && key[8..10] != [0, 0]).then_some(flow)
+            (key[12] == super::TCP).then_some(flow)
         };
         self.0.iter().filter_map(flow).collect::<std::collections::BTreeSet<_>>().into_iter().collect()
     }
@@ -195,6 +195,6 @@ mod tests {
         let key = |protocol| [10, 64, 7, 2, 198, 51, 100, 2, 0x15, 0x38, 0xc9, 0x3a, protocol, 0, 0, 0];
         let one = |map: &str, protocol| (PathBuf::from(map), key(protocol), vec![0; 4]);
         let flows = Known(vec![one("/a", 6), one("/b", 6), one("/a", 1), one("/a", 17)]).flows();
-        assert_eq!(flows, [[198, 51, 100, 2, 0x15, 0x38, 0xc9, 0x3a, 6, 0, 0, 0], [198, 51, 100, 2, 0x15, 0x38, 0xc9, 0x3a, 17, 0, 0, 0]]);
+        assert_eq!(flows, [[198, 51, 100, 2, 0x15, 0x38, 0xc9, 0x3a, 6, 0, 0, 0]]);
     }
 }

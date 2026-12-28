@@ -283,6 +283,18 @@ impl Served {
         self.pins().join("served").exists()
     }
 
+    /// Whether that way is at the machine's port as it is now: a machine that was started anew has another by the same name.
+    #[must_use]
+    pub fn is_at(&self, port: &str) -> bool {
+        let led = pinned(&self.pins(), "served", Map::Array, |map| Ok(Array::<_, Here>::try_from(map)?.get(&0, 0)?.port));
+        matches!((led, number_of(port)), (Ok(led), Ok(is)) if led == is)
+    }
+
+    /// Takes the programs away, and leaves the line itself.
+    pub fn leave(&self) {
+        let _ = std::fs::remove_dir_all(self.pins());
+    }
+
     /// Whether what comes by the front goes after the machine, over the relay of its move, and nothing goes back from here.
     ///
     /// # Errors

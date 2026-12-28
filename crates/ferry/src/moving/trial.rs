@@ -10,10 +10,13 @@ use std::process::Command;
 use ferry_way::Line;
 
 /// The steps of the old server, in their order, and of the new one. The test goes through all of them.
-pub const OLD: [&str; 12] =
-    ["old-begun", "old-looks", "old-asked", "old-offered", "old-copied", "old-holds", "old-paused", "old-sent", "old-given", "old-gone", "old-told", "old-runs"];
-pub const NEW: [&str; 9] =
-    ["new-offered", "new-made", "new-placed", "new-came", "new-settled", "new-ready", "new-told", "new-resumed", "new-runs"];
+pub const OLD: [&str; 13] =
+    ["old-begun", "old-looks", "old-asked", "old-led", "old-offered", "old-copied", "old-holds", "old-paused", "old-sent", "old-given", "old-gone", "old-told", "old-runs"];
+pub const NEW: [&str; 12] =
+    ["new-key", "new-reaches", "new-offered", "new-made", "new-placed", "new-came", "new-settled", "new-ready", "new-told", "new-resumed", "new-runs", "new-here"];
+
+/// The steps of a front, when one of its servers asks it something, and when it says that the machine runs there.
+pub const FRONT: [&str; 4] = ["front-asked", "front-here", "front-written", "front-sends"];
 
 /// The steps of a visit, in their order.
 pub const VISIT: [&str; 19] = [
@@ -24,7 +27,12 @@ pub const VISIT: [&str; 19] = [
 
 /// The move has come to `step`.
 pub fn at(step: &str, line: &Line) {
-    debug_assert!(OLD.contains(&step) || NEW.contains(&step) || VISIT.contains(&step));
+    on(step, &line.device());
+}
+
+/// The same, where the line that is to be cut is another device.
+pub fn on(step: &str, device: &str) {
+    debug_assert!(OLD.contains(&step) || NEW.contains(&step) || FRONT.contains(&step) || VISIT.contains(&step));
     let Some(file) = std::env::var_os("FERRY_TRIAL") else { return };
     let Ok(said) = std::fs::read_to_string(&file) else { return };
     let mut words = said.split_whitespace();
@@ -42,7 +50,6 @@ pub fn at(step: &str, line: &Line) {
             libc::kill(libc::getpid(), libc::SIGKILL);
         },
         (Some("cut"), Some(seconds)) => {
-            let device = line.device();
             let cut = format!("add table netdev ferry_trial; add chain netdev ferry_trial in {{ type filter hook ingress device {device} priority -500; policy drop; }}; add chain netdev ferry_trial out {{ type filter hook egress device {device} priority -500; policy drop; }}");
             let _ = Command::new("nft").arg(cut).status();
             // By somebody else: this ferry may be done before the line is whole again.

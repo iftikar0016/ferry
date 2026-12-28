@@ -2,6 +2,7 @@
 
 mod cluster;
 mod egress;
+mod fronting;
 mod land;
 mod links;
 mod load;
@@ -46,6 +47,12 @@ enum Does {
     Receive(moving::Receive),
     /// Says which machines move from here and to here, and ends the forwarding of one that has moved
     Moves(moving::Moves),
+    /// Makes this server a front: clients connect to it, and it sends them to whatever server a machine is on
+    Front(fronting::Front),
+    /// Puts a machine behind a front, so that its old server can be switched off after a move while its clients stay connected
+    Behind(fronting::Behind),
+    /// Says which machines stand behind a front, and takes one away from there
+    Fronts(fronting::Fronts),
     /// Lets a machine itself go into a browser tab for a while: it keeps its address, and what is open to it goes on
     Visit(visiting::Goes),
     /// Says which machines are on a visit, and calls one home
@@ -84,6 +91,9 @@ impl Does {
                 | Self::Move(_)
                 | Self::Receive(_)
                 | Self::Moves(_)
+                | Self::Front(_)
+                | Self::Behind(_)
+                | Self::Fronts(_)
                 | Self::Visit(_)
                 | Self::Visits(_)
                 | Self::Fits { .. }
@@ -119,6 +129,17 @@ fn main() -> ExitCode {
             None => ExitCode::FAILURE,
         };
     }
+    if let Some(which) = first.as_ref().and_then(|first| first.to_str()).filter(|first| [fronting::STANDS, fronting::KEEPS].contains(first)) {
+        let number = std::env::args().nth(2).and_then(|number| number.parse().ok());
+        return match number.map(|number| fronting::service(which, number)) {
+            Some(Ok(())) => ExitCode::SUCCESS,
+            Some(Err(error)) => {
+                eprintln!("ferry: {error:#}");
+                ExitCode::FAILURE
+            }
+            None => ExitCode::FAILURE,
+        };
+    }
     let ferry = Ferry::parse();
     if ferry.does.needs_root() && !root::is() {
         let error = root::become_it();
@@ -146,6 +167,9 @@ fn run(ferry: Ferry) -> Result<()> {
         Does::Move(args) => runtime.block_on(moving::move_(args)),
         Does::Receive(args) => runtime.block_on(moving::receive(args)),
         Does::Moves(args) => runtime.block_on(moving::moves(args)),
+        Does::Front(args) => fronting::front(args),
+        Does::Behind(args) => runtime.block_on(fronting::behind(args)),
+        Does::Fronts(args) => fronting::fronts(args),
         Does::Visit(args) => runtime.block_on(visiting::visit(args)),
         Does::Visits(args) => runtime.block_on(visiting::visits(args)),
         Does::Look { link, json } => look(&link, json),

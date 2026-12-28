@@ -21,6 +21,7 @@ use base64::Engine as _;
 use base64::prelude::BASE64_URL_SAFE_NO_PAD as URL_SAFE_NO_PAD;
 
 use crate::cluster::{self, Traces};
+use crate::fronting::passage::Passage;
 use crate::{say, visiting};
 use record::{Record, Step};
 use virtax::Client;
@@ -71,6 +72,10 @@ pub struct Moves {
     /// old one is off for good
     #[arg(long, value_name = "MACHINE")]
     end: Option<String>,
+    /// Waits until nothing needs this old server any more for a machine that has moved away: no connection goes through it, and a
+    /// front, if there is one, sends elsewhere. Then ends the forwarding, and says that this server can be switched off
+    #[arg(long, value_name = "MACHINE")]
+    off: Option<String>,
     /// Lets a machine go on here again whose new server is lost for good, though it may have run there
     #[arg(long, value_name = "MACHINE")]
     take_back: Option<String>,
@@ -417,11 +422,20 @@ pub(crate) async fn tidy(client: &Client, number: u32) -> Result<()> {
 fn keep_way(record: &Record) {
     let line = record.line();
     let (Some(port), Some(address)) = (&record.port_here, record.address) else { return };
-    if line.has_way() {
-        return;
-    }
-    let led = line.lead(port, address).and_then(|()| line.forward(true)).and_then(|()| if record.old { line.is_gone(true) } else { Ok(()) });
-    if let Err(error) = led {
+    let passage = Passage::of_move(record.number).unwrap_or_default();
+    let led = || -> Result<()> {
+        if !line.has_way() {
+            line.lead(port, address)?;
+            line.forward(true)?;
+            if record.old {
+                line.is_gone(true)?;
+            }
+            // Its programs have to come before these.
+            passage.iter().for_each(|passage| passage.served().leave());
+        }
+        passage.map_or(Ok(()), |passage| passage.ways(Some(record)))
+    };
+    if let Err(error) = led() {
         eprintln!("ferry: the machine's packets have no way here yet: {error:#}");
     }
 }
@@ -444,6 +458,12 @@ pub async fn moves(args: Moves) -> Result<()> {
         record.wished("take over")?;
         return ends(record.number, "it does not go on yet", |now| now.step == Step::Runs).await;
     }
+    if let Some(by) = &args.off {
+        let record = Record::meant(by)?;
+        ensure!(record.old && record.step == Step::Runs, "{by} has not moved away from here");
+        record.wished("off")?;
+        return is_off(record.number).await;
+    }
     if let Some(by) = &args.end {
         let record = Record::meant(by)?;
         ensure!(matches!(record.step, Step::Runs | Step::Stays), "{by} has not moved yet");
@@ -455,10 +475,14 @@ pub async fn moves(args: Moves) -> Result<()> {
         none = false;
         println!("{} ({:08x}): {}", record.name, record.number, record.said);
         if record.old && record.step == Step::Runs {
-            match record.line().open()? {
-                0 => println!("  nothing is open through this server any more: `ferry moves --end {}` ends the forwarding", record.name),
+            let all = record.line().through()?;
+            match all.len() {
+                0 => println!("  nothing goes through this server any more: `ferry moves --off {}` ends the forwarding and says when it can be switched off", record.name),
                 1 => println!("  1 connection goes on through this server"),
                 open => println!("  {open} connections go on through this server"),
+            }
+            for one in all.iter().take(5) {
+                println!("    {one}");
             }
             if let Some(measured) = &record.measured {
                 println!(
@@ -477,6 +501,28 @@ pub async fn moves(args: Moves) -> Result<()> {
         println!("No machine moves from here or to here");
     }
     Ok(())
+}
+
+/// Says what the old server is still needed for, until it is needed for nothing.
+async fn is_off(number: u32) -> Result<()> {
+    let mut said = String::new();
+    loop {
+        let record = Record::read(number)?;
+        if record.said != said {
+            said.clone_from(&record.said);
+            eprintln!("{said}");
+        }
+        if record.is_over() {
+            return Ok(());
+        }
+        tokio::select! {
+            () = tokio::time::sleep(Duration::from_millis(100)) => {}
+            _ = tokio::signal::ctrl_c() => {
+                let _ = std::fs::remove_file(record.wish());
+                bail!("this server stays on for {}", record.name);
+            }
+        }
+    }
 }
 
 /// Waits until the service has done what was wished.

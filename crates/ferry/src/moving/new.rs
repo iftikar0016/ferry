@@ -22,6 +22,8 @@ use super::record::{Record, Step};
 use super::wire::{self, CARRIERS, Kind, New, Offer, Old, Reads, Sends, both};
 use super::{ALIVE, LOST, trial};
 use crate::cluster::{self, Traces};
+use crate::fronting::passage::Passage;
+use crate::fronting::{Asks, Says};
 use crate::land::{Empty, write_whole};
 use crate::{egress, say};
 
@@ -107,6 +109,7 @@ pub async fn go_on(mut record: Record) -> Result<()> {
 async fn wishes(record: &mut Record) -> Result<()> {
     match record.step {
         Step::Waits if record.is_wished("stay") => {
+            forgets(record.number)?;
             record.told = true;
             record.now(Step::Stays, "Nothing was received")
         }
@@ -144,6 +147,19 @@ async fn visit(record: &mut Record, listener: &TcpListener, mut sends: Sends, mu
                 }
                 sends.say(&answer)?;
             }
+            (Old::Front(carried), Step::Waits) => {
+                forgets(record.number)?;
+                let passage = Passage::comes(carried, record.number)?;
+                trial::at("new-key", &record.line());
+                sends.say(&New::Key(passage.public()))?;
+            }
+            (Old::Seat(seat), Step::Waits) => match tokio::task::block_in_place(|| reaches(record.number, seat)) {
+                Ok(()) => {
+                    trial::at("new-reaches", &record.line());
+                    sends.say(&New::Reaches)?;
+                }
+                Err(error) => sends.say(&New::Refuse(format!("{error:#}")))?,
+            },
             (Old::Offer(offer), Step::Waits) => {
                 record.who = offer.who;
                 record.now(Step::Copies, format!("{} comes from {}", offer.machine.name, record.name))?;
@@ -159,7 +175,10 @@ async fn visit(record: &mut Record, listener: &TcpListener, mut sends: Sends, mu
             }
             // Whatever is here came by the first use, and nobody else has a say in it.
             (Old::Offer(_) | Old::Asks { .. }, _) => sends.say(&New::Refuse("this was used before: say `ferry receive` there again".to_owned()))?,
-            (Old::Stay { .. }, Step::Waits) => sends.say(&New::Never("nothing has come yet".to_owned()))?,
+            (Old::Stay { .. }, Step::Waits) => {
+                forgets(record.number)?;
+                sends.say(&New::Never("nothing has come yet".to_owned()))?;
+            }
             (Old::Go { who } | Old::Stay { who } | Old::Over { who }, _) if who != record.who => {
                 sends.say(&New::Never("another machine has come by this".to_owned()))?;
             }
@@ -194,9 +213,28 @@ async fn visit(record: &mut Record, listener: &TcpListener, mut sends: Sends, mu
                 tokio::time::sleep(Duration::from_secs(2)).await;
                 return Ok(());
             }
-            (Old::Over { .. } | Old::Last { .. } | Old::Carrier { .. }, _) => bail!("the old server says something out of turn"),
+            (Old::Over { .. } | Old::Last { .. } | Old::Carrier { .. } | Old::Front(_) | Old::Seat(_) | Old::Fronted(_), _) => bail!("the old server says something out of turn"),
         }
     }
+}
+
+/// Takes its seat at the front that the machine stands behind, and sees whether the front is reached from here.
+fn reaches(number: u32, seat: u16) -> Result<()> {
+    let mut passage = Passage::of_move(number)?.context("the old server says something out of turn")?;
+    passage.change(|one| one.seat = seat)?;
+    passage.lays()?;
+    match passage.asks_long(&Asks::Where).context("this machine stands behind a front, and has to be reached by it here too")? {
+        Says::At { .. } => Ok(()),
+        other => bail!("the front does not let this server in: {other:?}"),
+    }
+}
+
+/// Forgets the front of a machine that did not come.
+fn forgets(number: u32) -> Result<()> {
+    if let Some(passage) = Passage::of_move(number)? {
+        passage.forget();
+    }
+    Ok(())
 }
 
 /// Lets the machine go on. It is asked for as often as it takes: nobody else runs it, and nobody will.
@@ -232,6 +270,7 @@ async fn runs(record: &mut Record) -> Result<()> {
 async fn give_up(record: &mut Record, why: &str) -> Result<()> {
     ensure!(matches!(record.step, Step::Copies | Step::Ready), "the machine is this server's, and stays");
     super::tidy(&cluster::connect().await?, record.number).await.context("what was made for the machine is not removed")?;
+    tokio::task::block_in_place(|| forgets(record.number))?;
     record.now(Step::Stays, why)
 }
 
@@ -280,6 +319,13 @@ async fn receive(
         record.line().lead(&port, offer.address)?;
         record.port_here = Some(port);
         record.keep()?;
+        let mut passage = Passage::of_move(record.number)?;
+        if let Some(passage) = &mut passage {
+            passage.change(|one| (one.machine, one.card, one.address) = (record.machine.clone(), offer.card.clone(), Some(offer.address)))?;
+            passage.ways(Some(record))?;
+            // It says there that the machine is here, once it is.
+            passage.installs()?;
+        }
         // Virtax then expects it paused, and leaves it so once its own monitor has it.
         cluster::running(&client, &machine.id, RESUMING).await?;
         client.machine(&machine.id).pause().wait().await.context("virtax does not hold the empty machine still")?;
@@ -289,7 +335,7 @@ async fn receive(
         let carriers = carriers(listener)?;
         trial::at("new-placed", &record.line());
         let laying = Laying::begin(carriers, &place)?;
-        let last = last(sends, reads).await;
+        let last = last(sends, reads, passage.as_ref()).await;
         let laid = tokio::task::block_in_place(|| laying.end(last.is_ok()));
         // What broke a connection says more than that it broke.
         let (state, proof) = match (last, laid) {
@@ -537,11 +583,13 @@ impl Place {
 }
 
 /// Waits for the old server's last word on the machine, and says meanwhile that somebody is here.
-async fn last(sends: &mut Sends, reads: &mut Reads) -> Result<(Vec<u8>, Vec<String>)> {
+async fn last(sends: &mut Sends, reads: &mut Reads, passage: Option<&Passage>) -> Result<(Vec<u8>, Vec<String>)> {
     tokio::task::block_in_place(|| {
         loop {
             match reads.words()? {
                 Old::Alive => sends.say(&New::Alive)?,
+                // What of them says something first from here must not leave by any other way.
+                Old::Fronted(flows) => passage.context("the machine stands behind no front")?.learns(&flows)?,
                 Old::Last { proof } => return Ok((reads.whole(Kind::State)?, proof)),
                 Old::Stay { .. } => bail!("the old server keeps the machine"),
                 _ => bail!("the old server says something out of turn"),

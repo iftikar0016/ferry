@@ -260,6 +260,12 @@ impl Line {
         ip(&["link", "set", "dev", &relay, "up"])
     }
 
+    /// Whether it has that second tunnel.
+    #[must_use]
+    pub fn has_relay(&self) -> bool {
+        number_of(&self.relay()).is_ok()
+    }
+
     /// Whether the line is there.
     #[must_use]
     pub fn is_laid(&self) -> bool {
