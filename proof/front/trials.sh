@@ -24,7 +24,7 @@ for ((t = part - 1; t < ${#trials[@]}; t += of)); do
     copy=$(vx --json disk copy "$disk" --name $name | id); vx disk wait "$copy" > /dev/null
     machine=$(vx --json machine create "$copy" --name $name --memory 1G --net eth0="$net":10.64.7.$((t + 2)) -- bash -c "$(printf '%s\n' '[ -e /booted ] || { touch /booted; sync; exec sleep 999; } # the first start is only there to be made ready' "$(cat ../postgres-small.sh)")" | id); vx machine wait "$machine" running > /dev/null; sleep 3; ferry ready $name --grace 3 > /dev/null 2>&1; ready "$machine"
     ferry behind $name "$(heard $F code$t)" --open 5432 > /tmp/behind 2>&1 || { cat /tmp/behind; echo "WRONG | $trial | not behind the front"; }; tell open$t; heard $F clients$t > /dev/null; sleep 4
-    ferry move $name "$NEW:7600#$(heard $N invites$t | sed 's/.*#//')" > /tmp/move 2>&1 & moving=$!
+    ferry move $name "$(heard $N invites$t)" > /tmp/move 2>&1 & moving=$!
     case $trial in *taken-back) for _ in $(seq 100); do grep -q 'does not answer' <<< "$(ferry moves 2> /dev/null)" && break; sleep .5; done; ferry moves --take-back $name > /dev/null 2>&1;; esac; wait $moving; good=0
     case $trial in *old-anew) sleep 1; anew;; *resumed) sleep 2; vx machine resume "$machine" --wait > /dev/null 2>&1; sleep 8;; esac; tell moved$t; heard $N settled$t > /dev/null; here=$(phase $name) there=$(heard $N phase$t); off=
     case "$here/$there" in running/none) where="stays at the old server"; [ $stays = no ] && good=1;; paused/running|running/running) where="runs at the new server"; [ $stays = yes ] && good=1; [[ $here = paused || $trial = *resumed ]] || good=1
@@ -45,7 +45,7 @@ for ((t = part - 1; t < ${#trials[@]}; t += of)); do
     heard $O off$t > /dev/null; sleep 12; touch /tmp/enough; wait $writes; tell said$t "$?|$(tail -1 /tmp/db)"
     [ "$(heard $O word$t)" = OK ] || sudo journalctl -u 'ferry-*' --since '-4min' --no-pager -o cat | grep -vE 'Started|Starting|Deactivated|Consumed' | tail -20 | sed 's/^/  front: /'; swept_;;
   new)
-    [ $t = $((part - 1)) ] || heard $O clean$((t - of)) > /dev/null; rm -f /tmp/code; (ferry receive --at $NEW > /tmp/code 2> /tmp/receive) & for _ in $(seq 100); do [ -s /tmp/code ] && break; sleep .1; done; tell invites$t "$(sed "s/.*'\(.*\)'/\1/" /tmp/code)"
+    [ $t = $((part - 1)) ] || heard $O clean$((t - of)) > /dev/null; rm -f /tmp/code; (ferry receive --at $NEW:7601 --port 7600 > /tmp/code 2> /tmp/receive) & for _ in $(seq 100); do [ -s /tmp/code ] && break; sleep .1; done; tell invites$t "$(sed "s/.*'\(.*\)'/\1/" /tmp/code)"
     case $trial in *front-deaf) for _ in $(seq 6000); do [ "$(phase $name)" = none ] || break; sleep .1; done; tell came$t yes;; esac
     heard $O moved$t > /dev/null; case $trial in *new-anew) sleep 1; anew;; esac
     for _ in $(seq 120); do ! grep -qvE '^  |^No machine|runs here|nothing at its old' <<< "$(ferry moves 2> /dev/null)" && break; sleep .5; done; tell phase$t "$(phase $name)"; tell settled$t

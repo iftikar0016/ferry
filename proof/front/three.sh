@@ -8,7 +8,7 @@ tell() { echo "${2:-1}" > $share/.t; mv $share/.t "$share/$1"; }
 heard() { for _ in $(seq "${3:-4000}"); do curl -fsS -m 3 "http://$1:8000/$2" 2> /dev/null && return; sleep .1; done; echo "never heard $2 from $1" >&2; return 1; }
 world() { sudo ip netns exec world "$@"; }
 way() { local port to; read -r port to < <(jq -r ".ways[\"$1\"] | \"\(.port) \(.to[0]) \(.to[1])\"" /tmp/ways.json); case $me/$1 in
-  front/line-*) set -- "$1" gives 127.0.0.1 7700;; */line-*) set -- "$1" takes $FRONT 7700;; new/move) set -- "$1" both $BACK 7600;; *) set -- "$1" both $NEW 7600;; esac
+  front/line-*) set -- "$1" gives 127.0.0.1 7700;; */line-*) set -- "$1" takes $FRONT 7700;; new/move) set -- "$1" both $BACK 7601;; *) set -- "$1" both $NEW 7601;; esac
   # shellcheck disable=SC2086 # an address and a port
   sudo setsid nohup /tmp/relay "$port" $to "$2" "$3" "$4" > /tmp/relay."$1" 2>&1 < /dev/null & sleep .1; }
 severed() { local port; port=$(jq -r ".ways[\"$1\"].port" /tmp/ways.json); sudo pkill -f "^/tmp/relay $port "; }

@@ -4,7 +4,7 @@
 //   relay PORT THERE THERE-PORT takes HERE HERE-PORT    what a program sends to HERE goes there, and what comes from there goes to it
 //   relay PORT THERE THERE-PORT gives HERE HERE-PORT    what comes from there goes to a program that listens at HERE
 //   relay PORT THERE THERE-PORT both HERE HERE-PORT     as `takes`, and when no program here has sent anything for a while, what
-//                                                       comes from there goes to one that listens at the same port of 127.0.0.1
+//                                                       comes from there goes to one that listens here at the port before that
 #include <arpa/inet.h>
 #include <poll.h>
 #include <stdio.h>
@@ -37,6 +37,7 @@ int main(int count, char **words)
 	int both_ways = !strcmp(words[4], "both"), takes = both_ways || !strcmp(words[4], "takes");
 	int out = opened(&any), in = opened(takes ? &here : NULL), known = !takes || both_ways;
 	struct sockaddr_in listens = at("127.0.0.1", words[6]);
+	listens.sin_port = htons(atoi(words[6]) - 1);
 	static char packet[65536];
 	time_t said = 0, heard = 0;
 	if (both_ways) who = listens;

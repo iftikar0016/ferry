@@ -26,7 +26,7 @@ else
       t=$(date +%T); ferry move shop "$(heard $it invites$k)" > /tmp/move 2>&1 || wrong "ferry move: $(tail -3 /tmp/move)"; s=$(date +%s%N); timeout 120 ferry moves --off shop > /tmp/off 2>&1; grep -q 'can be switched off now' /tmp/off || wrong "off: $(tail -2 /tmp/off)"; ! grep -q 'broken by that' /tmp/off || wrong "it broke something"
       off=$(awk "BEGIN { printf \"%.1f\", ($(date +%s%N) - $s) / 1e9 }"); severed line-$me; severed move; gone shop; echo "MOVE | $k | $t | $(grep -oE 'held still for [0-9.]+ s\.' /tmp/move | head -1) | could be switched off $off s later, and was cut off"; tell off$k; go=$(heard $it next$k); way line-$me; way move; tell back$k
     else
-      if [ $me = new ]; then to=$NEW; else to=$BACK; fi; (ferry receive --at $to > /tmp/code 2> /tmp/receive) & for _ in $(seq 100); do [ -s /tmp/code ] && break; sleep .1; done; tell invites$k "$(sed "s/.*'\(.*\)'/\1/" /tmp/code)"; rm -f /tmp/code; heard $it off$k > /dev/null
+      if [ $me = new ]; then to=$NEW; else to=$BACK; fi; (ferry receive --at $to:7601 --port 7600 > /tmp/code 2> /tmp/receive) & for _ in $(seq 100); do [ -s /tmp/code ] && break; sleep .1; done; tell invites$k "$(sed "s/.*'\(.*\)'/\1/" /tmp/code)"; rm -f /tmp/code; heard $it off$k > /dev/null
       [ "$(phase shop)" = running ] || wrong "it is $(phase shop)"; [ "$(boot)" = "$first" ] || wrong "it started anew"; while [ $(($(date +%s) - began)) -lt $((k * every)) ]; do sleep 1; done
       go=go; [ $((k % 2)) = 1 ] || [ $(($(date +%s) - began)) -lt "$most" ] || go=stop; tell next$k $go; heard $it back$k > /dev/null; ferry moves | grep -q '^No machine' || wrong "the move is not over: $(ferry moves | head -2)"
     fi

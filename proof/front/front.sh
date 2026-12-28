@@ -26,14 +26,14 @@ for n in $(seq "$times"); do
     echo "DELAY | at the old server, without the front: $(world python3 delay.py 198.51.100.1 "$pg")"; tell open$n
     rm -f /tmp/direct*; world python3 direct.py 198.51.100.1 "$direct" /tmp/direct & directs=$!
     heard $F clients$n > /dev/null; sleep 10; must grep -q 'came=open opened=open' /tmp/direct; inside "$machine" "psql -At -h 127.0.0.1 -U postgres bench -c 'select distinct client_addr from pg_stat_activity where client_addr is not null'" | paste -sd' ' - | tee /tmp/seen; must grep -q '203.0.113.2' /tmp/seen
-    ferry move $name "$NEW:7600#$(heard $N invites$n | sed 's/.*#//')" > /tmp/move 2>&1 || must false "ferry move"; cat /tmp/move | cut -c1-240; began=$(date +%s%N); sleep 2; ferry moves
+    ferry move $name "$(heard $N invites$n)" > /tmp/move 2>&1 || must false "ferry move"; cat /tmp/move | cut -c1-240; began=$(date +%s%N); sleep 2; ferry moves
     # It may not say so yet, and has to say why.
     ferry moves --off $name > /tmp/off 2>&1 & offs=$!; sleep 8; must [ -d /proc/$offs ]; must grep -q "198.51.100.2:9000 with its port" /tmp/off; must grep -q "with its port 7000" /tmp/off; must [ "$(grep -c 'can be switched off' /tmp/off)" = 0 ]; must grep -q 'came=open opened=open' /tmp/direct
     touch /tmp/direct.end; wait $directs; must grep -q 'came=whole opened=whole' /tmp/direct; ended=$(date +%s%N); for _ in $(seq 600); do [ -d /proc/$offs ] || break; sleep .1; done; must grep -q 'can be switched off now' /tmp/off; must [ "$(grep -cE '(is|are) broken by that' /tmp/off)" = 0 ]
     sed 's/^/  off: /' /tmp/off; echo "OFF | said $(seconds "$ended") s after the last connection by the old server had ended, $(seconds "$began") s after the move"; ferry moves; ferry fronts
     # And now it is ended for good: all of virtax, all of ferry, its machines, its cards and its ways to the others.
     must [ "$(phase $name)" = stopped ]
-    if [ $n = "$times" ]; then sudo systemctl kill -s KILL 'virtax*' 2> /dev/null; sudo systemctl stop 'virtax*' 2> /dev/null; sudo pkill -9 -f virtax-worker; sudo pkill -9 -f virtax-vmm; swept; sudo ip link del out0; sudo ip netns del world; severed line-old; severed move; echo "THE OLD SERVER IS OFF, $(pgrep -fc 'virtax|/tmp/relay|ferry __') of its programs are left"
+    if [ $n = "$times" ]; then sudo systemctl kill -s KILL 'virtax*' 2> /dev/null; sudo systemctl stop 'virtax*' 2> /dev/null; sudo pkill -9 -f '[v]irtax-worker'; sudo pkill -9 -f '[v]irtax-vmm'; swept; sudo ip link del out0; sudo ip netns del world; severed line-old; severed move; echo "THE OLD SERVER IS OFF. Of virtax, ferry and its ways are left: $(pgrep -fa '^[^ ]*(virtax|/tmp/relay|ferry)' | cut -c1-90 | paste -sd';' -)"
     else gone $name; severed line-old; severed move; echo "THE OLD SERVER IS CUT OFF from the front and from the new one"; fi
     tell off$n; heard $F done$n > /dev/null; [ $n = "$times" ] || { way line-old; way move; }; heard $N done$n > /dev/null;;
   front)
@@ -47,7 +47,7 @@ for n in $(seq "$times"); do
     echo "DELAY | by the front to the new server: $(world python3 delay.py $D 5432); the way there and back: $(ping -c 20 -i .1 $N | tail -1 | cut -d/ -f5) ms"
     echo "FRONT | $(jq -r .cpus.old /tmp/ways.json) to $(jq -r .cpus.new /tmp/ways.json) | went on for $after s after the old server was off | $(grep -oE '[0-9]+ open, [0-9]+ broke|longest wait [0-9.]+ s' /tmp/talked | paste -sd' ' -) | $(tail -1 /tmp/db) | $came | $(cat /tmp/udp)"; ferry fronts; tell done$n;;
   new)
-    (ferry receive --at $NEW > /tmp/code 2> /tmp/receive) & for _ in $(seq 100); do [ -s /tmp/code ] && break; sleep .1; done; tell invites$n "$(sed "s/.*'\(.*\)'/\1/" /tmp/code)"
+    (ferry receive --at $NEW:7601 --port 7600 > /tmp/code 2> /tmp/receive) & for _ in $(seq 100); do [ -s /tmp/code ] && break; sleep .1; done; tell invites$n "$(sed "s/.*'\(.*\)'/\1/" /tmp/code)"
     heard $O off$n > /dev/null || exit 1; sleep 5; m=$(which $name); must [ "$(phase $name)" = running ]; ferry moves; ferry fronts
     inside "$m" "$(cat ../check-postgres.sh)" 2>&1 | sed 's/^/db inside: /' | tee /tmp/inside; for w in 'sums agree' 'clients at work: 8' 'tables and indexes whole' 'bad words in the log: 0'; do must grep -q "$w" /tmp/inside; done
     pg=$(public "$m" 5432); sleep 1; echo "DELAY | at the new server, without the front: $(world python3 delay.py 198.51.100.1 "$pg")"
