@@ -20,6 +20,8 @@ opens() { for _ in $(seq 600); do timeout 3 bash -c "echo > /dev/tcp/$1/$2" 2> /
 gone() { on "$1" "m=$which; [ -z \"\$m\" ] || { vx machine stop \$m --force --wait; vx machine remove \$m --disks all; }" < /dev/null > /dev/null 2>&1; }
 model() { on "$1" "grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | tr -s ' '" < /dev/null; }
 away() { on "$1" "ping -c 10 -i .2 $2 | tail -1 | cut -d/ -f5" < /dev/null; }
+# why ADDRESS NAME: what the machine, its Postgres and both kernels there have noted, kept for later. Programs that crash show here
+why() { { echo "--- the machine's kernel"; inside "$1" 'dmesg | tail -40; echo "--- its Postgres"; grep -vE "checkpoint" /var/log/pg.log | tail -40'; echo "--- the kernel of $1"; on "$1" 'sudo dmesg | grep -iE "segfault|kvm|virtax|bug|oops|killed" | tail -20' < /dev/null; echo "--- the kernel here"; sudo dmesg | grep -iE 'segfault|kvm|bug|oops|killed' | tail -20; } > $out/why."$2" 2>&1; say "noted | $(grep -ciE 'segfault|trap invalid|general protection' $out/why."$2") crashes, see why.$2"; }
 # receives ADDRESS: that server waits for a machine. Says the line for `ferry move`
 receives() { on "$1" "rm -f /tmp/code; setsid nohup ferry receive --at $1 > /tmp/code 2> /tmp/receive < /dev/null & for _ in \$(seq 100); do [ -s /tmp/code ] && break; sleep .1; done; sed \"s/.*'\\(.*\\)'.*/\\1/\" /tmp/code" < /dev/null; }
 whole() { local w n=8; [ -z "$SMALL" ] || n=1; inside "$1" "$(cat ../check-postgres.sh)" > /tmp/inside 2>&1; for w in 'sums agree' "clients at work: $n" 'tables and indexes whole' 'bad words in the log: 0'; do grep -q "$w" /tmp/inside || wrong "in the machine it is not so: $w: $(tail -4 /tmp/inside | paste -sd';' -)"; done; }
@@ -57,13 +59,13 @@ result() { echo "$(grep -oE '^[a-z]+ +[0-9]+ open, [0-9]+ broke|longest wait [0-
 
 # Back and forth, each time with new clients that came before the move, at the address of the server the machine leaves.
 moves() {
-  machine "$ME"; local k here=$OLD there=$NEW first p code held; first=$(boot $OLD); [ ${#first} = 36 ] || { wrong "the machine does not say when it started: $first"; return; }
-  for k in $(seq "$MOVES"); do
+  machine "$ME"; local k here=$OLD there=$NEW first p code held bad; first=$(boot $OLD); [ ${#first} = 36 ] || { wrong "the machine does not say when it started: $first"; return; }
+  for k in $(seq "$MOVES"); do bad=$fails
     p=("$(public $here 7000)" "$(public $here 7001)" "$(public $here 5432)"); opens $here "${p[0]}" && opens $here "${p[2]}" || return
     asks $here "$STAY" "${p[@]}" $k; sleep 10; code=$(receives $there); on $here "ferry move shop '$code'" < /dev/null > $out/move.$k 2>&1 || wrong "ferry move: $(tail -2 $out/move.$k)"
     on $here 'sleep 1; ferry moves' < /dev/null >> $out/move.$k 2>&1; answered; held=$(grep -oE 'held still for [0-9.]+ s' $out/move.$k | head -1)
     [ "$(phase $there)" = running ] || wrong "it is $(phase $there) at the new place"; [ -n "$first" ] && [ "$(boot $there)" = "$first" ] || wrong "it started anew"; whole $there
-    say "MOVE | $k |$(model $here) to$(model $there) | $held | $(result)"
+    say "MOVE | $k |$(model $here) to$(model $there) | $held | $(result)"; [ $fails = $bad ] || why $there move.$k
     on $here 'ferry moves --end shop' < /dev/null > /dev/null 2>&1; gone $here; for _ in $(seq 60); do on $there 'ferry moves' < /dev/null | grep -q '^No machine' && break; sleep .5; done
     code=$here here=$there there=$code; [ $fails -lt 5 ] || { say "too much is wrong to go on"; return; }
   done
@@ -83,12 +85,12 @@ front() {
     say "FRONT | $k |$(model $here) to$(model $there) | $(grep -oE 'held still for [0-9.]+ s' $out/front.$k | head -1) | could be switched off $(($(date +%s) - off)) s later"
     [ "$(phase $there)" = running ] || wrong "it is $(phase $there) at the new place"; [ -n "$first" ] && [ "$(boot $there)" = "$first" ] || wrong "it started anew"
     [ $k = "$FRONTS" ] || { gone $here; for _ in $(seq 60); do on $there 'ferry moves' < /dev/null | grep -q '^No machine' && break; sleep .5; done; while [ $(($(date +%s) - began)) -lt $((k * EVERY)) ]; do sleep 1; done; }
-    code=$here here=$there there=$code; [ $fails -lt 5 ] || { say "too much is wrong to go on"; kill $talks $writes; return; }
+    code=$here here=$there there=$code; [ $fails -lt 5 ] || { say "too much is wrong to go on"; why $here front; kill $talks $writes; return; }
   done
   # Whoever watches deletes it. If nobody does, it is switched off from here.
   touch $out/delete-old; for k in $(seq 60); do ping -c 1 -W 2 $OLD > /dev/null 2>&1 || break; sleep 2; done
   ! ping -c 1 -W 2 $OLD > /dev/null 2>&1 || on $OLD 'sudo systemctl poweroff --force' < /dev/null; sleep 5; ! ping -c 2 -W 2 $OLD > /dev/null 2>&1 || wrong "the old server still answers"
-  off=$(date +%s); say "OFF | the old server is gone"; kill -0 $talks 2> /dev/null || wrong "the clients had ended before that"; answered; say "FRONT | went on for $(($(date +%s) - off)) s after the old server was gone | $(result)"; whole $NEW; on $FRONT 'ferry fronts' < /dev/null
+  off=$(date +%s); say "OFF | the old server is gone"; kill -0 $talks 2> /dev/null || wrong "the clients had ended before that"; answered; say "FRONT | went on for $(($(date +%s) - off)) s after the old server was gone | $(result)"; whole $NEW; [ $fails = 0 ] || why $NEW end; on $FRONT 'ferry fronts' < /dev/null
 }
 [ $# -gt 0 ] || set -- prepare moves front
 for part in "$@"; do case $part in prepare|moves|front) say "--- $part"; $part;; *) wrong "there is no part $part";; esac; done
