@@ -21,7 +21,7 @@ jobs:
       - run: |
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /usr/share/swift /opt/hostedtoolcache/CodeQL /usr/local/.ghcup /opt/microsoft /opt/google/{cloud,earth}* 2> /dev/null || true
           grep -m1 'model name' /proc/cpuinfo; proof/move/lay.sh; CARD=out0 ADDR=198.51.100.1 proof/cluster.sh "$VERSION" 2>&1 | tail -3
-      - run: proof/install.sh '${{ inputs.run }}'
+      - run: proof/install.sh '52347084430'
       - run: . ~/virtax/env; echo "**${{ matrix.what }}**, $(ferry --version), $(vx version 2>&1 | head -1)" | tee -a "$GITHUB_STEP_SUMMARY"
       - run: |
           . ~/virtax/env; export OUT=/tmp/out; mkdir -p $OUT; set -o pipefail; case '${{ matrix.what }}' in
@@ -34,7 +34,7 @@ jobs:
     runs-on: ubuntu-26.04
     steps:
       - run: |
-          if [ -n '${{ inputs.run }}' ]; then gh run download '${{ inputs.run }}' -n ferry -D /tmp/new; else gh release download -R "$GH_REPO" -p ferry.tar.gz -D /tmp/new; fi; ls -l /tmp/new
+          if [ -n '52347084430' ]; then gh run download '52347084430' -n ferry -D /tmp/new; else gh release download -R "$GH_REPO" -p ferry.tar.gz -D /tmp/new; fi; ls -l /tmp/new
       - uses: actions/upload-artifact@v4
         with: { name: ferry, path: /tmp/new/ferry.tar.gz, retention-days: 3 }
   move:
