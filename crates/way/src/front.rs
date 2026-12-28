@@ -260,13 +260,14 @@ impl Served {
         PathBuf::from(PINS).join(self.device())
     }
 
-    /// Lays the line to the front, which has the public key `front` and is reached `at`.
+    /// Lays the line to the front, which has the public key `front` and is reached `at`. Programs that are at the machine's port
+    /// stay there, with what they know, but have to be led anew: they send into a device that is gone.
     ///
     /// # Errors
     ///
     /// When the kernel has no WireGuard.
     pub fn lay(&self, own: [u8; 32], front: [u8; 32], at: SocketAddr) -> Result<()> {
-        self.take_away();
+        self.devices_away();
         laid(&self.device(), own, 0, &format!("{}/30", self.seat.server()), Some(peer(front, Some(at), self.seat.front())?))?;
         tunnel_laid(&self.tunnel(), &["id", &self.number.to_string(), "remote", &self.seat.front().to_string()])
     }
@@ -368,11 +369,15 @@ impl Served {
         notes(&self.pins(), "fronted", flows)
     }
 
-    pub fn take_away(&self) {
-        let _ = std::fs::remove_dir_all(self.pins());
+    fn devices_away(&self) {
         for device in [self.tunnel(), self.device()] {
             let _ = ip(&["link", "del", "dev", &device]);
         }
+    }
+
+    pub fn take_away(&self) {
+        let _ = std::fs::remove_dir_all(self.pins());
+        self.devices_away();
     }
 }
 

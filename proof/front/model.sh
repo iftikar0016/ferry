@@ -24,8 +24,9 @@ say O serves $K2 $P1 10.2.0.2:7700 5; say O lead tap
 x C python3 ../front/udp.py ask 10.2.0.2 5353 ${SECS:-20} > /tmp/udp & udp=$!
 x C python3 talk.py ask 10.2.0.2 ${SECS:-20} 5000 5001 > /tmp/said & asks=$!; sleep 4; [ -n "$(x G ss -Htn state established '( sport = :7000 )' | grep -o '10.1.0.2' | head -1)" ] && echo "the machine sees its clients' own address"
 x C timeout 2 bash -c 'echo > /dev/tcp/10.2.0.2/7000' 2> /dev/null && echo "A PORT NOBODY NAMED IS OPEN" || echo "no other port is open"
-# The programs are hung anew at the port, as when a relay is laid or a port has changed: they still have to know who came by the front.
-say O lead tap
+# The programs are hung anew at the port, as when it has changed, and then the line to the front is laid anew as well: they still have
+# to know who came by the front.
+say O lead tap; say O serves $K2 $P1 10.2.0.2:7700 5; say O lead tap; sleep 1
 # Three that came to the machine's own address, by O: one says nothing any more, one is known to nobody but the test, and one ends.
 x C python3 -c 'import socket, time; s = socket.create_connection(("10.64.0.3", 7000), 3, ("", 20001)); time.sleep(60)' & x C python3 -c 'import socket, time; s = socket.create_connection(("10.64.0.3", 7000), 3, ("", 20002)); time.sleep(5)' & sleep .5
 # The move, step by step as ferry does it.

@@ -5,16 +5,16 @@
 # off, and never before that is true: from that moment on the old one is cut off from everything, and all has to go on.
 #   trials.sh front|old|new PART OF      on three computers (three.sh); goes through every OFth trial from the PARTth on
 # And more: the front is started anew and has to lay everything again; the front is off when the move is to begin, and nothing may
-# move; the front hears nothing for long once the machine is given away; the old server or the new one is started anew after the
-# move; somebody lets the old machine go on beside the new one, which nobody may notice; somebody takes the machine back while the new server says nothing.
+# move; the front hears nothing for long once the machine is given away; the old server is started anew after the move, or the new one
+# loses its lines; somebody lets the old machine go on beside the new one, which nobody may notice; somebody takes the machine back while the new server says nothing.
 set -uo pipefail; cd "$(dirname "$0")" || exit; . ./three.sh "$1"; part=$2 of=$3 fails=0; [ $me = front ] || . ~/virtax/env
 export FERRY_TRIAL=/run/ferry-trial; D=203.0.113.1
 before="old-led new-key new-reaches old-offered old-copied old-holds old-paused old-sent new-placed new-came new-settled new-ready old-given"
 after="old-gone old-told old-runs new-told new-resumed new-runs new-here front-here front-written front-sends"
 trials=(); for s in $before $after; do trials+=("$s kill" "$s cut 8"); done
-trials+=("none" "none front-anew" "none front-off" "none front-deaf" "none old-anew" "none new-anew" "none resumed" "old-gone cut 45 taken-back" "front-asked kill")
+trials+=("none" "none front-anew" "none front-off" "none front-deaf" "none old-anew" "none new-lines" "none resumed" "old-gone cut 45 taken-back" "front-asked kill")
 swept_() { swept; sudo rm -f /run/ferry-trial; }
-anew() { local u; for u in $(cd /etc/systemd/system && ls -d ferry-*.service 2> /dev/null); do sudo systemctl stop "$u"; done; for d in $(ip -br link | grep -oE '^ferry[a-z]?[0-9a-f]{8}'); do sudo ip link del "$d" 2> /dev/null; done; sudo sh -c 'rm -rf /sys/fs/bpf/ferry*'; sleep "${1:-2}"; for u in $(cd /etc/systemd/system && ls -d ferry-*.service 2> /dev/null); do sudo systemctl start "$u"; done; }
+anew() { local u; for u in $(cd /etc/systemd/system && ls -d ferry-*.service 2> /dev/null); do sudo systemctl stop "$u"; done; for d in $(ip -br link | grep -oE '^ferry[a-z]?[0-9a-f]{8}'); do sudo ip link del "$d" 2> /dev/null; done; [ "${2:-}" = lines ] || sudo sh -c 'rm -rf /sys/fs/bpf/ferry*'; sleep "${1:-2}"; for u in $(cd /etc/systemd/system && ls -d ferry-*.service 2> /dev/null); do sudo systemctl start "$u"; done; }
 if [ $me = old ]; then net=$(vx --json network create --name moves --range 10.64.7.0/24 | id); disk=$(vx --json disk from-image docker.io/library/postgres:17 --name db | id); vx disk wait "$disk" > /dev/null; fi
 for ((t = part - 1; t < ${#trials[@]}; t += of)); do
   trial=${trials[t]} name=t$t; step=${trial%% *}; [ "$step" = none ] || [ "${step%%-*}" != $me ] || sed 's/ taken-back//' <<< "$trial" | sudo tee /run/ferry-trial > /dev/null
@@ -47,7 +47,7 @@ for ((t = part - 1; t < ${#trials[@]}; t += of)); do
   new)
     [ $t = $((part - 1)) ] || heard $O clean$((t - of)) > /dev/null; rm -f /tmp/code; (ferry receive --at $NEW:7601 --port 7600 > /tmp/code 2> /tmp/receive) & for _ in $(seq 100); do [ -s /tmp/code ] && break; sleep .1; done; tell invites$t "$(sed "s/.*'\(.*\)'/\1/" /tmp/code)"
     case $trial in *front-deaf) for _ in $(seq 6000); do [ "$(phase $name)" = none ] || break; sleep .1; done; tell came$t yes;; esac
-    heard $O moved$t > /dev/null; case $trial in *new-anew) sleep 1; anew;; esac
+    heard $O moved$t > /dev/null; case $trial in *new-lines) sleep 1; anew 2 lines;; esac
     for _ in $(seq 120); do ! grep -qvE '^  |^No machine|runs here|nothing at its old' <<< "$(ferry moves 2> /dev/null)" && break; sleep .5; done; tell phase$t "$(phase $name)"; tell settled$t
     [ "$(heard $O word$t)" = OK ] || sudo journalctl -u 'ferry-*' --since '-4min' --no-pager -o cat | grep -vE 'Started|Starting|Deactivated|Consumed' | tail -30 | sed 's/^/  new: /'
     gone $name; swept_; tell clean$t;;

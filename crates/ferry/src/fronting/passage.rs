@@ -211,11 +211,12 @@ impl Passage {
         let _alone = alone("ways")?;
         let (served, machine, address) = (self.served(), self.machine.as_deref(), self.address);
         let (Some(machine), Some(address)) = (machine, address) else { return Ok(()) };
-        if !served.is_laid() {
-            self.lays()?;
-        }
         let (line, is_new) = (record.map(Record::line), record.is_some_and(|record| !record.old));
         let mut anew = anew && is_new;
+        if !served.is_laid() {
+            self.lays()?;
+            anew = true;
+        }
         if let Some(line) = &line
             && line.is_laid()
             && !line.has_relay()
