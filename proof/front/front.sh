@@ -29,7 +29,7 @@ for n in $(seq "$times"); do
     ferry move $name "$(heard $N invites$n)" > /tmp/move 2>&1 || must false "ferry move"; cat /tmp/move | cut -c1-240; began=$(date +%s%N); sleep 2; ferry moves
     # It may not say so yet, and has to say why.
     ferry moves --off $name > /tmp/off 2>&1 & offs=$!; sleep 8; must [ -d /proc/$offs ]; must grep -q "198.51.100.2:9000 with its port" /tmp/off; must grep -q "with its port 7000" /tmp/off; must [ "$(grep -c 'can be switched off' /tmp/off)" = 0 ]; must grep -q 'came=open opened=open' /tmp/direct
-    touch /tmp/direct.end; wait $directs; must grep -q 'came=whole opened=whole' /tmp/direct; ended=$(date +%s%N); for _ in $(seq 600); do [ -d /proc/$offs ] || break; sleep .1; done; must grep -q 'can be switched off now' /tmp/off; must [ "$(grep -cE '(is|are) broken by that' /tmp/off)" = 0 ]
+    touch /tmp/direct.end; wait $directs; must grep -q 'came=whole opened=whole' /tmp/direct; ended=$(date +%s%N); for _ in $(seq 1000); do [ -d /proc/$offs ] || break; sleep .1; done; must grep -q 'can be switched off now' /tmp/off; must [ "$(grep -cE '(is|are) broken by that' /tmp/off)" = 0 ]
     sed 's/^/  off: /' /tmp/off; echo "OFF | said $(seconds "$ended") s after the last connection by the old server had ended, $(seconds "$began") s after the move"; ferry moves; ferry fronts
     # And now it is ended for good: all of virtax, all of ferry, its machines, its cards and its ways to the others.
     must [ "$(phase $name)" = stopped ]
@@ -40,8 +40,8 @@ for n in $(seq "$times"); do
     first=(); [ $n != 1 ] || first=(--at $FRONT --card out0); ferry front "${first[@]}" > /tmp/code 2> /tmp/front || { cat /tmp/front; must false "ferry front"; }; tell code$n "$(sed "s/.*'\(.*\)'.*/\1/" /tmp/code)"; heard $O open$n > /dev/null || exit 1; ferry fronts
     must world timeout 3 bash -c "echo > /dev/tcp/$D/17000"; world timeout 3 bash -c "echo > /dev/tcp/$D/7000" 2> /dev/null && must false "a port nobody named is closed"
     echo "DELAY | by the front to the old server: $(world python3 delay.py $D 5432); the way there and back: $(ping -c 20 -i .1 $O | tail -1 | cut -d/ -f5) ms"
-    rm -f /tmp/came*; echo 5432 > /tmp/port; world env PATIENCE=30 python3 ../move/talk.py ask $D 110 17000 17001 > /tmp/talked 2>&1 & asks=$!; world env PATIENCE=30 python3 ../move/db.py $D 5432 110 8 > /tmp/db 2>&1 & writes=$!
-    world python3 udp.py ask $D 5353 110 > /tmp/udp & udps=$!; world python3 ../move/comers.py run $D /tmp/port /tmp/came > /tmp/comers 2>&1 & comes=$!; world python3 long.py $D 5432 95 > /tmp/long 2>&1 & longs=$!; tell clients$n
+    rm -f /tmp/came*; echo 5432 > /tmp/port; world env PATIENCE=30 python3 ../move/talk.py ask $D 190 17000 17001 > /tmp/talked 2>&1 & asks=$!; world env PATIENCE=30 python3 ../move/db.py $D 5432 190 8 > /tmp/db 2>&1 & writes=$!
+    world python3 udp.py ask $D 5353 190 > /tmp/udp & udps=$!; world python3 ../move/comers.py run $D /tmp/port /tmp/came > /tmp/comers 2>&1 & comes=$!; world python3 long.py $D 5432 175 > /tmp/long 2>&1 & longs=$!; tell clients$n
     heard $O off$n > /dev/null; left=$(jobs -rp | wc -l); off=$(date +%s%N); wait $asks; must [ "$left" -ge 5 ]; wait $writes; must [ $? = 0 ]; wait $longs; must [ $? = 0 ]; cat /tmp/long; wait $udps; after=$(seconds "$off"); rm /tmp/port; touch /tmp/came.enough; wait $comes; came=$(world python3 ../move/comers.py check $D 5432 /tmp/came); must [ $? = 0 ]
     must grep -q '^chat *20 open, 0 broke' /tmp/talked; must grep -q '^bulk *3 open, 0 broke' /tmp/talked; grep -E 'open,|new conn' /tmp/talked; must awk "BEGIN { exit !($after > 10) }"
     echo "DELAY | by the front to the new server: $(world python3 delay.py $D 5432); the way there and back: $(ping -c 20 -i .1 $N | tail -1 | cut -d/ -f5) ms"

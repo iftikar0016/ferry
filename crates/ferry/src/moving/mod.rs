@@ -481,7 +481,7 @@ pub async fn moves(args: Moves) -> Result<()> {
                 open => println!("  {open} connections go on through this server"),
             }
             for one in all.iter().take(5) {
-                println!("    {one}");
+                println!("    {one}, silent for {} s", one.quiet.as_secs());
             }
             if let Some(measured) = &record.measured {
                 println!(

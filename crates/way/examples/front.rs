@@ -71,7 +71,7 @@ fn main() -> anyhow::Result<()> {
                 let port = |text: &str| -> anyhow::Result<[u8; 2]> { Ok(text.parse::<u16>()?.to_be_bytes()) };
                 line.expects(&[[&far.octets()[..], &port(words[3])?, &port(words[2])?, &[TCP, 0, 0, 0]].concat().try_into().expect("12 bytes")])?;
             }
-            "knocks" => line.knocks()?,
+            "knocks" => line.knocks(&line.through()?)?,
             "through" => answer = line.through()?.iter().map(ToString::to_string).collect::<Vec<_>>().join("; "),
             "end" => break,
             other => anyhow::bail!("{other} is nothing this knows"),

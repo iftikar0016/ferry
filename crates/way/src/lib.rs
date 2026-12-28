@@ -36,6 +36,8 @@ const LINES: u32 = 1420;
 const QUIET: Duration = Duration::from_secs(2 * 3600);
 /// The same for what has no connection, such as UDP.
 const NO_CONNECTION: Duration = Duration::from_secs(180);
+/// How long [`Line::knocks`] may not ask about the same connection again. Linux keeps one that has ended for 60 seconds more.
+pub const ASK_AGAIN: Duration = Duration::from_secs(63);
 /// An entry that is there is newer than what was noted.
 const ONLY_NEW: u64 = 1;
 /// The most bytes that wait for a machine that is held still.
@@ -430,19 +432,21 @@ impl Line {
         Ok(())
     }
 
-    /// Asks the machine at its new place about every TCP connection that goes on through the old one: with a segment of it that says
-    /// nothing. A machine that has the connection answers with where it stands, and one that has it not says so (RFC 9293, 3.10.7),
-    /// and then it counts no more. To whoever is at the other end either says nothing new.
+    /// Asks the machine at its new place about these TCP connections that go on through the old one: with a segment of each that
+    /// says nothing. A machine that has the connection answers with where it stands, and one that has it not says so (RFC 9293,
+    /// 3.10.7), and then it counts no more. To whoever is at the other end either says nothing new. One that is just ending
+    /// begins its last minute anew by that (RFC 9293, 3.10.7.4), so nobody may ask again before that is over: see
+    /// [`ASK_AGAIN`].
     ///
     /// # Errors
     ///
     /// When there is no way here, or the packets cannot be sent.
-    pub fn knocks(&self) -> Result<()> {
+    pub fn knocks(&self, about: &[Through]) -> Result<()> {
         ensure!(self.side == Side::Old, "only the old place knocks");
         let map = Map::Array(MapData::from_pin(self.pins().join("place")).context("the way is gone")?);
         let place = Array::<_, Place>::try_from(map)?.get(&0, 0)?;
         let to = knock::Knocks::at(&self.tunnel())?;
-        self.through()?.iter().filter(|one| one.protocol == TCP).try_for_each(|one| to.at_door(one, place.address))
+        about.iter().filter(|one| one.protocol == TCP).try_for_each(|one| to.at_door(one, place.address))
     }
 }
 
@@ -467,7 +471,7 @@ impl Through {
 impl std::fmt::Display for Through {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let kind = if self.protocol == TCP { "" } else { " over UDP" };
-        write!(f, "{}:{} with its port {}{kind}, silent for {} s", self.far, self.far_port, self.near_port, self.quiet.as_secs())
+        write!(f, "{}:{} with its port {}{kind}", self.far, self.far_port, self.near_port)
     }
 }
 
@@ -497,7 +501,7 @@ mod tests {
     #[test]
     fn what_goes_through_is_read_as_the_programs_note_it() {
         let one = Through::of(&[198, 51, 100, 2, 0x15, 0x38, 0xc9, 0x3a, 6, 0, 0, 0], Duration::from_secs(3));
-        assert_eq!(one.to_string(), "198.51.100.2:51514 with its port 5432, silent for 3 s");
+        assert_eq!(one.to_string(), "198.51.100.2:51514 with its port 5432");
     }
 
     #[test]

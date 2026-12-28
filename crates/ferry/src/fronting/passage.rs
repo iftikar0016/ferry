@@ -298,6 +298,14 @@ impl Passage {
 /// The service of the passage `id`: keeps its way open, also after the server or the machine was started anew, and tells the
 /// front when the machine has come here.
 pub fn keeps(id: u32) -> Result<()> {
+    // The same trouble is said once.
+    let mut trouble = String::new();
+    let mut says = |what: String| {
+        if what != trouble {
+            eprintln!("ferry: {what}");
+            trouble = what;
+        }
+    };
     loop {
         let Some(mut passage) = Passage::read(id)? else {
             forgotten(&format!("ferry-behind-{id:08x}"));
@@ -315,7 +323,7 @@ pub fn keeps(id: u32) -> Result<()> {
         if !passage.gone && !moves && has_come {
             let line_is_led = record.as_ref().is_none_or(|record| record.old || record.line().has_way());
             if line_is_led && let Err(error) = passage.ways(record.as_ref(), false) {
-                eprintln!("ferry: {} has no way by the front here yet: {error:#}", passage.name);
+                says(format!("{} has no way by the front here yet: {error:#}", passage.name));
             }
         }
         if !passage.told && !moves && has_come {
@@ -328,10 +336,10 @@ pub fn keeps(id: u32) -> Result<()> {
                     eprintln!("The front sends to {} here from now on", passage.name);
                 }
                 Ok(other) => {
-                    eprintln!("ferry: the front does not send to {} here: {other:?}", passage.name);
+                    says(format!("the front does not send to {} here: {other:?}", passage.name));
                     pause = Duration::from_secs(5);
                 }
-                Err(error) => eprintln!("ferry: {error:#}"),
+                Err(error) => says(format!("{error:#}")),
             }
         }
         if !passage.told && !has_come {
