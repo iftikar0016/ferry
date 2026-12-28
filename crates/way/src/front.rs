@@ -110,6 +110,22 @@ fn holds<K: Pod + Eq + std::hash::Hash, V: Pod>(pins: &Path, name: &str, entries
     left.iter().try_for_each(|key| Ok(map.remove(key)?))
 }
 
+fn noted(pins: &Path, map: &str) -> Result<HashMap<MapData, [u8; 12], u64>> {
+    pinned(pins, map, Map::LruHashMap, |map| Ok(map.try_into()?))
+}
+
+/// The connections in a map that something came of lately.
+fn lately(pins: &Path, map: &str) -> Result<Vec<[u8; 12]>> {
+    let since = since_the_start()?.saturating_sub(QUIET).as_nanos();
+    Ok(noted(pins, map)?.iter().flatten().filter(|(_, used)| u128::from(*used) >= since).map(|(flow, _)| flow).collect())
+}
+
+fn notes(pins: &Path, map: &str, flows: &[[u8; 12]]) -> Result<()> {
+    let now = u64::try_from(since_the_start()?.as_nanos())?;
+    let mut map = noted(pins, map)?;
+    flows.iter().try_for_each(|flow| Ok(map.insert(flow, now, 0)?))
+}
+
 fn tunnel_laid(name: &str, kind: &[&str]) -> Result<()> {
     let _ = ip(&["link", "del", "dev", name]);
     ip(&[&["link", "add", name, "type", "geneve"], kind, &["dstport", TUNNELS]].concat())?;
@@ -180,6 +196,13 @@ impl Front {
     pub fn lets_no_more(&self, seat: Seat, server: [u8; 32]) {
         let _ = WGApi::<Kernel>::new(self.device()).and_then(|line| line.remove_peer(&Key::new(server)));
         let _ = ip(&["addr", "del", &format!("{}/30", seat.front()), "dev", &self.device()]);
+    }
+
+    /// Where the servers were last heard from, by their public keys.
+    #[must_use]
+    pub fn servers(&self) -> std::collections::HashMap<[u8; 32], SocketAddr> {
+        let known = WGApi::<Kernel>::new(self.device()).and_then(|line| line.read_interface_data());
+        known.map_or_else(|_| Default::default(), |known| known.peers.iter().filter_map(|(key, peer)| Some((key.as_array(), peer.endpoint?))).collect())
     }
 
     /// Has the programs know these machines and no others, with their ports. A machine that has moved is sent its packets to its
@@ -254,28 +277,42 @@ impl Served {
     }
 
     /// Puts the programs at the machine's `port`, before all others there. What comes by the `relay` of a move, if there is one,
-    /// counts as from the front. Programs that are there already are replaced, and what they knew is kept.
+    /// counts as from the front. Programs that are there already are replaced without a gap: a single packet that the machine
+    /// sends past them would reach its client from an address that it does not know, and the client would end the connection.
     ///
     /// # Errors
     ///
     /// When the kernel is older than 6.6, or there is no such port.
     pub fn lead(&self, port: &str, machine: Ipv4Addr, relay: Option<&Line>) -> Result<()> {
-        let (pins, known) = (self.pins(), self.known().unwrap_or_default());
-        let _ = std::fs::remove_dir_all(&pins);
-        std::fs::create_dir(&pins).with_context(|| format!("cannot make {}", pins.display()))?;
+        let pins = self.pins();
+        // The kernel's own file system for this takes no dots in a name.
+        let beside = |name: &str| PathBuf::from(PINS).join(format!("{}-{name}", self.device()));
+        let (making, before) = (beside("making"), beside("before"));
+        for left in [&making, &before] {
+            let _ = std::fs::remove_dir_all(left);
+        }
+        std::fs::create_dir(&making).with_context(|| format!("cannot make {}", making.display()))?;
         let mut programs = Ebpf::load(PROGRAMS).context("the kernel does not take the packet programs")?;
         let here = Here { front: number_of(&self.tunnel())?, port: number_of(port)?, address: machine.octets(), after: 0 };
         Array::<_, Here>::try_from(programs.map_mut("served").context("no map called served")?)?.set(0, here, 0)?;
-        programs.map("fronted").context("no map called fronted")?.pin(pins.join("fronted"))?;
-        self.learns(&known)?;
-        hung(&mut programs, "served_out", port, TcAttachType::Ingress, &pins.join("served_out"))?;
-        hung(&mut programs, "served_in", port, TcAttachType::Egress, &pins.join("served_in"))?;
-        if let Some(line) = relay {
-            hung(&mut programs, "served_line", &line.relay(), TcAttachType::Ingress, &pins.join("relayed"))?;
+        for map in ["fronted", "others", "served"] {
+            programs.map(map).with_context(|| format!("no map called {map}"))?.pin(making.join(map))?;
         }
-        hung(&mut programs, "served_line", &self.tunnel(), TcAttachType::Ingress, &pins.join("served_line"))?;
-        // Last, so that one that ferry was killed over is led anew.
-        programs.map("served").context("no map called served")?.pin(pins.join("served"))?;
+        // What the ones before know, and once more what they have learned until these are in their places.
+        let brought = || ["fronted", "others"].iter().try_for_each(|map| notes(&making, map, &lately(&pins, map).unwrap_or_default()));
+        brought()?;
+        hung(&mut programs, "served_out", port, TcAttachType::Ingress, &making.join("served_out"))?;
+        hung(&mut programs, "served_in", port, TcAttachType::Egress, &making.join("served_in"))?;
+        if let Some(line) = relay {
+            hung(&mut programs, "served_line", &line.relay(), TcAttachType::Ingress, &making.join("relayed"))?;
+        }
+        hung(&mut programs, "served_line", &self.tunnel(), TcAttachType::Ingress, &making.join("served_line"))?;
+        brought()?;
+        if pins.exists() {
+            std::fs::rename(&pins, &before)?;
+        }
+        std::fs::rename(&making, &pins)?;
+        let _ = std::fs::remove_dir_all(&before);
         Ok(())
     }
 
@@ -304,29 +341,31 @@ impl Served {
         Ok(map.set(0, Here { after, ..here }, 0)?)
     }
 
-    fn fronted(&self) -> Result<HashMap<MapData, [u8; 12], u64>> {
-        pinned(&self.pins(), "fronted", Map::LruHashMap, |map| Ok(map.try_into()?))
-    }
-
     /// The connections that came by the front, each as the programs know it.
     ///
     /// # Errors
     ///
     /// When there is no way here.
     pub fn known(&self) -> Result<Vec<[u8; 12]>> {
-        let now = since_the_start()?.saturating_sub(QUIET).as_nanos();
-        Ok(self.fronted()?.iter().flatten().filter(|(_, used)| u128::from(*used) >= now).map(|(flow, _)| flow).collect())
+        lately(&self.pins(), "fronted")
     }
 
-    /// Has them known here too: at the new server of a machine that brings them along.
+    /// The TCP connections that did not come by it, and so need this very server. Some may have ended.
+    ///
+    /// # Errors
+    ///
+    /// When there is no way here.
+    pub fn others(&self) -> Result<Vec<[u8; 12]>> {
+        lately(&self.pins(), "others")
+    }
+
+    /// Has connections known here as having come by the front: at the new server of a machine that brings them along.
     ///
     /// # Errors
     ///
     /// When there is no way here.
     pub fn learns(&self, flows: &[[u8; 12]]) -> Result<()> {
-        let now = u64::try_from(since_the_start()?.as_nanos())?;
-        let mut map = self.fronted()?;
-        flows.iter().try_for_each(|flow| Ok(map.insert(flow, now, 0)?))
+        notes(&self.pins(), "fronted", flows)
     }
 
     pub fn take_away(&self) {

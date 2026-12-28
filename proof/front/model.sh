@@ -33,6 +33,8 @@ say O line old $K4 $P5 5000 10.4.0.2:5001; say N line new $K5 $P4 5001 -; say F 
 say N serves $K3 $P1 10.2.0.2:7700 6; say O way tap
 # The lines are open before anything is held still, as ferry has them.
 until x O ping -c 1 -W .3 169.254.4.6 > /dev/null && x N ping -c 1 -W .3 169.254.101.25 > /dev/null; do sleep .2; done
+# 10.1.0.2 with its ports 20001 and 7000: one that says nothing any more, and that came to this server itself.
+say O others; grep -q '0a0100021b584e21' <<< "$(tail -1 /tmp/saidO)" && echo "a silent neighbour is known"
 kill -STOP $serves $answers; say O gather; say O forward; say O after yes; say O known; flows=$(tail -1 /tmp/saidO | cut -d' ' -f2-)
 ip -n O link set dev tap down; ip -n O link set dev tap netns N name tapN
 # The port the machine leaves behind: the old monitor still holds it.

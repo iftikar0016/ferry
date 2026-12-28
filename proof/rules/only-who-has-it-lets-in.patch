@@ -13,3 +13,24 @@ Noticed by: programs
                      return no("the machine is on another server");
                  }
                  // Asked twice, after an answer that was lost, or for another server, after a move that came to nothing.
+@@ -187,8 +187,19 @@
+     }
+ 
+     pub fn said(&self) -> Vec<String> {
++        let servers = ferry_way::Front(self.number).servers();
++        let server = |at: u16| {
++            let seated = self.seats.iter().find(|seated| seated.seat == at)?;
++            servers.get(&seated.server).map(ToString::to_string)
++        };
+         let one = |one: &Machine| match one.at {
+-            Some(at) => format!("{} ({}) at ports {}, on its server number {at}, its place number {}", one.name, one.address, listed(&one.doors), one.turn),
++            Some(at) => format!(
++                "{} ({}) at ports {}, on the server at {}",
++                one.name,
++                one.address,
++                listed(&one.doors),
++                server(at).unwrap_or_else(|| "an address that is not known yet".to_owned())
++            ),
+             None => format!("a place that no machine has taken yet, by the invitation with the number {:08x}", one.number),
+         };
+         self.machines.iter().map(one).collect()

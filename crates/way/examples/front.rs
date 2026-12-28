@@ -48,6 +48,7 @@ fn main() -> anyhow::Result<()> {
             "lead" => served.lead(words[1], behind.machine, words.get(2).map(|_| &line))?,
             "after" => served.after((words[1] == "yes").then_some(&line))?,
             "known" => answer = served.known()?.iter().map(|flow| hex(flow)).collect::<Vec<_>>().join(" "),
+            "others" => answer = served.others()?.iter().map(|flow| hex(flow)).collect::<Vec<_>>().join(" "),
             "learn" => {
                 let flow = |text: &&str| std::array::from_fn(|at| u8::from_str_radix(&text[2 * at..2 * at + 2], 16).expect("a flow in hex"));
                 served.learns(&words[1..].iter().map(flow).collect::<Vec<_>>())?;
