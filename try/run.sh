@@ -7,8 +7,8 @@
 #
 # For a computer that is thrown away afterwards. BEGAN is when all of it began, in seconds; MINUTES how long it may take.
 set -uo pipefail; cd "$(dirname "$0")/.." || exit 1
-virtax=0.1.24 vx=05fdf7aad30fafabc3bdc99225cc499ef70ccabeae3902bc1d45b9889ad51610
-ferry=${FERRY_FROM:-https://github.com/iftikar0016/ferry/releases/download/v0.5.1}
+virtax=0.1.25 vx=b4ef6de687b9ef43fd5be8166d1b77f4efc59cdcb96f19af5be98f923cb58b11
+ferry=${FERRY_FROM:-https://github.com/iftikar0016/ferry/releases/download/v0.5.2}
 tunnel=2026.12.2 cloudflared=758796d8fdea3c095a6899865e50a7a80b99d12d63a6e0e881ac14dcb1da51c2
 clients=8 at=/tmp/try; mkdir -p "$at"; ends=$((${BEGAN:-$(date +%s)} + ${MINUTES:-20} * 60))
 id() { jq -r .id; }

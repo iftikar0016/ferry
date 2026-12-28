@@ -2,6 +2,7 @@
 //
 //   node visit.mjs BROWSER LINK SECONDS HOW [FOLDER]
 //
+// READS names a file in the machine that is read there first, and its SHA-256 is said.
 // HOW is `home` (the page's button), `called` (somebody at the server calls it; this only waits), `close` (the browser is
 // closed), or `reload`; `off` and `anew` have the machine switch itself off or restart, after it has written a row to its
 // database, and `stands` has the browser stand still for three seconds before it sends the machine home. It says what the page measured, as JSON; pictures go into FOLDER.
@@ -23,6 +24,12 @@ try {
   if (clock.how !== 0) { await run("visit.look()"); await wait(1000); said.looks = await run("return visit.notes.slice(-8)"); }
   said.clock = clock.how === 0 ? +(parseFloat(clock.text) - clock.now).toFixed(3) : clock;
   if (folder) await picture(`${folder}/runs.png`);
+  // A file that the machine has not read before: all of it comes from the server's disk, over the line.
+  if (process.env.READS) {
+    const from = Date.now(), read = await later(`visit.output(["sha256sum", ${JSON.stringify(process.env.READS)}]).then(done)`);
+    Object.assign(said, { read: read.text?.split(" ")[0], reading: (Date.now() - from) / 1000 });
+    await until("the machine still in the tab", `if (visit.state === "over") throw new Error(visit.why + " " + visit.where); return visit.state === "runs"`, 5);
+  }
   // Who in there keeps the processor busy.
   const busy = clock.how === 0 ? await asks(["sh", "-c", 'one() { for p in /proc/[0-9]*; do echo "$(cut -d" " -f14,15 $p/stat 2>/dev/null | tr " " "+" | sed "s/^$/0/") ${p#/proc/} $(cut -d" " -f2 $p/stat 2>/dev/null) $(tr "\\0" " " < $p/cmdline 2>/dev/null | cut -c1-50)"; done; }; one > /tmp/a; sleep 2; one > /tmp/b; awk \'{ split($1, n, "+"); t = n[1] + n[2]; if (NR == FNR) was[$2] = t; else if (t - was[$2] > 4) print t - was[$2], $2, $3, $4, $5, $6 }\' /tmp/a /tmp/b | sort -rn | head -8']) : null;
   said.busy = busy?.text?.trim().split("\n");

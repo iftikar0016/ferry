@@ -25,9 +25,10 @@ try {
   said.inside = +/connected_clients:(\d+)/.exec(clients.text ?? "")?.[1];
   must("the Redis in the tab has the clients outside connected to it", said.inside >= there.clients);
   for (const end = Date.now() + seconds * 1000; Date.now() < end; await wait(5000)) { const now = await numbers(); console.log("     ", JSON.stringify(now)); }
+  // Between the two questions the clients write on, and each has one write under way that it has not been told of.
   const count = await asks(["sh", "-c", "redis-cli --raw mget $(redis-cli --raw keys 'try:client:*')"]), late = await numbers();
   const inside = (count.text ?? "").trim().split("\n").reduce((sum, n) => sum + +n, 0);
-  must(`its own count, ${inside}, is what the clients were told, ${late.writes}`, inside > there.writes && inside <= late.writes && late.writes - inside < 200);
+  must(`its own count, ${inside}, is what the clients were told, ${late.writes}`, inside > there.writes && Math.abs(late.writes - inside) < 200);
   said.inTab = late.writes - there.writes;
   said.page = await run(`return document.getElementById("clients-now").textContent + " " + [...document.querySelectorAll("#clients dl div")].map((one) => one.textContent).join(" | ")`);
   if (folder) await picture(`${folder}/2-runs.png`);
