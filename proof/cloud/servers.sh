@@ -54,7 +54,8 @@ up() {
   local me name zone type disk size kind n=0 more; me=$(dig +short -4 TXT o-o.myaddr.l.google.com @ns1.google.com | tr -d '"'); [[ $me =~ ^[0-9.]+$ ]] || { echo "no address of this computer's: $me"; exit 1; }
   plan; rm -f "$OUT"/{key,key.pub,known,addresses,began,ended}; ssh-keygen -q -t ed25519 -N '' -C ferry -f "$key"; date +%s > "$OUT/began"
   # From here on whatever goes wrong takes everything down again.
-  trap 'echo "that did not work: all of it is deleted again"; down; exit 1' ERR INT TERM; set -eE
+  # One that is still being made is waited for first, or it would be there after the rest is gone.
+  trap 'trap - ERR INT TERM; set +eE; echo "that did not work: all of it is deleted again"; wait; down; exit 1' ERR INT TERM; set -eE
   g networks create $NET --subnet-mode=custom > /dev/null 2>&1
   for zone in $(awk '{ sub(/-[a-z]$/, "", $2); print $2 }' <<< "$SERVERS" | sort -u); do n=$((n + 1)); g networks subnets create "ferry-test-$zone" --network=$NET --region="$zone" --range=10.20.$n.0/24 > /dev/null 2>&1; done
   g firewall-rules create ferry-test-ssh --network=$NET --allow=tcp:22 --source-ranges="$me/32" > /dev/null 2>&1
