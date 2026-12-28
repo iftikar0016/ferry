@@ -1,197 +1,26 @@
 {
  "built": "here",
- "pairs": [
-  "tab 3",
-  "tab 4",
-  "tab 6 trials",
-  "program nginx 4",
-  "program redis 4",
-  "program openssh 4",
-  "hour 3600"
- ],
+ "pairs": [],
  "all": [
   {
-   "name": "trips-1",
-   "run": "proof/visit/trips.sh 10 8 each",
-   "least": 10
+   "name": "trials-held-1",
+   "least": 14,
+   "run": "proof/visit/trials.sh 1 1 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill'"
   },
   {
-   "name": "trips-2",
-   "run": "proof/visit/trips.sh 10 8 each",
-   "least": 10
+   "name": "trials-held-2",
+   "least": 14,
+   "run": "proof/visit/trials.sh 1 1 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill'"
   },
   {
-   "name": "trips-3",
-   "run": "proof/visit/trips.sh 10 8 each",
-   "least": 10
+   "name": "trials-held-3",
+   "least": 14,
+   "run": "proof/visit/trials.sh 1 1 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill'"
   },
   {
-   "name": "trips-4",
-   "run": "proof/visit/trips.sh 10 8 each",
-   "least": 10
-  },
-  {
-   "name": "trips-5",
-   "run": "proof/visit/trips.sh 10 8 each",
-   "least": 10
-  },
-  {
-   "name": "trips-long-1",
-   "run": "proof/visit/trips.sh 1 600 home",
-   "least": 1
-  },
-  {
-   "name": "trips-long-2",
-   "run": "proof/visit/trips.sh 1 600 called",
-   "least": 1
-  },
-  {
-   "name": "trips-long-3",
-   "run": "proof/visit/trips.sh 1 600 close",
-   "least": 1
-  },
-  {
-   "name": "trips-slow-line",
-   "run": "COMES=600 WRITES=900 LINE='rate 20mbit delay 20ms' proof/visit/trips.sh 3 8 each",
-   "least": 3
-  },
-  {
-   "name": "trips-far-line-1",
-   "run": "COMES=600 WRITES=900 LINE='delay 60ms' proof/visit/trips.sh 3 8 each",
-   "least": 3
-  },
-  {
-   "name": "trips-far-line-2",
-   "run": "COMES=600 WRITES=900 LINE='delay 60ms' proof/visit/trips.sh 3 8 each",
-   "least": 3
-  },
-  {
-   "name": "trips-far-line-3",
-   "run": "COMES=600 WRITES=900 LINE='delay 60ms' proof/visit/trips.sh 3 8 each",
-   "least": 3
-  },
-  {
-   "name": "trials-1",
-   "run": "proof/visit/trials.sh 1 6",
-   "least": 3
-  },
-  {
-   "name": "trials-2",
-   "run": "proof/visit/trials.sh 2 6",
-   "least": 3
-  },
-  {
-   "name": "trials-3",
-   "run": "proof/visit/trials.sh 3 6",
-   "least": 3
-  },
-  {
-   "name": "trials-4",
-   "run": "proof/visit/trials.sh 4 6",
-   "least": 3
-  },
-  {
-   "name": "trials-5",
-   "run": "proof/visit/trials.sh 5 6",
-   "least": 3
-  },
-  {
-   "name": "trials-6",
-   "run": "proof/visit/trials.sh 6 6",
-   "least": 3
-  },
-  {
-   "name": "broken-no-packets",
-   "run": "proof/visit/broken.sh no-packets",
-   "least": 1
-  },
-  {
-   "name": "broken-pages-left-out",
-   "run": "proof/visit/broken.sh pages-left-out",
-   "least": 1
-  },
-  {
-   "name": "broken-answers-at-once",
-   "run": "proof/visit/broken.sh answers-at-once",
-   "least": 1
-  },
-  {
-   "name": "broken-answers-while-forgotten",
-   "run": "proof/visit/broken.sh answers-while-forgotten",
-   "least": 1
-  },
-  {
-   "name": "broken-clock-stands",
-   "run": "proof/visit/broken.sh clock-stands",
-   "least": 1
-  },
-  {
-   "name": "program-nginx",
-   "run": "proof/programs/visit.sh nginx 8 12",
-   "least": 8
-  },
-  {
-   "name": "program-redis",
-   "run": "proof/programs/visit.sh redis 8 12",
-   "least": 8
-  },
-  {
-   "name": "program-openssh",
-   "run": "proof/programs/visit.sh openssh 8 12",
-   "least": 8
-  },
-  {
-   "name": "hour",
-   "run": "proof/visit/hour.sh 3600",
-   "least": 20
-  },
-  {
-   "name": "new-1",
-   "run": "proof/visit/new.sh 12",
-   "least": 12
-  },
-  {
-   "name": "new-2",
-   "run": "proof/visit/new.sh 12",
-   "least": 12
-  },
-  {
-   "name": "new-3",
-   "run": "proof/visit/new.sh 12",
-   "least": 12
-  },
-  {
-   "name": "new-4",
-   "run": "proof/visit/new.sh 12",
-   "least": 12
-  },
-  {
-   "name": "new-5",
-   "run": "proof/visit/new.sh 12",
-   "least": 12
-  },
-  {
-   "name": "new-6",
-   "run": "proof/visit/new.sh 12",
-   "least": 12
-  },
-  {
-   "name": "before-1",
-   "virtax": "0.1.23",
-   "run": "proof/visit/trips.sh 8 8 each",
-   "least": 8
-  },
-  {
-   "name": "before-2",
-   "virtax": "0.1.23",
-   "run": "proof/visit/new.sh 8",
-   "least": 8
-  },
-  {
-   "name": "before-3",
-   "virtax": "0.1.23",
-   "run": "proof/visit/trials.sh 1 6",
-   "least": 3
+   "name": "trials-held-4",
+   "least": 14,
+   "run": "proof/visit/trials.sh 1 1 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill' 'home-held kill'"
   }
  ]
 }

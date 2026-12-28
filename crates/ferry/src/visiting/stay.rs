@@ -976,6 +976,16 @@ impl Place {
                 }
             }
         }
+        for (number, disk) in self.disks.iter_mut().enumerate().filter(|_| disturbed) {
+            let (mut is, mut holds) = (vec![0; MANY as usize], vec![0; MANY as usize]);
+            for at in (0..disk.size()).step_by(MANY as usize) {
+                let some = (disk.size() - at).min(MANY) as usize;
+                shadow.read_disk(number, at, &mut holds[..some])?;
+                disk.read(at, &mut is[..some])?;
+                ensure!(holds[..some] == is[..some], "PROOF: the disk differs near {at}");
+            }
+            say::step(&format!("PROOF: all {} bytes are as they have to be", disk.size()));
+        }
         Ok(())
     }
 

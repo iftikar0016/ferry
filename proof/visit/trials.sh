@@ -45,4 +45,4 @@ for ((t = part - 1; t < ${#trials[@]}; t += of)); do
   [ $good = 0 ] && word=OK || { word=WRONG; fails=$((fails + 1)); }; echo "$word | $(cut -c1-40 <<< "$trial") | $(sed -n 's/^  the last, //p' /tmp/now) | $(tail -1 /tmp/db)${why:+ | $why}"
   [ $word = OK ] || { sudo journalctl -u 'ferry-visit-*' --since '-90s' --no-pager -o cat | tail -50 | sed 's/^/  said: /'; echo "  tab: $(tail -1 /tmp/tab)"; worker; }
 done
-echo "TRIALS done, $fails wrong"; [ $fails = 0 ]
+sudo journalctl -u "ferry-visit-*" --no-pager -o cat | grep PROOF | sort | uniq -c; echo "TRIALS done, $fails wrong"; [ $fails = 0 ]
