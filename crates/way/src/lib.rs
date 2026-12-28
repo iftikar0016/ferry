@@ -39,6 +39,9 @@ const BOTH_ENDED: u64 = 3;
 const WORLD_RESET: u64 = 4;
 /// For how long something counts as going on that has no connection, such as UDP.
 const NO_CONNECTION: Duration = Duration::from_secs(180);
+/// Ports of others at which a machine only asks something, over UDP: names and the time. What is not answered is asked again, from
+/// wherever the machine is, so none of it needs the old place.
+const ASKED: [u16; 2] = [53, 123];
 /// How long [`Line::knocks`] may not ask about the same connection again. Linux keeps one that has ended for 60 seconds more, and
 /// its timers for that are coarse: measured were 62 to 64.
 pub const ASK_AGAIN: Duration = Duration::from_secs(75);
@@ -421,7 +424,7 @@ impl Line {
         for (Flow(flow), last) in self.flows()?.iter().flatten() {
             let quiet = now.saturating_sub(Duration::from_nanos(last.used));
             let one = Through::of(&flow, quiet);
-            if if one.protocol == TCP { last.ended & BOTH_ENDED != BOTH_ENDED } else { quiet < NO_CONNECTION } {
+            if one.goes_on(last.ended) {
                 all.push(one);
             }
         }
@@ -475,6 +478,13 @@ pub struct Through {
 }
 
 impl Through {
+    fn goes_on(&self, ended: u64) -> bool {
+        match self.protocol {
+            TCP => ended & BOTH_ENDED != BOTH_ENDED,
+            _ => self.quiet < NO_CONNECTION && !ASKED.contains(&self.far_port),
+        }
+    }
+
     fn of(flow: &[u8; 12], quiet: Duration) -> Self {
         let port = |at: usize| u16::from_be_bytes([flow[at], flow[at + 1]]);
         Self { far: Ipv4Addr::new(flow[0], flow[1], flow[2], flow[3]), near_port: port(4), far_port: port(6), protocol: flow[8], quiet }
@@ -515,6 +525,12 @@ mod tests {
     fn what_goes_through_is_read_as_the_programs_note_it() {
         let one = Through::of(&[198, 51, 100, 2, 0x15, 0x38, 0xc9, 0x3a, 6, 0, 0, 0], Duration::from_secs(3));
         assert_eq!(one.to_string(), "198.51.100.2:51514 with its port 5432");
+        // A connection goes on until both have ended it, however long it says nothing; a reset by anybody ends nothing.
+        let long_silent = Through { quiet: QUIET * 3, ..one };
+        assert!(long_silent.goes_on(0) && long_silent.goes_on(1) && long_silent.goes_on(WORLD_RESET) && !one.goes_on(BOTH_ENDED));
+        // Over UDP what is used goes on, but not a question for a name.
+        let udp = |far_port, quiet| Through { protocol: UDP, far_port, quiet: Duration::from_secs(quiet), ..one };
+        assert!(udp(443, 20).goes_on(0) && !udp(443, 200).goes_on(0) && !udp(53, 1).goes_on(0));
     }
 
     #[test]

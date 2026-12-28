@@ -396,8 +396,9 @@ pub fn is_silent(number: u32) -> Result<()> {
 pub fn stands(number: u32) -> Result<()> {
     let Some(mut stand) = Stand::read()?.filter(|stand| stand.number == number) else {
         ferry_way::Front(number).take_away();
-        forgotten(UNIT);
+        // Whoever waits for the end of it waits for the last of these.
         forgotten(SILENT);
+        forgotten(UNIT);
         return Ok(());
     };
     let front = ferry_way::Front(number);
