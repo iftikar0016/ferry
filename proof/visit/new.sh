@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The first visit of a machine that was only just made, over and over: a new one with Postgres each time, clients that write to it, a
-# few seconds in a tab, and home. In virtual servers three layers deep such machines were sometimes damaged (README.md, power cuts).
+# few seconds in a tab, and home. In virtual servers three layers deep such machines were sometimes damaged (MEASURED.md, power cuts).
 #   new.sh TIMES
 set -uo pipefail; cd "$(dirname "$0")"; . ./one.sh; fails=0; export FERRY_STEPS=1; ways=(home called close reload); echo "here:$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2), virtax $(vx version)"
 boot() { timeout 20 vx machine exec "$machine" -- cat /proc/sys/kernel/random/boot_id < /dev/null 2> /dev/null; }; crashes() { timeout 20 vx machine exec "$machine" -- sh -c 'dmesg | grep -cE "segfault|general protection|invalid opcode|BUG|Oops"; grep -c "terminated by signal" /var/log/pg.log' < /dev/null 2> /dev/null | paste -sd+ - | bc; }

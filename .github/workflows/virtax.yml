@@ -1,4 +1,4 @@
-# Shows what we found in virtax, on computers that have nothing of ours: README, "What we found in virtax".
+# Shows what we found in virtax, on computers that have nothing of ours: INSIDE.md, "What we found in virtax".
 name: virtax
 on:
   workflow_dispatch:

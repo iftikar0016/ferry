@@ -1,9 +1,9 @@
-# A fresh computer with virtax and a machine called shop. Then someone follows the README that is public, word for word.
+# A fresh computer with virtax and a machine called shop. Then someone follows the public GUIDE.md, word for word.
 name: stranger
 on:
   workflow_dispatch:
     inputs:
-      readme: { description: Address of the README, default: 'https://raw.githubusercontent.com/iftikar0016/ferry/main/README.md', type: string }
+      readme: { description: Address of the guide, default: 'https://raw.githubusercontent.com/iftikar0016/ferry/main/GUIDE.md', type: string }
       virtax: { description: Version of virtax, default: latest, type: string }
 permissions: { contents: read }
 jobs:

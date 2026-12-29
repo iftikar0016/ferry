@@ -1,5 +1,5 @@
 # One click: a live server on a computer of GitHub's comes into your own browser tab, while clients outside stay connected to it,
-# and goes home again. Fork the repository, start this, and open the link that the job `your link` shows. README, "Try a visit".
+# and goes home again. Fork the repository, start this, and open the link that the job `your link` shows. README, "Try a live visit".
 # It ends by itself after about 20 minutes. Nothing is kept, and nothing of yours is needed.
 name: try
 on: workflow_dispatch
