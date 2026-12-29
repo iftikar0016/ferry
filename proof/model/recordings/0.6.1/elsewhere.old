@@ -1,0 +1,218 @@
+ferry-visit-c1443ae1.service	Starting ferry-visit-c1443ae1.service - ferry visit c1443ae1...
+ferry-visit-c1443ae1.service	Started ferry-visit-c1443ae1.service - ferry visit c1443ae1.
+ferry-visit-c1443ae1.service	A tab is there, and away1 is copied to it while it runs
+ferry-visit-c1443ae1.service	  0.000 s  its disks are copied
+ferry-visit-c1443ae1.service	  5.704 s  round 2 took 0.055 s
+ferry-visit-c1443ae1.service	away1 is held still for its last changes, 15.2 s after the tab came
+ferry-visit-c1443ae1.service	away1 is the tab's
+ferry-visit-c1443ae1.service	  5.740 s  the tab has all of it
+ferry-visit-c1443ae1.service	away1 runs in the tab, and was held still for 0.05 s
+ferry-visit-c1443ae1.service	trial: else-offered kill
+ferry-visit-c1443ae1.service	ferry-visit-c1443ae1.service: Main process exited, code=killed, status=9/KILL
+ferry-visit-c1443ae1.service	ferry-visit-c1443ae1.service: Failed with result 'signal'.
+ferry-visit-c1443ae1.service	ferry-visit-c1443ae1.service: Consumed 9.966s CPU time over 28.478s wall clock time, 1.2G memory peak.
+ferry-visit-c1443ae1.service	ferry-visit-c1443ae1.service: Scheduled restart job, restart counter is at 1.
+ferry-visit-c1443ae1.service	Starting ferry-visit-c1443ae1.service - ferry visit c1443ae1...
+ferry-visit-c1443ae1.service	Started ferry-visit-c1443ae1.service - ferry visit c1443ae1.
+ferry-visit-c1443ae1.service	away1 did not go there: ferry was ended here
+ferry-move-9833d070.service	Starting ferry-move-9833d070.service - ferry move 9833d070...
+ferry-move-9833d070.service	Started ferry-move-9833d070.service - ferry move 9833d070.
+ferry-visit-c1443ae1.service	away1 comes home from the last thing its tab told: ferry was ended here
+ferry-visit-c1443ae1.service	  0.000 s  virtax knows 12 entries of its connections
+ferry-visit-c1443ae1.service	  0.249 s  the old one is stopped
+ferry-visit-c1443ae1.service	  0.321 s  ferry has its place
+ferry-visit-c1443ae1.service	  0.414 s  virtax was told 12 entries again
+ferry-visit-c1443ae1.service	  0.425 s  its port leads to the tab again
+ferry-move-9833d070.service	ferry-move-9833d070.service: Deactivated successfully.
+ferry-visit-c1443ae1.service	  0.811 s  its place is filled
+ferry-visit-c1443ae1.service	  0.843 s  its disks are safe
+ferry-visit-c1443ae1.service	  0.918 s  virtax has it
+ferry-visit-c1443ae1.service	away1 is home, held still
+ferry-visit-c1443ae1.service	away1 runs here again, and was held still for 0.97 s on its way home
+ferry-visit-c1443ae1.service	ferry-visit-c1443ae1.service: Deactivated successfully.
+ferry-visit-3cdd1218.service	Starting ferry-visit-3cdd1218.service - ferry visit 3cdd1218...
+ferry-visit-3cdd1218.service	Started ferry-visit-3cdd1218.service - ferry visit 3cdd1218.
+ferry-visit-3cdd1218.service	A tab is there, and away2 is copied to it while it runs
+ferry-visit-3cdd1218.service	  0.000 s  its disks are copied
+ferry-visit-3cdd1218.service	  5.125 s  round 2 took 0.040 s
+ferry-visit-3cdd1218.service	away2 is held still for its last changes, 14.3 s after the tab came
+ferry-visit-3cdd1218.service	away2 is the tab's
+ferry-visit-3cdd1218.service	  5.163 s  the tab has all of it
+ferry-visit-3cdd1218.service	away2 runs in the tab, and was held still for 0.05 s
+ferry-visit-3cdd1218.service	away2 is sent to the new server while it runs in the tab
+ferry-visit-3cdd1218.service	 21.984 s  round 1 took 0.216 s
+ferry-visit-3cdd1218.service	 22.094 s  round 2 took 0.110 s
+ferry-visit-3cdd1218.service	away2 is held still for its last changes
+ferry-visit-3cdd1218.service	trial: else-last kill
+ferry-visit-3cdd1218.service	ferry-visit-3cdd1218.service: Main process exited, code=killed, status=9/KILL
+ferry-visit-3cdd1218.service	ferry-visit-3cdd1218.service: Failed with result 'signal'.
+ferry-visit-3cdd1218.service	ferry-visit-3cdd1218.service: Consumed 24.703s CPU time over 32.157s wall clock time, 8.4G memory peak.
+ferry-visit-3cdd1218.service	ferry-visit-3cdd1218.service: Scheduled restart job, restart counter is at 1.
+ferry-visit-3cdd1218.service	Starting ferry-visit-3cdd1218.service - ferry visit 3cdd1218...
+ferry-visit-3cdd1218.service	Started ferry-visit-3cdd1218.service - ferry visit 3cdd1218.
+ferry-visit-3cdd1218.service	away2 did not go there: ferry was ended here
+ferry-move-afb97de5.service	Starting ferry-move-afb97de5.service - ferry move afb97de5...
+ferry-move-afb97de5.service	Started ferry-move-afb97de5.service - ferry move afb97de5.
+ferry-visit-3cdd1218.service	away2 comes home from the last thing its tab told: ferry was ended here
+ferry-visit-3cdd1218.service	  0.000 s  virtax knows 12 entries of its connections
+ferry-visit-3cdd1218.service	  0.256 s  the old one is stopped
+ferry-visit-3cdd1218.service	  0.338 s  ferry has its place
+ferry-visit-3cdd1218.service	  0.464 s  virtax was told 12 entries again
+ferry-visit-3cdd1218.service	  0.473 s  its port leads to the tab again
+ferry-move-afb97de5.service	ferry-move-afb97de5.service: Deactivated successfully.
+ferry-visit-3cdd1218.service	  0.950 s  its place is filled
+ferry-visit-3cdd1218.service	  1.016 s  its disks are safe
+ferry-visit-3cdd1218.service	  1.097 s  virtax has it
+ferry-visit-3cdd1218.service	away2 is home, held still
+ferry-visit-3cdd1218.service	away2 runs here again, and was held still for 1.15 s on its way home
+ferry-visit-3cdd1218.service	ferry-visit-3cdd1218.service: Deactivated successfully.
+ferry-visit-4a141286.service	Starting ferry-visit-4a141286.service - ferry visit 4a141286...
+ferry-visit-4a141286.service	Started ferry-visit-4a141286.service - ferry visit 4a141286.
+ferry-visit-4a141286.service	A tab is there, and away3 is copied to it while it runs
+ferry-visit-4a141286.service	  0.000 s  its disks are copied
+ferry-visit-4a141286.service	  4.724 s  round 2 took 0.046 s
+ferry-visit-4a141286.service	away3 is held still for its last changes, 14.2 s after the tab came
+ferry-visit-4a141286.service	away3 is the tab's
+ferry-visit-4a141286.service	  4.769 s  the tab has all of it
+ferry-visit-4a141286.service	away3 runs in the tab, and was held still for 0.06 s
+ferry-visit-4a141286.service	away3 is sent to the new server while it runs in the tab
+ferry-visit-4a141286.service	 21.161 s  round 1 took 0.252 s
+ferry-visit-4a141286.service	 21.263 s  round 2 took 0.102 s
+ferry-visit-4a141286.service	away3 is held still for its last changes
+ferry-visit-4a141286.service	trial: else-ready kill
+ferry-visit-4a141286.service	ferry-visit-4a141286.service: Main process exited, code=killed, status=9/KILL
+ferry-visit-4a141286.service	ferry-visit-4a141286.service: Failed with result 'signal'.
+ferry-visit-4a141286.service	ferry-visit-4a141286.service: Consumed 24.279s CPU time over 31.705s wall clock time, 8.8G memory peak.
+ferry-visit-4a141286.service	ferry-visit-4a141286.service: Scheduled restart job, restart counter is at 1.
+ferry-visit-4a141286.service	Starting ferry-visit-4a141286.service - ferry visit 4a141286...
+ferry-visit-4a141286.service	Started ferry-visit-4a141286.service - ferry visit 4a141286.
+ferry-visit-4a141286.service	away3 did not go there: ferry was ended here
+ferry-move-83c1cb2e.service	Starting ferry-move-83c1cb2e.service - ferry move 83c1cb2e...
+ferry-move-83c1cb2e.service	Started ferry-move-83c1cb2e.service - ferry move 83c1cb2e.
+ferry-visit-4a141286.service	away3 comes home from the last thing its tab told: ferry was ended here
+ferry-visit-4a141286.service	  0.000 s  virtax knows 12 entries of its connections
+ferry-visit-4a141286.service	  0.210 s  the old one is stopped
+ferry-visit-4a141286.service	  0.275 s  ferry has its place
+ferry-visit-4a141286.service	  0.387 s  virtax was told 12 entries again
+ferry-visit-4a141286.service	  0.397 s  its port leads to the tab again
+ferry-move-83c1cb2e.service	ferry-move-83c1cb2e.service: Deactivated successfully.
+ferry-visit-4a141286.service	  0.801 s  its place is filled
+ferry-visit-4a141286.service	  0.850 s  its disks are safe
+ferry-visit-4a141286.service	  0.924 s  virtax has it
+ferry-visit-4a141286.service	away3 is home, held still
+ferry-visit-4a141286.service	away3 runs here again, and was held still for 1.01 s on its way home
+ferry-visit-4a141286.service	ferry-visit-4a141286.service: Deactivated successfully.
+ferry-visit-22604894.service	Starting ferry-visit-22604894.service - ferry visit 22604894...
+ferry-visit-22604894.service	Started ferry-visit-22604894.service - ferry visit 22604894.
+ferry-visit-22604894.service	A tab is there, and away4 is copied to it while it runs
+ferry-visit-22604894.service	  0.000 s  its disks are copied
+ferry-visit-22604894.service	  5.450 s  round 2 took 0.045 s
+ferry-visit-22604894.service	away4 is held still for its last changes, 15.5 s after the tab came
+ferry-visit-22604894.service	away4 is the tab's
+ferry-visit-22604894.service	  5.487 s  the tab has all of it
+ferry-visit-22604894.service	away4 runs in the tab, and was held still for 0.04 s
+ferry-visit-22604894.service	away4 is sent to the new server while it runs in the tab
+ferry-visit-22604894.service	 23.625 s  round 1 took 0.249 s
+ferry-visit-22604894.service	 23.728 s  round 2 took 0.103 s
+ferry-visit-22604894.service	away4 is held still for its last changes
+ferry-visit-22604894.service	away4 is given to the new server
+ferry-visit-22604894.service	trial: else-gone kill
+ferry-visit-22604894.service	ferry-visit-22604894.service: Main process exited, code=killed, status=9/KILL
+ferry-visit-22604894.service	ferry-visit-22604894.service: Failed with result 'signal'.
+ferry-visit-22604894.service	ferry-visit-22604894.service: Consumed 24.307s CPU time over 34.688s wall clock time, 7.8G memory peak.
+ferry-visit-22604894.service	ferry-visit-22604894.service: Scheduled restart job, restart counter is at 1.
+ferry-visit-22604894.service	Starting ferry-visit-22604894.service - ferry visit 22604894...
+ferry-visit-22604894.service	Started ferry-visit-22604894.service - ferry visit 22604894.
+ferry-visit-22604894.service	away4 runs on the new server. This server sends on what still comes for it here, and has to stay on until its old connections end
+ferry-move-67055d28.service	Starting ferry-move-67055d28.service - ferry move 67055d28...
+ferry-move-67055d28.service	Started ferry-move-67055d28.service - ferry move 67055d28.
+ferry-visit-22604894.service	away4 went from the tab to another cluster: see `ferry moves`
+ferry-visit-22604894.service	ferry-visit-22604894.service: Deactivated successfully.
+ferry-move-67055d28.service	Nothing of away4 goes through this server any more, and as far as away4 goes it can be switched off now. What away4 left here is stopped, an old copy; to remove it say `vx machine remove mch_a5bd0796e6a99c54f873`
+ferry-move-67055d28.service	ferry-move-67055d28.service: Deactivated successfully.
+ferry-visit-2773bae5.service	Starting ferry-visit-2773bae5.service - ferry visit 2773bae5...
+ferry-visit-2773bae5.service	Started ferry-visit-2773bae5.service - ferry visit 2773bae5.
+ferry-visit-2773bae5.service	A tab is there, and away5 is copied to it while it runs
+ferry-visit-2773bae5.service	  0.000 s  its disks are copied
+ferry-visit-2773bae5.service	  5.172 s  round 2 took 0.055 s
+ferry-visit-2773bae5.service	away5 is held still for its last changes, 13.7 s after the tab came
+ferry-visit-2773bae5.service	away5 is the tab's
+ferry-visit-2773bae5.service	  5.375 s  the tab has all of it
+ferry-visit-2773bae5.service	away5 runs in the tab, and was held still for 0.22 s
+ferry-visit-2773bae5.service	trial: else-offered run pkill -9 chrome
+ferry-visit-2773bae5.service	away5 is sent to the new server while it runs in the tab
+ferry-visit-2773bae5.service	away5 did not go there: the tab said nothing for 5 s, or its line was cut
+ferry-move-6e006f0f.service	Starting ferry-move-6e006f0f.service - ferry move 6e006f0f...
+ferry-move-6e006f0f.service	Started ferry-move-6e006f0f.service - ferry move 6e006f0f.
+ferry-visit-2773bae5.service	away5 did not go to the other cluster: the tab said nothing for 5 s, or its line was cut
+ferry-visit-2773bae5.service	away5 comes home from the last thing its tab told: the tab is gone
+ferry-visit-2773bae5.service	 20.355 s  virtax knows 12 entries of its connections
+ferry-visit-2773bae5.service	 20.560 s  the old one is stopped
+ferry-visit-2773bae5.service	 20.610 s  ferry has its place
+ferry-visit-2773bae5.service	 20.699 s  virtax was told 12 entries again
+ferry-visit-2773bae5.service	 20.710 s  its port leads to the tab again
+ferry-move-6e006f0f.service	ferry-move-6e006f0f.service: Deactivated successfully.
+ferry-visit-2773bae5.service	 21.132 s  its place is filled
+ferry-visit-2773bae5.service	 21.342 s  its disks are safe
+ferry-visit-2773bae5.service	 21.408 s  virtax has it
+ferry-visit-2773bae5.service	away5 is home, held still
+ferry-visit-2773bae5.service	away5 runs here again, and was held still for 1.10 s on its way home
+ferry-visit-2773bae5.service	ferry-visit-2773bae5.service: Deactivated successfully.
+ferry-visit-2773bae5.service	ferry-visit-2773bae5.service: Consumed 22.058s CPU time over 34.258s wall clock time, 9.3G memory peak.
+ferry-visit-e9c4863a.service	Starting ferry-visit-e9c4863a.service - ferry visit e9c4863a...
+ferry-visit-e9c4863a.service	Started ferry-visit-e9c4863a.service - ferry visit e9c4863a.
+ferry-visit-e9c4863a.service	A tab is there, and away6 is copied to it while it runs
+ferry-visit-e9c4863a.service	  0.000 s  its disks are copied
+ferry-visit-e9c4863a.service	  4.991 s  round 2 took 0.050 s
+ferry-visit-e9c4863a.service	away6 is held still for its last changes, 13.5 s after the tab came
+ferry-visit-e9c4863a.service	away6 is the tab's
+ferry-visit-e9c4863a.service	  5.039 s  the tab has all of it
+ferry-visit-e9c4863a.service	away6 runs in the tab, and was held still for 0.06 s
+ferry-visit-e9c4863a.service	away6 is sent to the new server while it runs in the tab
+ferry-visit-e9c4863a.service	 20.705 s  round 1 took 0.244 s
+ferry-visit-e9c4863a.service	 20.799 s  round 2 took 0.093 s
+ferry-visit-e9c4863a.service	away6 is held still for its last changes
+ferry-visit-e9c4863a.service	trial: else-last run pkill -9 chrome
+ferry-visit-e9c4863a.service	away6 is given to the new server
+ferry-visit-e9c4863a.service	away6 runs on the new server, and was held still for 0.29 s. This server sends on what still comes for it here, and has to stay on until its old connections end
+ferry-move-6d60f9d4.service	Starting ferry-move-6d60f9d4.service - ferry move 6d60f9d4...
+ferry-move-6d60f9d4.service	Started ferry-move-6d60f9d4.service - ferry move 6d60f9d4.
+ferry-visit-e9c4863a.service	away6 went from the tab to another cluster: see `ferry moves`
+ferry-visit-e9c4863a.service	ferry-visit-e9c4863a.service: Deactivated successfully.
+ferry-visit-e9c4863a.service	ferry-visit-e9c4863a.service: Consumed 22.641s CPU time over 31.739s wall clock time, 8.3G memory peak.
+ferry-move-6d60f9d4.service	Nothing of away6 goes through this server any more, and as far as away6 goes it can be switched off now. What away6 left here is stopped, an old copy; to remove it say `vx machine remove mch_c0509c2252b25170ea7f`
+ferry-move-6d60f9d4.service	ferry-move-6d60f9d4.service: Deactivated successfully.
+ferry-visit-da80d7d0.service	Starting ferry-visit-da80d7d0.service - ferry visit da80d7d0...
+ferry-visit-da80d7d0.service	Started ferry-visit-da80d7d0.service - ferry visit da80d7d0.
+ferry-visit-da80d7d0.service	A tab is there, and away7 is copied to it while it runs
+ferry-visit-da80d7d0.service	  0.000 s  its disks are copied
+ferry-visit-da80d7d0.service	  5.412 s  round 2 took 0.054 s
+ferry-visit-da80d7d0.service	away7 is held still for its last changes, 14.3 s after the tab came
+ferry-visit-da80d7d0.service	away7 is the tab's
+ferry-visit-da80d7d0.service	  5.449 s  the tab has all of it
+ferry-visit-da80d7d0.service	away7 runs in the tab, and was held still for 0.05 s
+ferry-visit-da80d7d0.service	away7 is sent to the new server while it runs in the tab
+ferry-visit-da80d7d0.service	 21.284 s  round 1 took 0.180 s
+ferry-visit-da80d7d0.service	 21.383 s  round 2 took 0.099 s
+ferry-visit-da80d7d0.service	away7 is held still for its last changes
+ferry-visit-da80d7d0.service	away7 is given to the new server
+ferry-visit-da80d7d0.service	trial: else-gone cut 45 taken-back
+ferry-visit-da80d7d0.service	the new server does not answer, and may have let away7 go on already. It is held still here until the new server answers. If that server is lost for good, take the machine back with `ferry moves --take-back away7`
+ferry-visit-da80d7d0.service	away7 did not go there: somebody here took it back
+ferry-move-c8672466.service	Starting ferry-move-c8672466.service - ferry move c8672466...
+ferry-move-c8672466.service	Started ferry-move-c8672466.service - ferry move c8672466.
+ferry-visit-da80d7d0.service	away7 did not go to the other cluster: somebody here took it back
+ferry-visit-da80d7d0.service	away7 comes home from the last thing its tab told: its tab had held it still already
+ferry-visit-da80d7d0.service	 45.797 s  virtax knows 12 entries of its connections
+ferry-visit-da80d7d0.service	 46.006 s  the old one is stopped
+ferry-visit-da80d7d0.service	 46.061 s  ferry has its place
+ferry-visit-da80d7d0.service	 46.154 s  virtax was told 12 entries again
+ferry-visit-da80d7d0.service	 46.163 s  its port leads to the tab again
+ferry-visit-da80d7d0.service	 46.542 s  its place is filled
+ferry-visit-da80d7d0.service	 46.588 s  its disks are safe
+ferry-visit-da80d7d0.service	 46.658 s  virtax has it
+ferry-visit-da80d7d0.service	away7 is home, held still
+ferry-visit-da80d7d0.service	away7 runs here again, and was held still for 0.90 s on its way home
+ferry-visit-da80d7d0.service	ferry-visit-da80d7d0.service: Deactivated successfully.
+ferry-visit-da80d7d0.service	ferry-visit-da80d7d0.service: Consumed 23.776s CPU time over 59.940s wall clock time, 7.9G memory peak.
+ferry-move-c8672466.service	ferry-move-c8672466.service: Deactivated successfully.

@@ -1,0 +1,447 @@
+ferry-move-a9414b0d.service	Starting ferry-move-a9414b0d.service - ferry move a9414b0d...
+ferry-move-a9414b0d.service	Started ferry-move-a9414b0d.service - ferry move a9414b0d.
+ferry-move-a9414b0d.service	Stopping ferry-move-a9414b0d.service - ferry move a9414b0d...
+ferry-move-a9414b0d.service	ferry-move-a9414b0d.service: Deactivated successfully.
+ferry-move-a9414b0d.service	Stopped ferry-move-a9414b0d.service - ferry move a9414b0d.
+ferry-move-a8d0c4d1.service	Starting ferry-move-a8d0c4d1.service - ferry move a8d0c4d1...
+ferry-move-a8d0c4d1.service	Started ferry-move-a8d0c4d1.service - ferry move a8d0c4d1.
+ferry-move-a8d0c4d1.service	Stopping ferry-move-a8d0c4d1.service - ferry move a8d0c4d1...
+ferry-move-a8d0c4d1.service	ferry-move-a8d0c4d1.service: Deactivated successfully.
+ferry-move-a8d0c4d1.service	Stopped ferry-move-a8d0c4d1.service - ferry move a8d0c4d1.
+ferry-move-95b7a6f5.service	Starting ferry-move-95b7a6f5.service - ferry move 95b7a6f5...
+ferry-move-95b7a6f5.service	Started ferry-move-95b7a6f5.service - ferry move 95b7a6f5.
+ferry-move-95b7a6f5.service	Stopping ferry-move-95b7a6f5.service - ferry move 95b7a6f5...
+ferry-move-95b7a6f5.service	ferry-move-95b7a6f5.service: Deactivated successfully.
+ferry-move-95b7a6f5.service	Stopped ferry-move-95b7a6f5.service - ferry move 95b7a6f5.
+ferry-move-0eef7ea6.service	Starting ferry-move-0eef7ea6.service - ferry move 0eef7ea6...
+ferry-move-0eef7ea6.service	Started ferry-move-0eef7ea6.service - ferry move 0eef7ea6.
+ferry-move-0eef7ea6.service	t3 comes from its old server
+ferry-move-0eef7ea6.service	t3 is here, held still
+ferry-move-0eef7ea6.service	t3 is this server's now
+ferry-move-0eef7ea6.service	t3 runs here
+ferry-move-0eef7ea6.service	t3 has nothing at its old place any more
+ferry-move-0eef7ea6.service	Stopping ferry-move-0eef7ea6.service - ferry move 0eef7ea6...
+ferry-move-0eef7ea6.service	ferry-move-0eef7ea6.service: Deactivated successfully.
+ferry-move-0eef7ea6.service	Stopped ferry-move-0eef7ea6.service - ferry move 0eef7ea6.
+ferry-move-0eef7ea6.service	ferry-move-0eef7ea6.service: Consumed 2.712s CPU time over 1min 24.820s wall clock time, 196.5M memory peak.
+ferry-move-82eb93a9.service	Starting ferry-move-82eb93a9.service - ferry move 82eb93a9...
+ferry-move-82eb93a9.service	Started ferry-move-82eb93a9.service - ferry move 82eb93a9.
+ferry-move-82eb93a9.service	Stopping ferry-move-82eb93a9.service - ferry move 82eb93a9...
+ferry-move-82eb93a9.service	ferry-move-82eb93a9.service: Deactivated successfully.
+ferry-move-82eb93a9.service	Stopped ferry-move-82eb93a9.service - ferry move 82eb93a9.
+ferry-move-9ff0d307.service	Starting ferry-move-9ff0d307.service - ferry move 9ff0d307...
+ferry-move-9ff0d307.service	Started ferry-move-9ff0d307.service - ferry move 9ff0d307.
+ferry-move-9ff0d307.service	t5 comes from its old server
+ferry-move-9ff0d307.service	t5 is here, held still
+ferry-move-9ff0d307.service	t5 is this server's now
+ferry-move-9ff0d307.service	t5 runs here
+ferry-move-9ff0d307.service	t5 has nothing at its old place any more
+ferry-move-9ff0d307.service	Stopping ferry-move-9ff0d307.service - ferry move 9ff0d307...
+ferry-move-9ff0d307.service	ferry-move-9ff0d307.service: Deactivated successfully.
+ferry-move-9ff0d307.service	Stopped ferry-move-9ff0d307.service - ferry move 9ff0d307.
+ferry-move-9ff0d307.service	ferry-move-9ff0d307.service: Consumed 3.012s CPU time over 1min 24.267s wall clock time, 193.1M memory peak.
+ferry-move-40199d4b.service	Starting ferry-move-40199d4b.service - ferry move 40199d4b...
+ferry-move-40199d4b.service	Started ferry-move-40199d4b.service - ferry move 40199d4b.
+ferry-move-40199d4b.service	t6 comes from its old server
+ferry-move-40199d4b.service	the line is cut: failed to fill whole buffer
+ferry-move-40199d4b.service	ferry-move-40199d4b.service: Deactivated successfully.
+ferry-move-40199d4b.service	ferry-move-40199d4b.service: Consumed 215ms CPU time over 21.269s wall clock time, 138.8M memory peak.
+ferry-move-0689c167.service	Starting ferry-move-0689c167.service - ferry move 0689c167...
+ferry-move-0689c167.service	Started ferry-move-0689c167.service - ferry move 0689c167.
+ferry-move-0689c167.service	t7 comes from its old server
+ferry-move-0689c167.service	the line is cut: failed to fill whole buffer
+ferry-move-0689c167.service	ferry-move-0689c167.service: Deactivated successfully.
+ferry-move-0689c167.service	ferry-move-0689c167.service: Consumed 225ms CPU time over 29.141s wall clock time, 138.7M memory peak.
+ferry-move-bfed96ee.service	Starting ferry-move-bfed96ee.service - ferry move bfed96ee...
+ferry-move-bfed96ee.service	Started ferry-move-bfed96ee.service - ferry move bfed96ee.
+ferry-move-bfed96ee.service	t8 comes from its old server
+ferry-move-bfed96ee.service	the line is cut: failed to fill whole buffer
+ferry-move-bfed96ee.service	ferry-move-bfed96ee.service: Deactivated successfully.
+ferry-move-bfed96ee.service	ferry-move-bfed96ee.service: Consumed 2.421s CPU time over 26.540s wall clock time, 170.6M memory peak.
+ferry-move-c1f285a4.service	Starting ferry-move-c1f285a4.service - ferry move c1f285a4...
+ferry-move-c1f285a4.service	Started ferry-move-c1f285a4.service - ferry move c1f285a4.
+ferry-move-c1f285a4.service	t9 comes from its old server
+ferry-move-c1f285a4.service	the line is cut: failed to fill whole buffer
+ferry-move-c1f285a4.service	ferry-move-c1f285a4.service: Deactivated successfully.
+ferry-move-c1f285a4.service	ferry-move-c1f285a4.service: Consumed 2.320s CPU time over 34.458s wall clock time, 171.5M memory peak.
+ferry-move-0849c0ac.service	Starting ferry-move-0849c0ac.service - ferry move 0849c0ac...
+ferry-move-0849c0ac.service	Started ferry-move-0849c0ac.service - ferry move 0849c0ac.
+ferry-move-0849c0ac.service	t10 comes from its old server
+ferry-move-0849c0ac.service	the line is cut: failed to fill whole buffer
+ferry-move-0849c0ac.service	ferry-move-0849c0ac.service: Deactivated successfully.
+ferry-move-0849c0ac.service	ferry-move-0849c0ac.service: Consumed 2.913s CPU time over 28.350s wall clock time, 138.8M memory peak.
+ferry-move-72a3dc05.service	Starting ferry-move-72a3dc05.service - ferry move 72a3dc05...
+ferry-move-72a3dc05.service	Started ferry-move-72a3dc05.service - ferry move 72a3dc05.
+ferry-move-72a3dc05.service	t11 comes from its old server
+ferry-move-72a3dc05.service	the line is cut: failed to fill whole buffer
+ferry-move-72a3dc05.service	ferry-move-72a3dc05.service: Deactivated successfully.
+ferry-move-72a3dc05.service	ferry-move-72a3dc05.service: Consumed 2.812s CPU time over 35.187s wall clock time, 183.2M memory peak.
+ferry-move-1918989b.service	Starting ferry-move-1918989b.service - ferry move 1918989b...
+ferry-move-1918989b.service	Started ferry-move-1918989b.service - ferry move 1918989b.
+ferry-move-1918989b.service	t12 comes from its old server
+ferry-move-1918989b.service	the line is cut: failed to fill whole buffer
+ferry-move-1918989b.service	ferry-move-1918989b.service: Deactivated successfully.
+ferry-move-1918989b.service	ferry-move-1918989b.service: Consumed 2.768s CPU time over 26.475s wall clock time, 139.1M memory peak.
+ferry-move-0f2a2b91.service	Starting ferry-move-0f2a2b91.service - ferry move 0f2a2b91...
+ferry-move-0f2a2b91.service	Started ferry-move-0f2a2b91.service - ferry move 0f2a2b91.
+ferry-move-0f2a2b91.service	t13 comes from its old server
+ferry-move-0f2a2b91.service	the line is cut: failed to fill whole buffer
+ferry-move-0f2a2b91.service	ferry-move-0f2a2b91.service: Deactivated successfully.
+ferry-move-0f2a2b91.service	ferry-move-0f2a2b91.service: Consumed 2.706s CPU time over 34.892s wall clock time, 169.8M memory peak.
+ferry-move-431df9e0.service	Starting ferry-move-431df9e0.service - ferry move 431df9e0...
+ferry-move-431df9e0.service	Started ferry-move-431df9e0.service - ferry move 431df9e0.
+ferry-move-431df9e0.service	t14 comes from its old server
+ferry-move-431df9e0.service	the line is cut: failed to fill whole buffer
+ferry-move-431df9e0.service	ferry-move-431df9e0.service: Deactivated successfully.
+ferry-move-431df9e0.service	ferry-move-431df9e0.service: Consumed 2.777s CPU time over 26.504s wall clock time, 190.2M memory peak.
+ferry-move-b71ad5ac.service	Starting ferry-move-b71ad5ac.service - ferry move b71ad5ac...
+ferry-move-b71ad5ac.service	Started ferry-move-b71ad5ac.service - ferry move b71ad5ac.
+ferry-move-b71ad5ac.service	t15 comes from its old server
+ferry-move-b71ad5ac.service	the line is cut: failed to fill whole buffer
+ferry-move-b71ad5ac.service	ferry-move-b71ad5ac.service: Deactivated successfully.
+ferry-move-b71ad5ac.service	ferry-move-b71ad5ac.service: Consumed 2.885s CPU time over 36.171s wall clock time, 142.1M memory peak.
+ferry-move-e977962e.service	Starting ferry-move-e977962e.service - ferry move e977962e...
+ferry-move-e977962e.service	Started ferry-move-e977962e.service - ferry move e977962e.
+ferry-move-e977962e.service	t16 comes from its old server
+ferry-move-e977962e.service	t16 is here, held still
+ferry-move-e977962e.service	the old server keeps the machine
+ferry-move-e977962e.service	ferry-move-e977962e.service: Deactivated successfully.
+ferry-move-e977962e.service	ferry-move-e977962e.service: Consumed 2.821s CPU time over 27.081s wall clock time, 139.1M memory peak.
+ferry-move-c66b968f.service	Starting ferry-move-c66b968f.service - ferry move c66b968f...
+ferry-move-c66b968f.service	Started ferry-move-c66b968f.service - ferry move c66b968f.
+ferry-move-c66b968f.service	t17 comes from its old server
+ferry-move-c66b968f.service	t17 is here, held still
+ferry-move-c66b968f.service	the old server keeps the machine
+ferry-move-c66b968f.service	ferry-move-c66b968f.service: Deactivated successfully.
+ferry-move-c66b968f.service	ferry-move-c66b968f.service: Consumed 2.889s CPU time over 35.894s wall clock time, 156.1M memory peak.
+ferry-move-e06c6b0a.service	Starting ferry-move-e06c6b0a.service - ferry move e06c6b0a...
+ferry-move-e06c6b0a.service	Started ferry-move-e06c6b0a.service - ferry move e06c6b0a.
+ferry-move-e06c6b0a.service	t18 comes from its old server
+ferry-move-e06c6b0a.service	t18 is here, held still
+ferry-move-e06c6b0a.service	t18 is this server's now
+ferry-move-e06c6b0a.service	t18 runs here
+ferry-move-e06c6b0a.service	t18 has nothing at its old place any more
+ferry-move-e06c6b0a.service	Stopping ferry-move-e06c6b0a.service - ferry move e06c6b0a...
+ferry-move-e06c6b0a.service	ferry-move-e06c6b0a.service: Deactivated successfully.
+ferry-move-e06c6b0a.service	Stopped ferry-move-e06c6b0a.service - ferry move e06c6b0a.
+ferry-move-e06c6b0a.service	ferry-move-e06c6b0a.service: Consumed 2.856s CPU time over 1min 24.621s wall clock time, 148.3M memory peak.
+ferry-move-c1b6fdf3.service	Starting ferry-move-c1b6fdf3.service - ferry move c1b6fdf3...
+ferry-move-c1b6fdf3.service	Started ferry-move-c1b6fdf3.service - ferry move c1b6fdf3.
+ferry-move-c1b6fdf3.service	t19 comes from its old server
+ferry-move-c1b6fdf3.service	t19 is here, held still
+ferry-move-c1b6fdf3.service	t19 is this server's now
+ferry-move-c1b6fdf3.service	t19 runs here
+ferry-move-c1b6fdf3.service	t19 has nothing at its old place any more
+ferry-move-c1b6fdf3.service	Stopping ferry-move-c1b6fdf3.service - ferry move c1b6fdf3...
+ferry-move-c1b6fdf3.service	ferry-move-c1b6fdf3.service: Deactivated successfully.
+ferry-move-c1b6fdf3.service	Stopped ferry-move-c1b6fdf3.service - ferry move c1b6fdf3.
+ferry-move-c1b6fdf3.service	ferry-move-c1b6fdf3.service: Consumed 2.790s CPU time over 1min 25.649s wall clock time, 194.4M memory peak.
+ferry-move-10bda9b0.service	Starting ferry-move-10bda9b0.service - ferry move 10bda9b0...
+ferry-move-10bda9b0.service	Started ferry-move-10bda9b0.service - ferry move 10bda9b0.
+ferry-move-10bda9b0.service	t20 comes from its old server
+ferry-move-10bda9b0.service	t20 is here, held still
+ferry-move-10bda9b0.service	t20 is this server's now
+ferry-move-10bda9b0.service	t20 runs here
+ferry-move-10bda9b0.service	t20 has nothing at its old place any more
+ferry-move-10bda9b0.service	ferry-move-10bda9b0.service: Deactivated successfully.
+ferry-move-10bda9b0.service	ferry-move-10bda9b0.service: Consumed 2.837s CPU time over 1min 25.173s wall clock time, 192M memory peak.
+ferry-move-ba808d04.service	Starting ferry-move-ba808d04.service - ferry move ba808d04...
+ferry-move-ba808d04.service	Started ferry-move-ba808d04.service - ferry move ba808d04.
+ferry-move-ba808d04.service	t21 comes from its old server
+ferry-move-ba808d04.service	t21 is here, held still
+ferry-move-ba808d04.service	t21 is this server's now
+ferry-move-ba808d04.service	t21 runs here
+ferry-move-ba808d04.service	t21 has nothing at its old place any more
+ferry-move-ba808d04.service	Stopping ferry-move-ba808d04.service - ferry move ba808d04...
+ferry-move-ba808d04.service	ferry-move-ba808d04.service: Deactivated successfully.
+ferry-move-ba808d04.service	Stopped ferry-move-ba808d04.service - ferry move ba808d04.
+ferry-move-ba808d04.service	ferry-move-ba808d04.service: Consumed 2.733s CPU time over 1min 25.541s wall clock time, 201.7M memory peak.
+ferry-move-769fd32b.service	Starting ferry-move-769fd32b.service - ferry move 769fd32b...
+ferry-move-769fd32b.service	Started ferry-move-769fd32b.service - ferry move 769fd32b.
+ferry-move-769fd32b.service	t22 comes from its old server
+ferry-move-769fd32b.service	t22 is here, held still
+ferry-move-769fd32b.service	t22 is this server's now
+ferry-move-769fd32b.service	t22 runs here
+ferry-move-769fd32b.service	t22 has nothing at its old place any more
+ferry-move-769fd32b.service	Stopping ferry-move-769fd32b.service - ferry move 769fd32b...
+ferry-move-769fd32b.service	ferry-move-769fd32b.service: Deactivated successfully.
+ferry-move-769fd32b.service	Stopped ferry-move-769fd32b.service - ferry move 769fd32b.
+ferry-move-769fd32b.service	ferry-move-769fd32b.service: Consumed 2.840s CPU time over 1min 24.795s wall clock time, 185.6M memory peak.
+ferry-move-54e7484c.service	Starting ferry-move-54e7484c.service - ferry move 54e7484c...
+ferry-move-54e7484c.service	Started ferry-move-54e7484c.service - ferry move 54e7484c.
+ferry-move-54e7484c.service	t23 comes from its old server
+ferry-move-54e7484c.service	t23 is here, held still
+ferry-move-54e7484c.service	t23 is this server's now
+ferry-move-54e7484c.service	t23 runs here
+ferry-move-54e7484c.service	t23 has nothing at its old place any more
+ferry-move-54e7484c.service	Stopping ferry-move-54e7484c.service - ferry move 54e7484c...
+ferry-move-54e7484c.service	ferry-move-54e7484c.service: Deactivated successfully.
+ferry-move-54e7484c.service	Stopped ferry-move-54e7484c.service - ferry move 54e7484c.
+ferry-move-54e7484c.service	ferry-move-54e7484c.service: Consumed 2.780s CPU time over 1min 24.380s wall clock time, 183M memory peak.
+ferry-move-64f6dce4.service	Starting ferry-move-64f6dce4.service - ferry move 64f6dce4...
+ferry-move-64f6dce4.service	Started ferry-move-64f6dce4.service - ferry move 64f6dce4.
+ferry-move-64f6dce4.service	t24 comes from its old server
+ferry-move-64f6dce4.service	trial: new-offered kill
+ferry-move-64f6dce4.service	ferry-move-64f6dce4.service: Main process exited, code=killed, status=9/KILL
+ferry-move-64f6dce4.service	ferry-move-64f6dce4.service: Failed with result 'signal'.
+ferry-move-64f6dce4.service	ferry-move-64f6dce4.service: Scheduled restart job, restart counter is at 1.
+ferry-move-64f6dce4.service	Starting ferry-move-64f6dce4.service - ferry move 64f6dce4...
+ferry-move-64f6dce4.service	Started ferry-move-64f6dce4.service - ferry move 64f6dce4.
+ferry-move-64f6dce4.service	ferry was ended here while the machine came
+ferry-move-64f6dce4.service	ferry-move-64f6dce4.service: Deactivated successfully.
+ferry-move-a2900681.service	Starting ferry-move-a2900681.service - ferry move a2900681...
+ferry-move-a2900681.service	Started ferry-move-a2900681.service - ferry move a2900681.
+ferry-move-a2900681.service	t25 comes from its old server
+ferry-move-a2900681.service	trial: new-offered cut 8
+ferry-move-a2900681.service	the line is cut: Resource temporarily unavailable (os error 11)
+ferry-move-a2900681.service	ferry-move-a2900681.service: Deactivated successfully.
+ferry-move-adc9c50d.service	Starting ferry-move-adc9c50d.service - ferry move adc9c50d...
+ferry-move-adc9c50d.service	Started ferry-move-adc9c50d.service - ferry move adc9c50d.
+ferry-move-adc9c50d.service	t26 comes from its old server
+ferry-move-adc9c50d.service	trial: new-made kill
+ferry-move-adc9c50d.service	ferry-move-adc9c50d.service: Main process exited, code=killed, status=9/KILL
+ferry-move-adc9c50d.service	ferry-move-adc9c50d.service: Failed with result 'signal'.
+ferry-move-adc9c50d.service	ferry-move-adc9c50d.service: Consumed 105ms CPU time over 19.592s wall clock time, 82.5M memory peak.
+ferry-move-adc9c50d.service	ferry-move-adc9c50d.service: Scheduled restart job, restart counter is at 1.
+ferry-move-adc9c50d.service	Starting ferry-move-adc9c50d.service - ferry move adc9c50d...
+ferry-move-adc9c50d.service	Started ferry-move-adc9c50d.service - ferry move adc9c50d.
+ferry-move-adc9c50d.service	ferry was ended here while the machine came
+ferry-move-adc9c50d.service	ferry-move-adc9c50d.service: Deactivated successfully.
+ferry-move-b88fb7ae.service	Starting ferry-move-b88fb7ae.service - ferry move b88fb7ae...
+ferry-move-b88fb7ae.service	Started ferry-move-b88fb7ae.service - ferry move b88fb7ae.
+ferry-move-b88fb7ae.service	t27 comes from its old server
+ferry-move-b88fb7ae.service	trial: new-made cut 8
+ferry-move-b88fb7ae.service	the old server does not send the machine
+ferry-move-b88fb7ae.service	ferry-move-b88fb7ae.service: Deactivated successfully.
+ferry-move-b88fb7ae.service	ferry-move-b88fb7ae.service: Consumed 334ms CPU time over 3min 20.701s wall clock time, 138.7M memory peak.
+ferry-move-cebab0cc.service	Starting ferry-move-cebab0cc.service - ferry move cebab0cc...
+ferry-move-cebab0cc.service	Started ferry-move-cebab0cc.service - ferry move cebab0cc.
+ferry-move-cebab0cc.service	t28 comes from its old server
+ferry-move-cebab0cc.service	trial: new-placed kill
+ferry-move-cebab0cc.service	ferry-move-cebab0cc.service: Main process exited, code=killed, status=9/KILL
+ferry-move-cebab0cc.service	ferry-move-cebab0cc.service: Failed with result 'signal'.
+ferry-move-cebab0cc.service	ferry-move-cebab0cc.service: Consumed 180ms CPU time over 20.351s wall clock time, 139M memory peak.
+ferry-move-cebab0cc.service	ferry-move-cebab0cc.service: Scheduled restart job, restart counter is at 1.
+ferry-move-cebab0cc.service	Starting ferry-move-cebab0cc.service - ferry move cebab0cc...
+ferry-move-cebab0cc.service	Started ferry-move-cebab0cc.service - ferry move cebab0cc.
+ferry-move-cebab0cc.service	ferry was ended here while the machine came
+ferry-move-cebab0cc.service	ferry-move-cebab0cc.service: Deactivated successfully.
+ferry-move-473cd9cf.service	Starting ferry-move-473cd9cf.service - ferry move 473cd9cf...
+ferry-move-473cd9cf.service	Started ferry-move-473cd9cf.service - ferry move 473cd9cf.
+ferry-move-473cd9cf.service	t29 comes from its old server
+ferry-move-473cd9cf.service	trial: new-placed cut 8
+ferry-move-473cd9cf.service	the line is cut: failed to fill whole buffer
+ferry-move-473cd9cf.service	ferry-move-473cd9cf.service: Deactivated successfully.
+ferry-move-473cd9cf.service	ferry-move-473cd9cf.service: Consumed 232ms CPU time over 37.321s wall clock time, 138.8M memory peak.
+ferry-move-3a14e30d.service	Starting ferry-move-3a14e30d.service - ferry move 3a14e30d...
+ferry-move-3a14e30d.service	Started ferry-move-3a14e30d.service - ferry move 3a14e30d.
+ferry-move-3a14e30d.service	t30 comes from its old server
+ferry-move-3a14e30d.service	trial: new-came kill
+ferry-move-3a14e30d.service	ferry-move-3a14e30d.service: Main process exited, code=killed, status=9/KILL
+ferry-move-3a14e30d.service	ferry-move-3a14e30d.service: Failed with result 'signal'.
+ferry-move-3a14e30d.service	ferry-move-3a14e30d.service: Consumed 2.676s CPU time over 26.734s wall clock time, 176.1M memory peak.
+ferry-move-3a14e30d.service	ferry-move-3a14e30d.service: Scheduled restart job, restart counter is at 1.
+ferry-move-3a14e30d.service	Starting ferry-move-3a14e30d.service - ferry move 3a14e30d...
+ferry-move-3a14e30d.service	Started ferry-move-3a14e30d.service - ferry move 3a14e30d.
+ferry-move-3a14e30d.service	ferry was ended here while the machine came
+ferry-move-3a14e30d.service	ferry-move-3a14e30d.service: Deactivated successfully.
+ferry-move-9658eac9.service	Starting ferry-move-9658eac9.service - ferry move 9658eac9...
+ferry-move-9658eac9.service	Started ferry-move-9658eac9.service - ferry move 9658eac9.
+ferry-move-9658eac9.service	t31 comes from its old server
+ferry-move-9658eac9.service	trial: new-came cut 8
+ferry-move-9658eac9.service	t31 is here, held still
+ferry-move-9658eac9.service	the old server keeps the machine
+ferry-move-9658eac9.service	ferry-move-9658eac9.service: Deactivated successfully.
+ferry-move-9658eac9.service	ferry-move-9658eac9.service: Consumed 2.878s CPU time over 35.301s wall clock time, 184.1M memory peak.
+ferry-move-4b5f0aa2.service	Starting ferry-move-4b5f0aa2.service - ferry move 4b5f0aa2...
+ferry-move-4b5f0aa2.service	Started ferry-move-4b5f0aa2.service - ferry move 4b5f0aa2.
+ferry-move-4b5f0aa2.service	t32 comes from its old server
+ferry-move-4b5f0aa2.service	trial: new-settled kill
+ferry-move-4b5f0aa2.service	ferry-move-4b5f0aa2.service: Main process exited, code=killed, status=9/KILL
+ferry-move-4b5f0aa2.service	ferry-move-4b5f0aa2.service: Failed with result 'signal'.
+ferry-move-4b5f0aa2.service	ferry-move-4b5f0aa2.service: Consumed 2.765s CPU time over 27.879s wall clock time, 194.4M memory peak.
+ferry-move-4b5f0aa2.service	ferry-move-4b5f0aa2.service: Scheduled restart job, restart counter is at 1.
+ferry-move-4b5f0aa2.service	Starting ferry-move-4b5f0aa2.service - ferry move 4b5f0aa2...
+ferry-move-4b5f0aa2.service	Started ferry-move-4b5f0aa2.service - ferry move 4b5f0aa2.
+ferry-move-4b5f0aa2.service	ferry was ended here while the machine came
+ferry-move-4b5f0aa2.service	ferry-move-4b5f0aa2.service: Deactivated successfully.
+ferry-move-0d488cca.service	Starting ferry-move-0d488cca.service - ferry move 0d488cca...
+ferry-move-0d488cca.service	Started ferry-move-0d488cca.service - ferry move 0d488cca.
+ferry-move-0d488cca.service	t33 comes from its old server
+ferry-move-0d488cca.service	trial: new-settled cut 8
+ferry-move-0d488cca.service	t33 is here, held still
+ferry-move-0d488cca.service	the old server keeps the machine
+ferry-move-0d488cca.service	ferry-move-0d488cca.service: Deactivated successfully.
+ferry-move-0d488cca.service	ferry-move-0d488cca.service: Consumed 2.763s CPU time over 35.444s wall clock time, 159.4M memory peak.
+ferry-move-a95c85e1.service	Starting ferry-move-a95c85e1.service - ferry move a95c85e1...
+ferry-move-a95c85e1.service	Started ferry-move-a95c85e1.service - ferry move a95c85e1.
+ferry-move-a95c85e1.service	t34 comes from its old server
+ferry-move-a95c85e1.service	t34 is here, held still
+ferry-move-a95c85e1.service	trial: new-ready kill
+ferry-move-a95c85e1.service	ferry-move-a95c85e1.service: Main process exited, code=killed, status=9/KILL
+ferry-move-a95c85e1.service	ferry-move-a95c85e1.service: Failed with result 'signal'.
+ferry-move-a95c85e1.service	ferry-move-a95c85e1.service: Consumed 2.934s CPU time over 26.594s wall clock time, 206.9M memory peak.
+ferry-move-a95c85e1.service	ferry-move-a95c85e1.service: Scheduled restart job, restart counter is at 1.
+ferry-move-a95c85e1.service	Starting ferry-move-a95c85e1.service - ferry move a95c85e1...
+ferry-move-a95c85e1.service	Started ferry-move-a95c85e1.service - ferry move a95c85e1.
+ferry-move-a95c85e1.service	the old server keeps the machine
+ferry-move-a95c85e1.service	ferry-move-a95c85e1.service: Deactivated successfully.
+ferry-move-0631ce63.service	Starting ferry-move-0631ce63.service - ferry move 0631ce63...
+ferry-move-0631ce63.service	Started ferry-move-0631ce63.service - ferry move 0631ce63.
+ferry-move-0631ce63.service	t35 comes from its old server
+ferry-move-0631ce63.service	t35 is here, held still
+ferry-move-0631ce63.service	trial: new-ready cut 8
+ferry-move-0631ce63.service	the old server keeps the machine
+ferry-move-0631ce63.service	ferry-move-0631ce63.service: Deactivated successfully.
+ferry-move-0631ce63.service	ferry-move-0631ce63.service: Consumed 2.777s CPU time over 35.461s wall clock time, 149.4M memory peak.
+ferry-move-d8ed1d73.service	Starting ferry-move-d8ed1d73.service - ferry move d8ed1d73...
+ferry-move-d8ed1d73.service	Started ferry-move-d8ed1d73.service - ferry move d8ed1d73.
+ferry-move-d8ed1d73.service	t36 comes from its old server
+ferry-move-d8ed1d73.service	t36 is here, held still
+ferry-move-d8ed1d73.service	trial: new-told kill
+ferry-move-d8ed1d73.service	ferry-move-d8ed1d73.service: Main process exited, code=killed, status=9/KILL
+ferry-move-d8ed1d73.service	ferry-move-d8ed1d73.service: Failed with result 'signal'.
+ferry-move-d8ed1d73.service	ferry-move-d8ed1d73.service: Consumed 2.823s CPU time over 27.339s wall clock time, 197.7M memory peak.
+ferry-move-d8ed1d73.service	ferry-move-d8ed1d73.service: Scheduled restart job, restart counter is at 1.
+ferry-move-d8ed1d73.service	Starting ferry-move-d8ed1d73.service - ferry move d8ed1d73...
+ferry-move-d8ed1d73.service	Started ferry-move-d8ed1d73.service - ferry move d8ed1d73.
+ferry-move-d8ed1d73.service	t36 is this server's now
+ferry-move-d8ed1d73.service	t36 runs here
+ferry-move-d8ed1d73.service	t36 has nothing at its old place any more
+ferry-move-d8ed1d73.service	Stopping ferry-move-d8ed1d73.service - ferry move d8ed1d73...
+ferry-move-d8ed1d73.service	ferry-move-d8ed1d73.service: Deactivated successfully.
+ferry-move-d8ed1d73.service	Stopped ferry-move-d8ed1d73.service - ferry move d8ed1d73.
+ferry-move-a3a490e9.service	Starting ferry-move-a3a490e9.service - ferry move a3a490e9...
+ferry-move-a3a490e9.service	Started ferry-move-a3a490e9.service - ferry move a3a490e9.
+ferry-move-a3a490e9.service	t37 comes from its old server
+ferry-move-a3a490e9.service	t37 is here, held still
+ferry-move-a3a490e9.service	trial: new-told cut 8
+ferry-move-a3a490e9.service	t37 is this server's now
+ferry-move-a3a490e9.service	t37 runs here
+ferry-move-a3a490e9.service	t37 has nothing at its old place any more
+ferry-move-a3a490e9.service	Stopping ferry-move-a3a490e9.service - ferry move a3a490e9...
+ferry-move-a3a490e9.service	ferry-move-a3a490e9.service: Deactivated successfully.
+ferry-move-a3a490e9.service	Stopped ferry-move-a3a490e9.service - ferry move a3a490e9.
+ferry-move-a3a490e9.service	ferry-move-a3a490e9.service: Consumed 2.817s CPU time over 2min 14.784s wall clock time, 186.3M memory peak.
+ferry-move-172136ac.service	Starting ferry-move-172136ac.service - ferry move 172136ac...
+ferry-move-172136ac.service	Started ferry-move-172136ac.service - ferry move 172136ac.
+ferry-move-172136ac.service	t38 comes from its old server
+ferry-move-172136ac.service	t38 is here, held still
+ferry-move-172136ac.service	t38 is this server's now
+ferry-move-172136ac.service	trial: new-resumed kill
+ferry-move-172136ac.service	ferry-move-172136ac.service: Main process exited, code=killed, status=9/KILL
+ferry-move-172136ac.service	ferry-move-172136ac.service: Failed with result 'signal'.
+ferry-move-172136ac.service	ferry-move-172136ac.service: Consumed 2.806s CPU time over 26.377s wall clock time, 228.8M memory peak.
+ferry-move-172136ac.service	ferry-move-172136ac.service: Scheduled restart job, restart counter is at 1.
+ferry-move-172136ac.service	Starting ferry-move-172136ac.service - ferry move 172136ac...
+ferry-move-172136ac.service	Started ferry-move-172136ac.service - ferry move 172136ac.
+ferry-move-172136ac.service	  0.000 s  it runs already: the machine cannot do this in the phase it is in (phase running)
+ferry-move-172136ac.service	t38 runs here
+ferry-move-172136ac.service	t38 has nothing at its old place any more
+ferry-move-172136ac.service	Stopping ferry-move-172136ac.service - ferry move 172136ac...
+ferry-move-172136ac.service	ferry-move-172136ac.service: Deactivated successfully.
+ferry-move-172136ac.service	Stopped ferry-move-172136ac.service - ferry move 172136ac.
+ferry-move-b4b505e0.service	Starting ferry-move-b4b505e0.service - ferry move b4b505e0...
+ferry-move-b4b505e0.service	Started ferry-move-b4b505e0.service - ferry move b4b505e0.
+ferry-move-b4b505e0.service	t39 comes from its old server
+ferry-move-b4b505e0.service	t39 is here, held still
+ferry-move-b4b505e0.service	t39 is this server's now
+ferry-move-b4b505e0.service	trial: new-resumed cut 8
+ferry-move-b4b505e0.service	t39 runs here
+ferry-move-b4b505e0.service	t39 has nothing at its old place any more
+ferry-move-b4b505e0.service	Stopping ferry-move-b4b505e0.service - ferry move b4b505e0...
+ferry-move-b4b505e0.service	ferry-move-b4b505e0.service: Deactivated successfully.
+ferry-move-b4b505e0.service	Stopped ferry-move-b4b505e0.service - ferry move b4b505e0.
+ferry-move-b4b505e0.service	ferry-move-b4b505e0.service: Consumed 2.841s CPU time over 2min 11.186s wall clock time, 203M memory peak.
+ferry-move-40142c5c.service	Starting ferry-move-40142c5c.service - ferry move 40142c5c...
+ferry-move-40142c5c.service	Started ferry-move-40142c5c.service - ferry move 40142c5c.
+ferry-move-40142c5c.service	t40 comes from its old server
+ferry-move-40142c5c.service	t40 is here, held still
+ferry-move-40142c5c.service	t40 is this server's now
+ferry-move-40142c5c.service	t40 runs here
+ferry-move-40142c5c.service	trial: new-runs kill
+ferry-move-40142c5c.service	ferry-move-40142c5c.service: Main process exited, code=killed, status=9/KILL
+ferry-move-40142c5c.service	ferry-move-40142c5c.service: Failed with result 'signal'.
+ferry-move-40142c5c.service	ferry-move-40142c5c.service: Consumed 2.768s CPU time over 26.265s wall clock time, 163.4M memory peak.
+ferry-move-40142c5c.service	ferry-move-40142c5c.service: Scheduled restart job, restart counter is at 1.
+ferry-move-40142c5c.service	Starting ferry-move-40142c5c.service - ferry move 40142c5c...
+ferry-move-40142c5c.service	Started ferry-move-40142c5c.service - ferry move 40142c5c.
+ferry-move-40142c5c.service	t40 has nothing at its old place any more
+ferry-move-40142c5c.service	Stopping ferry-move-40142c5c.service - ferry move 40142c5c...
+ferry-move-40142c5c.service	ferry-move-40142c5c.service: Deactivated successfully.
+ferry-move-40142c5c.service	Stopped ferry-move-40142c5c.service - ferry move 40142c5c.
+ferry-move-c317e0cf.service	Starting ferry-move-c317e0cf.service - ferry move c317e0cf...
+ferry-move-c317e0cf.service	Started ferry-move-c317e0cf.service - ferry move c317e0cf.
+ferry-move-c317e0cf.service	t41 comes from its old server
+ferry-move-c317e0cf.service	t41 is here, held still
+ferry-move-c317e0cf.service	t41 is this server's now
+ferry-move-c317e0cf.service	t41 runs here
+ferry-move-c317e0cf.service	trial: new-runs cut 8
+ferry-move-c317e0cf.service	t41 has nothing at its old place any more
+ferry-move-c317e0cf.service	Stopping ferry-move-c317e0cf.service - ferry move c317e0cf...
+ferry-move-c317e0cf.service	ferry-move-c317e0cf.service: Deactivated successfully.
+ferry-move-c317e0cf.service	Stopped ferry-move-c317e0cf.service - ferry move c317e0cf.
+ferry-move-c317e0cf.service	ferry-move-c317e0cf.service: Consumed 2.774s CPU time over 1min 24.626s wall clock time, 152.9M memory peak.
+ferry-move-bf551bf4.service	Starting ferry-move-bf551bf4.service - ferry move bf551bf4...
+ferry-move-bf551bf4.service	Started ferry-move-bf551bf4.service - ferry move bf551bf4.
+ferry-move-bf551bf4.service	t42 comes from its old server
+ferry-move-bf551bf4.service	t42 is here, held still
+ferry-move-bf551bf4.service	t42 is this server's now
+ferry-move-bf551bf4.service	t42 runs here
+ferry-move-bf551bf4.service	t42 has nothing at its old place any more
+ferry-move-bf551bf4.service	Stopping ferry-move-bf551bf4.service - ferry move bf551bf4...
+ferry-move-bf551bf4.service	ferry-move-bf551bf4.service: Deactivated successfully.
+ferry-move-bf551bf4.service	Stopped ferry-move-bf551bf4.service - ferry move bf551bf4.
+ferry-move-bf551bf4.service	ferry-move-bf551bf4.service: Consumed 2.875s CPU time over 1min 24.299s wall clock time, 161.3M memory peak.
+ferry-move-7506606f.service	Starting ferry-move-7506606f.service - ferry move 7506606f...
+ferry-move-7506606f.service	Started ferry-move-7506606f.service - ferry move 7506606f.
+ferry-move-7506606f.service	t43 comes from its old server
+ferry-move-7506606f.service	t43 is here, held still
+ferry-move-7506606f.service	t43 is here, held still, and the old server says nothing. It may have let it go on there. If that server is lost for good, let it go on here with `ferry moves --take-over t43`
+ferry-move-7506606f.service	the old server keeps the machine
+ferry-move-7506606f.service	ferry-move-7506606f.service: Deactivated successfully.
+ferry-move-7506606f.service	ferry-move-7506606f.service: Consumed 2.958s CPU time over 1min 13.434s wall clock time, 190.6M memory peak.
+ferry-move-88781257.service	Starting ferry-move-88781257.service - ferry move 88781257...
+ferry-move-88781257.service	Started ferry-move-88781257.service - ferry move 88781257.
+ferry-move-88781257.service	t44 comes from its old server
+ferry-move-88781257.service	t44 is here, held still
+ferry-move-88781257.service	t44 is this server's now
+ferry-move-88781257.service	t44 runs here
+ferry-move-88781257.service	t44 has nothing at its old place any more
+ferry-move-88781257.service	Stopping ferry-move-88781257.service - ferry move 88781257...
+ferry-move-88781257.service	ferry-move-88781257.service: Deactivated successfully.
+ferry-move-88781257.service	Stopped ferry-move-88781257.service - ferry move 88781257.
+ferry-move-88781257.service	ferry-move-88781257.service: Consumed 2.839s CPU time over 1min 24.481s wall clock time, 150.1M memory peak.
+ferry-move-65684ce7.service	Starting ferry-move-65684ce7.service - ferry move 65684ce7...
+ferry-move-65684ce7.service	Started ferry-move-65684ce7.service - ferry move 65684ce7.
+ferry-move-65684ce7.service	t45 comes from its old server
+ferry-move-65684ce7.service	t45 is here, held still
+ferry-move-65684ce7.service	t45 is this server's now: somebody here said so
+ferry-move-65684ce7.service	t45 runs here
+ferry-move-65684ce7.service	t45 has nothing at its old place any more
+ferry-move-65684ce7.service	Stopping ferry-move-65684ce7.service - ferry move 65684ce7...
+ferry-move-65684ce7.service	ferry-move-65684ce7.service: Deactivated successfully.
+ferry-move-65684ce7.service	Stopped ferry-move-65684ce7.service - ferry move 65684ce7.
+ferry-move-65684ce7.service	ferry-move-65684ce7.service: Consumed 2.881s CPU time over 1min 35.879s wall clock time, 148.4M memory peak.
+ferry-move-625feacf.service	Starting ferry-move-625feacf.service - ferry move 625feacf...
+ferry-move-625feacf.service	Started ferry-move-625feacf.service - ferry move 625feacf.
+ferry-move-625feacf.service	t46 comes from its old server
+ferry-move-625feacf.service	t46 is here, held still
+ferry-move-625feacf.service	t46 is this server's now
+ferry-move-625feacf.service	t46 runs here
+ferry-move-625feacf.service	t46 has nothing at its old place any more
+ferry-move-625feacf.service	Stopping ferry-move-625feacf.service - ferry move 625feacf...
+ferry-move-625feacf.service	ferry-move-625feacf.service: Deactivated successfully.
+ferry-move-625feacf.service	Stopped ferry-move-625feacf.service - ferry move 625feacf.
+ferry-move-625feacf.service	ferry-move-625feacf.service: Consumed 2.872s CPU time over 1min 27.087s wall clock time, 189M memory peak.
+ferry-move-e5c2f29c.service	Starting ferry-move-e5c2f29c.service - ferry move e5c2f29c...
+ferry-move-e5c2f29c.service	Started ferry-move-e5c2f29c.service - ferry move e5c2f29c.
+ferry-move-e5c2f29c.service	t47 comes from its old server
+ferry-move-e5c2f29c.service	t47 is here, held still
+ferry-move-e5c2f29c.service	t47 is this server's now
+ferry-move-e5c2f29c.service	t47 runs here
+ferry-move-e5c2f29c.service	t47 has nothing at its old place any more
+ferry-move-e5c2f29c.service	Stopping ferry-move-e5c2f29c.service - ferry move e5c2f29c...
+ferry-move-e5c2f29c.service	ferry-move-e5c2f29c.service: Deactivated successfully.
+ferry-move-e5c2f29c.service	Stopped ferry-move-e5c2f29c.service - ferry move e5c2f29c.
+ferry-move-e5c2f29c.service	ferry-move-e5c2f29c.service: Consumed 2.836s CPU time over 1min 24.550s wall clock time, 185.6M memory peak.

@@ -1,0 +1,818 @@
+ferry-move-a9414b0d.service	Starting ferry-move-a9414b0d.service - ferry move a9414b0d...
+ferry-move-a9414b0d.service	Started ferry-move-a9414b0d.service - ferry move a9414b0d.
+ferry-move-a9414b0d.service	trial: old-begun kill
+ferry-move-a9414b0d.service	ferry-move-a9414b0d.service: Main process exited, code=killed, status=9/KILL
+ferry-move-a9414b0d.service	ferry-move-a9414b0d.service: Failed with result 'signal'.
+ferry-move-a9414b0d.service	ferry-move-a9414b0d.service: Scheduled restart job, restart counter is at 1.
+ferry-move-a9414b0d.service	Starting ferry-move-a9414b0d.service - ferry move a9414b0d...
+ferry-move-a9414b0d.service	Started ferry-move-a9414b0d.service - ferry move a9414b0d.
+ferry-move-a9414b0d.service	t0 runs on here, and nowhere else: ferry was ended here before the machine was gone
+ferry-move-a9414b0d.service	ferry-move-a9414b0d.service: Deactivated successfully.
+ferry-move-a8d0c4d1.service	Starting ferry-move-a8d0c4d1.service - ferry move a8d0c4d1...
+ferry-move-a8d0c4d1.service	Started ferry-move-a8d0c4d1.service - ferry move a8d0c4d1.
+ferry-move-a8d0c4d1.service	trial: old-begun cut 8
+ferry-move-a8d0c4d1.service	t1 is held still for a moment, to see what it needs
+ferry-move-a8d0c4d1.service	  0.000 s  it was held still for 0.022 s to look at it
+ferry-move-a8d0c4d1.service	t1 runs, and the new server is asked whether it can go on there
+ferry-move-a8d0c4d1.service	t1 runs on here, and nowhere else: the new server is not reached: connection timed out
+ferry-move-a8d0c4d1.service	t1 runs on here. The new server does not answer, and may keep a place for it until it does. If that server is lost for good, say `ferry moves --end t1`
+ferry-move-a8d0c4d1.service	ferry-move-a8d0c4d1.service: Deactivated successfully.
+ferry-move-95b7a6f5.service	Starting ferry-move-95b7a6f5.service - ferry move 95b7a6f5...
+ferry-move-95b7a6f5.service	Started ferry-move-95b7a6f5.service - ferry move 95b7a6f5.
+ferry-move-95b7a6f5.service	t2 is held still for a moment, to see what it needs
+ferry-move-95b7a6f5.service	trial: old-looks kill
+ferry-move-95b7a6f5.service	ferry-move-95b7a6f5.service: Main process exited, code=killed, status=9/KILL
+ferry-move-95b7a6f5.service	ferry-move-95b7a6f5.service: Failed with result 'signal'.
+ferry-move-95b7a6f5.service	ferry-move-95b7a6f5.service: Scheduled restart job, restart counter is at 1.
+ferry-move-95b7a6f5.service	Starting ferry-move-95b7a6f5.service - ferry move 95b7a6f5...
+ferry-move-95b7a6f5.service	Started ferry-move-95b7a6f5.service - ferry move 95b7a6f5.
+ferry-move-95b7a6f5.service	t2 runs on here, and nowhere else: ferry was ended here before the machine was gone
+ferry-move-95b7a6f5.service	ferry-move-95b7a6f5.service: Deactivated successfully.
+ferry-move-0eef7ea6.service	Starting ferry-move-0eef7ea6.service - ferry move 0eef7ea6...
+ferry-move-0eef7ea6.service	Started ferry-move-0eef7ea6.service - ferry move 0eef7ea6.
+ferry-move-0eef7ea6.service	t3 is held still for a moment, to see what it needs
+ferry-move-0eef7ea6.service	trial: old-looks cut 8
+ferry-move-0eef7ea6.service	  0.000 s  it was held still for 0.045 s to look at it
+ferry-move-0eef7ea6.service	t3 runs, and the new server is asked whether it can go on there
+ferry-move-0eef7ea6.service	t3 can move as it is, to AMD EPYC 9V74 80-Core Processor: it was made ready to travel
+ferry-move-0eef7ea6.service	t3 is copied while it runs
+ferry-move-0eef7ea6.service	 19.079 s  round 2 took 0.351 s
+ferry-move-0eef7ea6.service	 19.206 s  round 3 took 0.126 s
+ferry-move-0eef7ea6.service	t3 is held still for its last changes
+ferry-move-0eef7ea6.service	 19.220 s  it is paused
+ferry-move-0eef7ea6.service	 19.228 s  its state is taken
+ferry-move-0eef7ea6.service	 19.322 s  its last changes are there: 370 KiB
+ferry-move-0eef7ea6.service	 19.487 s  the new server has all of it
+ferry-move-0eef7ea6.service	t3 is given to the new server
+ferry-move-0eef7ea6.service	t3 runs on the new server, and was held still for 0.36 s. This server sends on what still comes for it here, and has to stay on until its old connections end
+ferry-move-0eef7ea6.service	Nothing of t3 goes through this server any more, and as far as t3 goes it can be switched off now. What t3 left here is stopped, an old copy; to remove it say `vx machine remove mch_4efcaceb79ab0a68ef50`
+ferry-move-0eef7ea6.service	ferry-move-0eef7ea6.service: Deactivated successfully.
+ferry-move-0eef7ea6.service	ferry-move-0eef7ea6.service: Consumed 10.038s CPU time over 1min 7.562s wall clock time, 244M memory peak.
+ferry-move-82eb93a9.service	Starting ferry-move-82eb93a9.service - ferry move 82eb93a9...
+ferry-move-82eb93a9.service	Started ferry-move-82eb93a9.service - ferry move 82eb93a9.
+ferry-move-82eb93a9.service	t4 is held still for a moment, to see what it needs
+ferry-move-82eb93a9.service	  0.000 s  it was held still for 0.033 s to look at it
+ferry-move-82eb93a9.service	t4 runs, and the new server is asked whether it can go on there
+ferry-move-82eb93a9.service	t4 can move as it is, to AMD EPYC 9V74 80-Core Processor: it was made ready to travel
+ferry-move-82eb93a9.service	trial: old-asked kill
+ferry-move-82eb93a9.service	ferry-move-82eb93a9.service: Main process exited, code=killed, status=9/KILL
+ferry-move-82eb93a9.service	ferry-move-82eb93a9.service: Failed with result 'signal'.
+ferry-move-82eb93a9.service	ferry-move-82eb93a9.service: Scheduled restart job, restart counter is at 1.
+ferry-move-82eb93a9.service	Starting ferry-move-82eb93a9.service - ferry move 82eb93a9...
+ferry-move-82eb93a9.service	Started ferry-move-82eb93a9.service - ferry move 82eb93a9.
+ferry-move-82eb93a9.service	t4 runs on here, and nowhere else: ferry was ended here before the machine was gone
+ferry-move-82eb93a9.service	ferry-move-82eb93a9.service: Deactivated successfully.
+ferry-move-9ff0d307.service	Starting ferry-move-9ff0d307.service - ferry move 9ff0d307...
+ferry-move-9ff0d307.service	Started ferry-move-9ff0d307.service - ferry move 9ff0d307.
+ferry-move-9ff0d307.service	t5 is held still for a moment, to see what it needs
+ferry-move-9ff0d307.service	  0.000 s  it was held still for 0.027 s to look at it
+ferry-move-9ff0d307.service	t5 runs, and the new server is asked whether it can go on there
+ferry-move-9ff0d307.service	t5 can move as it is, to AMD EPYC 9V74 80-Core Processor: it was made ready to travel
+ferry-move-9ff0d307.service	trial: old-asked cut 8
+ferry-move-9ff0d307.service	t5 is copied while it runs
+ferry-move-9ff0d307.service	 16.625 s  round 2 took 0.408 s
+ferry-move-9ff0d307.service	 16.752 s  round 3 took 0.127 s
+ferry-move-9ff0d307.service	t5 is held still for its last changes
+ferry-move-9ff0d307.service	 16.759 s  it is paused
+ferry-move-9ff0d307.service	 16.767 s  its state is taken
+ferry-move-9ff0d307.service	 16.872 s  its last changes are there: 454 KiB
+ferry-move-9ff0d307.service	 17.083 s  the new server has all of it
+ferry-move-9ff0d307.service	t5 is given to the new server
+ferry-move-9ff0d307.service	t5 runs on the new server, and was held still for 0.62 s. This server sends on what still comes for it here, and has to stay on until its old connections end
+ferry-move-9ff0d307.service	Nothing of t5 goes through this server any more, and as far as t5 goes it can be switched off now. What t5 left here is stopped, an old copy; to remove it say `vx machine remove mch_d88203959b7d78cd364f`
+ferry-move-9ff0d307.service	ferry-move-9ff0d307.service: Deactivated successfully.
+ferry-move-9ff0d307.service	ferry-move-9ff0d307.service: Consumed 10.120s CPU time over 1min 7.390s wall clock time, 219.3M memory peak.
+ferry-move-40199d4b.service	Starting ferry-move-40199d4b.service - ferry move 40199d4b...
+ferry-move-40199d4b.service	Started ferry-move-40199d4b.service - ferry move 40199d4b.
+ferry-move-40199d4b.service	t6 is held still for a moment, to see what it needs
+ferry-move-40199d4b.service	  0.000 s  it was held still for 0.034 s to look at it
+ferry-move-40199d4b.service	t6 runs, and the new server is asked whether it can go on there
+ferry-move-40199d4b.service	t6 can move as it is, to AMD EPYC 9V74 80-Core Processor: it was made ready to travel
+ferry-move-40199d4b.service	trial: old-offered kill
+ferry-move-40199d4b.service	ferry-move-40199d4b.service: Main process exited, code=killed, status=9/KILL
+ferry-move-40199d4b.service	ferry-move-40199d4b.service: Failed with result 'signal'.
+ferry-move-40199d4b.service	ferry-move-40199d4b.service: Consumed 311ms CPU time over 4.157s wall clock time, 156M memory peak.
+ferry-move-40199d4b.service	ferry-move-40199d4b.service: Scheduled restart job, restart counter is at 1.
+ferry-move-40199d4b.service	Starting ferry-move-40199d4b.service - ferry move 40199d4b...
+ferry-move-40199d4b.service	Started ferry-move-40199d4b.service - ferry move 40199d4b.
+ferry-move-40199d4b.service	t6 runs on here, and nowhere else: ferry was ended here before the machine was gone
+ferry-move-40199d4b.service	ferry-move-40199d4b.service: Deactivated successfully.
+ferry-move-0689c167.service	Starting ferry-move-0689c167.service - ferry move 0689c167...
+ferry-move-0689c167.service	Started ferry-move-0689c167.service - ferry move 0689c167.
+ferry-move-0689c167.service	t7 is held still for a moment, to see what it needs
+ferry-move-0689c167.service	  0.000 s  it was held still for 0.038 s to look at it
+ferry-move-0689c167.service	t7 runs, and the new server is asked whether it can go on there
+ferry-move-0689c167.service	t7 can move as it is, to AMD EPYC 9V74 80-Core Processor: it was made ready to travel
+ferry-move-0689c167.service	trial: old-offered cut 8
+ferry-move-0689c167.service	t7 is copied while it runs
+ferry-move-0689c167.service	t7 runs on here, and nowhere else: Operation timed out (os error 110)
+ferry-move-0689c167.service	ferry-move-0689c167.service: Deactivated successfully.
+ferry-move-0689c167.service	ferry-move-0689c167.service: Consumed 469ms CPU time over 13.239s wall clock time, 200M memory peak.
+ferry-move-bfed96ee.service	Starting ferry-move-bfed96ee.service - ferry move bfed96ee...
+ferry-move-bfed96ee.service	Started ferry-move-bfed96ee.service - ferry move bfed96ee.
+ferry-move-bfed96ee.service	t8 is held still for a moment, to see what it needs
+ferry-move-bfed96ee.service	  0.000 s  it was held still for 0.017 s to look at it
+ferry-move-bfed96ee.service	t8 runs, and the new server is asked whether it can go on there
+ferry-move-bfed96ee.service	t8 can move as it is, to AMD EPYC 9V74 80-Core Processor: it was made ready to travel
+ferry-move-bfed96ee.service	t8 is copied while it runs
+ferry-move-bfed96ee.service	trial: old-copied kill
+ferry-move-bfed96ee.service	ferry-move-bfed96ee.service: Main process exited, code=killed, status=9/KILL
+ferry-move-bfed96ee.service	ferry-move-bfed96ee.service: Failed with result 'signal'.
+ferry-move-bfed96ee.service	ferry-move-bfed96ee.service: Consumed 9.155s CPU time over 8.902s wall clock time, 179.3M memory peak.
+ferry-move-bfed96ee.service	ferry-move-bfed96ee.service: Scheduled restart job, restart counter is at 1.
+ferry-move-bfed96ee.service	Starting ferry-move-bfed96ee.service - ferry move bfed96ee...
+ferry-move-bfed96ee.service	Started ferry-move-bfed96ee.service - ferry move bfed96ee.
+ferry-move-bfed96ee.service	t8 runs on here, and nowhere else: ferry was ended here before the machine was gone
+ferry-move-bfed96ee.service	ferry-move-bfed96ee.service: Deactivated successfully.
+ferry-move-c1f285a4.service	Starting ferry-move-c1f285a4.service - ferry move c1f285a4...
+ferry-move-c1f285a4.service	Started ferry-move-c1f285a4.service - ferry move c1f285a4.
+ferry-move-c1f285a4.service	t9 is held still for a moment, to see what it needs
+ferry-move-c1f285a4.service	  0.000 s  it was held still for 0.020 s to look at it
+ferry-move-c1f285a4.service	t9 runs, and the new server is asked whether it can go on there
+ferry-move-c1f285a4.service	t9 can move as it is, to AMD EPYC 9V74 80-Core Processor: it was made ready to travel
+ferry-move-c1f285a4.service	t9 is copied while it runs
+ferry-move-c1f285a4.service	trial: old-copied cut 8
+ferry-move-c1f285a4.service	t9 runs on here, and nowhere else: the line is cut: Operation timed out (os error 110)
+ferry-move-c1f285a4.service	ferry-move-c1f285a4.service: Deactivated successfully.
+ferry-move-c1f285a4.service	ferry-move-c1f285a4.service: Consumed 9.524s CPU time over 18.508s wall clock time, 177.6M memory peak.
+ferry-move-0849c0ac.service	Starting ferry-move-0849c0ac.service - ferry move 0849c0ac...
+ferry-move-0849c0ac.service	Started ferry-move-0849c0ac.service - ferry move 0849c0ac.
+ferry-move-0849c0ac.service	t10 is held still for a moment, to see what it needs
+ferry-move-0849c0ac.service	  0.000 s  it was held still for 0.026 s to look at it
+ferry-move-0849c0ac.service	t10 runs, and the new server is asked whether it can go on there
+ferry-move-0849c0ac.service	t10 can move as it is, to AMD EPYC 9V74 80-Core Processor: it was made ready to travel
+ferry-move-0849c0ac.service	t10 is copied while it runs
+ferry-move-0849c0ac.service	 10.664 s  round 2 took 0.353 s
+ferry-move-0849c0ac.service	 10.793 s  round 3 took 0.129 s
+ferry-move-0849c0ac.service	t10 is held still for its last changes
+ferry-move-0849c0ac.service	trial: old-holds kill
+ferry-move-0849c0ac.service	ferry-move-0849c0ac.service: Main process exited, code=killed, status=9/KILL
+ferry-move-0849c0ac.service	ferry-move-0849c0ac.service: Failed with result 'signal'.
+ferry-move-0849c0ac.service	ferry-move-0849c0ac.service: Consumed 9.867s CPU time over 10.870s wall clock time, 183.4M memory peak.
+ferry-move-0849c0ac.service	ferry-move-0849c0ac.service: Scheduled restart job, restart counter is at 1.
+ferry-move-0849c0ac.service	Starting ferry-move-0849c0ac.service - ferry move 0849c0ac...
+ferry-move-0849c0ac.service	Started ferry-move-0849c0ac.service - ferry move 0849c0ac.
+ferry-move-0849c0ac.service	t10 runs on here, and nowhere else: ferry was ended here before the machine was gone
+ferry-move-0849c0ac.service	ferry-move-0849c0ac.service: Deactivated successfully.
+ferry-move-72a3dc05.service	Starting ferry-move-72a3dc05.service - ferry move 72a3dc05...
+ferry-move-72a3dc05.service	Started ferry-move-72a3dc05.service - ferry move 72a3dc05.
+ferry-move-72a3dc05.service	t11 is held still for a moment, to see what it needs
+ferry-move-72a3dc05.service	  0.000 s  it was held still for 0.090 s to look at it
+ferry-move-72a3dc05.service	t11 runs, and the new server is asked whether it can go on there
+ferry-move-72a3dc05.service	t11 can move as it is, to AMD EPYC 9V74 80-Core Processor: it was made ready to travel
+ferry-move-72a3dc05.service	t11 is copied while it runs
+ferry-move-72a3dc05.service	 10.176 s  round 2 took 0.367 s
+ferry-move-72a3dc05.service	 10.324 s  round 3 took 0.148 s
+ferry-move-72a3dc05.service	t11 is held still for its last changes
+ferry-move-72a3dc05.service	trial: old-holds cut 8
+ferry-move-72a3dc05.service	 10.369 s  it is paused
+ferry-move-72a3dc05.service	 10.376 s  its state is taken
+ferry-move-72a3dc05.service	t11 runs on here, and nowhere else: the line is cut: Resource temporarily unavailable (os error 11)
+ferry-move-72a3dc05.service	ferry-move-72a3dc05.service: Deactivated successfully.
+ferry-move-72a3dc05.service	ferry-move-72a3dc05.service: Consumed 10.025s CPU time over 19.492s wall clock time, 183.2M memory peak.
+ferry-move-1918989b.service	Starting ferry-move-1918989b.service - ferry move 1918989b...
+ferry-move-1918989b.service	Started ferry-move-1918989b.service - ferry move 1918989b.
+ferry-move-1918989b.service	t12 is held still for a moment, to see what it needs
+ferry-move-1918989b.service	  0.000 s  it was held still for 0.027 s to look at it
+ferry-move-1918989b.service	t12 runs, and the new server is asked whether it can go on there
+ferry-move-1918989b.service	t12 can move as it is, to AMD EPYC 9V74 80-Core Processor: it was made ready to travel
+ferry-move-1918989b.service	t12 is copied while it runs
+ferry-move-1918989b.service	  9.775 s  round 2 took 0.358 s
+ferry-move-1918989b.service	  9.910 s  round 3 took 0.135 s
+ferry-move-1918989b.service	t12 is held still for its last changes
+ferry-move-1918989b.service	  9.917 s  it is paused
+ferry-move-1918989b.service	trial: old-paused kill
+ferry-move-1918989b.service	ferry-move-1918989b.service: Main process exited, code=killed, status=9/KILL
+ferry-move-1918989b.service	ferry-move-1918989b.service: Failed with result 'signal'.
+ferry-move-1918989b.service	ferry-move-1918989b.service: Consumed 9.699s CPU time over 9.992s wall clock time, 182.4M memory peak.
+ferry-move-1918989b.service	ferry-move-1918989b.service: Scheduled restart job, restart counter is at 1.
+ferry-move-1918989b.service	Starting ferry-move-1918989b.service - ferry move 1918989b...
+ferry-move-1918989b.service	Started ferry-move-1918989b.service - ferry move 1918989b.
+ferry-move-1918989b.service	t12 runs on here, and nowhere else: ferry was ended here before the machine was gone
+ferry-move-1918989b.service	ferry-move-1918989b.service: Deactivated successfully.
+ferry-move-0f2a2b91.service	Starting ferry-move-0f2a2b91.service - ferry move 0f2a2b91...
+ferry-move-0f2a2b91.service	Started ferry-move-0f2a2b91.service - ferry move 0f2a2b91.
+ferry-move-0f2a2b91.service	t13 is held still for a moment, to see what it needs
+ferry-move-0f2a2b91.service	  0.000 s  it was held still for 0.023 s to look at it
+ferry-move-0f2a2b91.service	t13 runs, and the new server is asked whether it can go on there
+ferry-move-0f2a2b91.service	t13 can move as it is, to AMD EPYC 9V74 80-Core Processor: it was made ready to travel
+ferry-move-0f2a2b91.service	t13 is copied while it runs
+ferry-move-0f2a2b91.service	  9.938 s  round 2 took 0.346 s
+ferry-move-0f2a2b91.service	 10.072 s  round 3 took 0.133 s
+ferry-move-0f2a2b91.service	t13 is held still for its last changes
+ferry-move-0f2a2b91.service	 10.079 s  it is paused
+ferry-move-0f2a2b91.service	trial: old-paused cut 8
+ferry-move-0f2a2b91.service	 10.098 s  its state is taken
+ferry-move-0f2a2b91.service	t13 runs on here, and nowhere else: the line is cut: Resource temporarily unavailable (os error 11)
+ferry-move-0f2a2b91.service	ferry-move-0f2a2b91.service: Deactivated successfully.
+ferry-move-0f2a2b91.service	ferry-move-0f2a2b91.service: Consumed 9.976s CPU time over 18.923s wall clock time, 181.8M memory peak.
+ferry-move-431df9e0.service	Starting ferry-move-431df9e0.service - ferry move 431df9e0...
+ferry-move-431df9e0.service	Started ferry-move-431df9e0.service - ferry move 431df9e0.
+ferry-move-431df9e0.service	t14 is held still for a moment, to see what it needs
+ferry-move-431df9e0.service	  0.000 s  it was held still for 0.029 s to look at it
+ferry-move-431df9e0.service	t14 runs, and the new server is asked whether it can go on there
+ferry-move-431df9e0.service	t14 can move as it is, to AMD EPYC 9V74 80-Core Processor: it was made ready to travel
+ferry-move-431df9e0.service	t14 is copied while it runs
+ferry-move-431df9e0.service	  9.599 s  round 2 took 0.347 s
+ferry-move-431df9e0.service	  9.715 s  round 3 took 0.116 s
+ferry-move-431df9e0.service	t14 is held still for its last changes
+ferry-move-431df9e0.service	  9.721 s  it is paused
+ferry-move-431df9e0.service	  9.729 s  its state is taken
+ferry-move-431df9e0.service	  9.819 s  its last changes are there: 364 KiB
+ferry-move-431df9e0.service	trial: old-sent kill
+ferry-move-431df9e0.service	ferry-move-431df9e0.service: Main process exited, code=killed, status=9/KILL
+ferry-move-431df9e0.service	ferry-move-431df9e0.service: Failed with result 'signal'.
+ferry-move-431df9e0.service	ferry-move-431df9e0.service: Consumed 9.972s CPU time over 9.906s wall clock time, 184.2M memory peak.
+ferry-move-431df9e0.service	ferry-move-431df9e0.service: Scheduled restart job, restart counter is at 1.
+ferry-move-431df9e0.service	Starting ferry-move-431df9e0.service - ferry move 431df9e0...
+ferry-move-431df9e0.service	Started ferry-move-431df9e0.service - ferry move 431df9e0.
+ferry-move-431df9e0.service	t14 runs on here, and nowhere else: ferry was ended here before the machine was gone
+ferry-move-431df9e0.service	ferry-move-431df9e0.service: Deactivated successfully.
+ferry-move-b71ad5ac.service	Starting ferry-move-b71ad5ac.service - ferry move b71ad5ac...
+ferry-move-b71ad5ac.service	Started ferry-move-b71ad5ac.service - ferry move b71ad5ac.
+ferry-move-b71ad5ac.service	t15 is held still for a moment, to see what it needs
+ferry-move-b71ad5ac.service	  0.000 s  it was held still for 0.024 s to look at it
+ferry-move-b71ad5ac.service	t15 runs, and the new server is asked whether it can go on there
+ferry-move-b71ad5ac.service	t15 can move as it is, to AMD EPYC 9V74 80-Core Processor: it was made ready to travel
+ferry-move-b71ad5ac.service	t15 is copied while it runs
+ferry-move-b71ad5ac.service	 11.146 s  round 2 took 0.348 s
+ferry-move-b71ad5ac.service	 11.273 s  round 3 took 0.126 s
+ferry-move-b71ad5ac.service	t15 is held still for its last changes
+ferry-move-b71ad5ac.service	 11.285 s  it is paused
+ferry-move-b71ad5ac.service	 11.293 s  its state is taken
+ferry-move-b71ad5ac.service	 11.398 s  its last changes are there: 461 KiB
+ferry-move-b71ad5ac.service	trial: old-sent cut 8
+ferry-move-b71ad5ac.service	t15 runs on here, and nowhere else: the line is cut: Resource temporarily unavailable (os error 11)
+ferry-move-b71ad5ac.service	ferry-move-b71ad5ac.service: Deactivated successfully.
+ferry-move-b71ad5ac.service	ferry-move-b71ad5ac.service: Consumed 10.192s CPU time over 20.154s wall clock time, 183.9M memory peak.
+ferry-move-e977962e.service	Starting ferry-move-e977962e.service - ferry move e977962e...
+ferry-move-e977962e.service	Started ferry-move-e977962e.service - ferry move e977962e.
+ferry-move-e977962e.service	t16 is held still for a moment, to see what it needs
+ferry-move-e977962e.service	  0.000 s  it was held still for 0.024 s to look at it
+ferry-move-e977962e.service	t16 runs, and the new server is asked whether it can go on there
+ferry-move-e977962e.service	t16 can move as it is, to AMD EPYC 9V74 80-Core Processor: it was made ready to travel
+ferry-move-e977962e.service	t16 is copied while it runs
+ferry-move-e977962e.service	 10.094 s  round 2 took 0.347 s
+ferry-move-e977962e.service	 10.244 s  round 3 took 0.149 s
+ferry-move-e977962e.service	t16 is held still for its last changes
+ferry-move-e977962e.service	 10.252 s  it is paused
+ferry-move-e977962e.service	 10.259 s  its state is taken
+ferry-move-e977962e.service	 10.374 s  its last changes are there: 558 KiB
+ferry-move-e977962e.service	trial: old-given kill
+ferry-move-e977962e.service	ferry-move-e977962e.service: Main process exited, code=killed, status=9/KILL
+ferry-move-e977962e.service	ferry-move-e977962e.service: Failed with result 'signal'.
+ferry-move-e977962e.service	ferry-move-e977962e.service: Consumed 9.995s CPU time over 10.448s wall clock time, 179.3M memory peak.
+ferry-move-e977962e.service	ferry-move-e977962e.service: Scheduled restart job, restart counter is at 1.
+ferry-move-e977962e.service	Starting ferry-move-e977962e.service - ferry move e977962e...
+ferry-move-e977962e.service	Started ferry-move-e977962e.service - ferry move e977962e.
+ferry-move-e977962e.service	t16 runs on here, and nowhere else: ferry was ended here before the machine was gone
+ferry-move-e977962e.service	ferry-move-e977962e.service: Deactivated successfully.
+ferry-move-c66b968f.service	Starting ferry-move-c66b968f.service - ferry move c66b968f...
+ferry-move-c66b968f.service	Started ferry-move-c66b968f.service - ferry move c66b968f.
+ferry-move-c66b968f.service	t17 is held still for a moment, to see what it needs
+ferry-move-c66b968f.service	  0.000 s  it was held still for 0.023 s to look at it
+ferry-move-c66b968f.service	t17 runs, and the new server is asked whether it can go on there
+ferry-move-c66b968f.service	t17 can move as it is, to AMD EPYC 9V74 80-Core Processor: it was made ready to travel
+ferry-move-c66b968f.service	t17 is copied while it runs
+ferry-move-c66b968f.service	 10.540 s  round 2 took 0.363 s
+ferry-move-c66b968f.service	 10.722 s  round 3 took 0.182 s
+ferry-move-c66b968f.service	 10.838 s  round 4 took 0.116 s
+ferry-move-c66b968f.service	t17 is held still for its last changes
+ferry-move-c66b968f.service	 10.852 s  it is paused
+ferry-move-c66b968f.service	 10.859 s  its state is taken
+ferry-move-c66b968f.service	 10.954 s  its last changes are there: 349 KiB
+ferry-move-c66b968f.service	trial: old-given cut 8
+ferry-move-c66b968f.service	t17 runs on here, and nowhere else: the line is cut: Resource temporarily unavailable (os error 11)
+ferry-move-c66b968f.service	ferry-move-c66b968f.service: Deactivated successfully.
+ferry-move-c66b968f.service	ferry-move-c66b968f.service: Consumed 10.077s CPU time over 19.711s wall clock time, 183M memory peak.
+ferry-move-e06c6b0a.service	Starting ferry-move-e06c6b0a.service - ferry move e06c6b0a...
+ferry-move-e06c6b0a.service	Started ferry-move-e06c6b0a.service - ferry move e06c6b0a.
+ferry-move-e06c6b0a.service	t18 is held still for a moment, to see what it needs
+ferry-move-e06c6b0a.service	  0.000 s  it was held still for 0.019 s to look at it
+ferry-move-e06c6b0a.service	t18 runs, and the new server is asked whether it can go on there
+ferry-move-e06c6b0a.service	t18 can move as it is, to AMD EPYC 9V74 80-Core Processor: it was made ready to travel
+ferry-move-e06c6b0a.service	t18 is copied while it runs
+ferry-move-e06c6b0a.service	  9.568 s  round 2 took 0.356 s
+ferry-move-e06c6b0a.service	  9.708 s  round 3 took 0.140 s
+ferry-move-e06c6b0a.service	t18 is held still for its last changes
+ferry-move-e06c6b0a.service	  9.716 s  it is paused
+ferry-move-e06c6b0a.service	  9.723 s  its state is taken
+ferry-move-e06c6b0a.service	  9.816 s  its last changes are there: 387 KiB
+ferry-move-e06c6b0a.service	  9.953 s  the new server has all of it
+ferry-move-e06c6b0a.service	t18 is given to the new server
+ferry-move-e06c6b0a.service	trial: old-gone kill
+ferry-move-e06c6b0a.service	ferry-move-e06c6b0a.service: Main process exited, code=killed, status=9/KILL
+ferry-move-e06c6b0a.service	ferry-move-e06c6b0a.service: Failed with result 'signal'.
+ferry-move-e06c6b0a.service	ferry-move-e06c6b0a.service: Consumed 9.835s CPU time over 10.027s wall clock time, 181.8M memory peak.
+ferry-move-e06c6b0a.service	ferry-move-e06c6b0a.service: Scheduled restart job, restart counter is at 1.
+ferry-move-e06c6b0a.service	Starting ferry-move-e06c6b0a.service - ferry move e06c6b0a...
+ferry-move-e06c6b0a.service	Started ferry-move-e06c6b0a.service - ferry move e06c6b0a.
+ferry-move-e06c6b0a.service	t18 runs on the new server. This server sends on what still comes for it here, and has to stay on until its old connections end
+ferry-move-e06c6b0a.service	Nothing of t18 goes through this server any more, and as far as t18 goes it can be switched off now. What t18 left here is stopped, an old copy; to remove it say `vx machine remove mch_cd7a126eae48c9cb2286`
+ferry-move-e06c6b0a.service	ferry-move-e06c6b0a.service: Deactivated successfully.
+ferry-move-c1b6fdf3.service	Starting ferry-move-c1b6fdf3.service - ferry move c1b6fdf3...
+ferry-move-c1b6fdf3.service	Started ferry-move-c1b6fdf3.service - ferry move c1b6fdf3.
+ferry-move-c1b6fdf3.service	t19 is held still for a moment, to see what it needs
+ferry-move-c1b6fdf3.service	  0.000 s  it was held still for 0.020 s to look at it
+ferry-move-c1b6fdf3.service	t19 runs, and the new server is asked whether it can go on there
+ferry-move-c1b6fdf3.service	t19 can move as it is, to AMD EPYC 9V74 80-Core Processor: it was made ready to travel
+ferry-move-c1b6fdf3.service	t19 is copied while it runs
+ferry-move-c1b6fdf3.service	 10.182 s  round 2 took 0.349 s
+ferry-move-c1b6fdf3.service	 10.314 s  round 3 took 0.131 s
+ferry-move-c1b6fdf3.service	t19 is held still for its last changes
+ferry-move-c1b6fdf3.service	 10.328 s  it is paused
+ferry-move-c1b6fdf3.service	 10.336 s  its state is taken
+ferry-move-c1b6fdf3.service	 10.439 s  its last changes are there: 448 KiB
+ferry-move-c1b6fdf3.service	 10.751 s  the new server has all of it
+ferry-move-c1b6fdf3.service	t19 is given to the new server
+ferry-move-c1b6fdf3.service	trial: old-gone cut 8
+ferry-move-c1b6fdf3.service	t19 runs on the new server. This server sends on what still comes for it here, and has to stay on until its old connections end
+ferry-move-c1b6fdf3.service	Nothing of t19 goes through this server any more, and as far as t19 goes it can be switched off now. What t19 left here is stopped, an old copy; to remove it say `vx machine remove mch_3e74e03129235184646c`
+ferry-move-c1b6fdf3.service	ferry-move-c1b6fdf3.service: Deactivated successfully.
+ferry-move-c1b6fdf3.service	ferry-move-c1b6fdf3.service: Consumed 10.129s CPU time over 1min 8.505s wall clock time, 186.1M memory peak.
+ferry-move-10bda9b0.service	Starting ferry-move-10bda9b0.service - ferry move 10bda9b0...
+ferry-move-10bda9b0.service	Started ferry-move-10bda9b0.service - ferry move 10bda9b0.
+ferry-move-10bda9b0.service	t20 is held still for a moment, to see what it needs
+ferry-move-10bda9b0.service	  0.000 s  it was held still for 0.024 s to look at it
+ferry-move-10bda9b0.service	t20 runs, and the new server is asked whether it can go on there
+ferry-move-10bda9b0.service	t20 can move as it is, to AMD EPYC 9V74 80-Core Processor: it was made ready to travel
+ferry-move-10bda9b0.service	t20 is copied while it runs
+ferry-move-10bda9b0.service	 10.610 s  round 2 took 0.358 s
+ferry-move-10bda9b0.service	 10.755 s  round 3 took 0.144 s
+ferry-move-10bda9b0.service	t20 is held still for its last changes
+ferry-move-10bda9b0.service	 10.774 s  it is paused
+ferry-move-10bda9b0.service	 10.781 s  its state is taken
+ferry-move-10bda9b0.service	 10.900 s  its last changes are there: 550 KiB
+ferry-move-10bda9b0.service	 11.198 s  the new server has all of it
+ferry-move-10bda9b0.service	t20 is given to the new server
+ferry-move-10bda9b0.service	trial: old-told kill
+ferry-move-10bda9b0.service	ferry-move-10bda9b0.service: Main process exited, code=killed, status=9/KILL
+ferry-move-10bda9b0.service	ferry-move-10bda9b0.service: Failed with result 'signal'.
+ferry-move-10bda9b0.service	ferry-move-10bda9b0.service: Consumed 9.986s CPU time over 11.286s wall clock time, 184.9M memory peak.
+ferry-move-10bda9b0.service	ferry-move-10bda9b0.service: Scheduled restart job, restart counter is at 1.
+ferry-move-10bda9b0.service	Starting ferry-move-10bda9b0.service - ferry move 10bda9b0...
+ferry-move-10bda9b0.service	Started ferry-move-10bda9b0.service - ferry move 10bda9b0.
+ferry-move-10bda9b0.service	t20 runs on the new server. This server sends on what still comes for it here, and has to stay on until its old connections end
+ferry-move-10bda9b0.service	Nothing of t20 goes through this server any more, and as far as t20 goes it can be switched off now. What t20 left here is stopped, an old copy; to remove it say `vx machine remove mch_c52a1a2b2e5159345708`
+ferry-move-10bda9b0.service	ferry-move-10bda9b0.service: Deactivated successfully.
+ferry-move-ba808d04.service	Starting ferry-move-ba808d04.service - ferry move ba808d04...
+ferry-move-ba808d04.service	Started ferry-move-ba808d04.service - ferry move ba808d04.
+ferry-move-ba808d04.service	t21 is held still for a moment, to see what it needs
+ferry-move-ba808d04.service	  0.000 s  it was held still for 0.033 s to look at it
+ferry-move-ba808d04.service	t21 runs, and the new server is asked whether it can go on there
+ferry-move-ba808d04.service	t21 can move as it is, to AMD EPYC 9V74 80-Core Processor: it was made ready to travel
+ferry-move-ba808d04.service	t21 is copied while it runs
+ferry-move-ba808d04.service	  9.815 s  round 2 took 0.348 s
+ferry-move-ba808d04.service	  9.949 s  round 3 took 0.133 s
+ferry-move-ba808d04.service	t21 is held still for its last changes
+ferry-move-ba808d04.service	  9.956 s  it is paused
+ferry-move-ba808d04.service	  9.964 s  its state is taken
+ferry-move-ba808d04.service	 10.057 s  its last changes are there: 356 KiB
+ferry-move-ba808d04.service	 10.233 s  the new server has all of it
+ferry-move-ba808d04.service	t21 is given to the new server
+ferry-move-ba808d04.service	trial: old-told cut 8
+ferry-move-ba808d04.service	t21 runs on the new server, and was held still for 8.33 s. This server sends on what still comes for it here, and has to stay on until its old connections end
+ferry-move-ba808d04.service	Nothing of t21 goes through this server any more, and as far as t21 goes it can be switched off now. What t21 left here is stopped, an old copy; to remove it say `vx machine remove mch_9e4ae7f48376dc16308e`
+ferry-move-ba808d04.service	ferry-move-ba808d04.service: Deactivated successfully.
+ferry-move-ba808d04.service	ferry-move-ba808d04.service: Consumed 9.860s CPU time over 1min 7.900s wall clock time, 185.8M memory peak.
+ferry-move-769fd32b.service	Starting ferry-move-769fd32b.service - ferry move 769fd32b...
+ferry-move-769fd32b.service	Started ferry-move-769fd32b.service - ferry move 769fd32b.
+ferry-move-769fd32b.service	t22 is held still for a moment, to see what it needs
+ferry-move-769fd32b.service	  0.000 s  it was held still for 0.021 s to look at it
+ferry-move-769fd32b.service	t22 runs, and the new server is asked whether it can go on there
+ferry-move-769fd32b.service	t22 can move as it is, to AMD EPYC 9V74 80-Core Processor: it was made ready to travel
+ferry-move-769fd32b.service	t22 is copied while it runs
+ferry-move-769fd32b.service	  9.871 s  round 2 took 0.364 s
+ferry-move-769fd32b.service	 10.021 s  round 3 took 0.149 s
+ferry-move-769fd32b.service	t22 is held still for its last changes
+ferry-move-769fd32b.service	 10.028 s  it is paused
+ferry-move-769fd32b.service	 10.036 s  its state is taken
+ferry-move-769fd32b.service	 10.136 s  its last changes are there: 383 KiB
+ferry-move-769fd32b.service	 10.328 s  the new server has all of it
+ferry-move-769fd32b.service	t22 is given to the new server
+ferry-move-769fd32b.service	t22 runs on the new server, and was held still for 0.37 s. This server sends on what still comes for it here, and has to stay on until its old connections end
+ferry-move-769fd32b.service	trial: old-runs kill
+ferry-move-769fd32b.service	ferry-move-769fd32b.service: Main process exited, code=killed, status=9/KILL
+ferry-move-769fd32b.service	ferry-move-769fd32b.service: Failed with result 'signal'.
+ferry-move-769fd32b.service	ferry-move-769fd32b.service: Consumed 9.962s CPU time over 10.496s wall clock time, 184.5M memory peak.
+ferry-move-769fd32b.service	ferry-move-769fd32b.service: Scheduled restart job, restart counter is at 1.
+ferry-move-769fd32b.service	Starting ferry-move-769fd32b.service - ferry move 769fd32b...
+ferry-move-769fd32b.service	Started ferry-move-769fd32b.service - ferry move 769fd32b.
+ferry-move-769fd32b.service	Nothing of t22 goes through this server any more, and as far as t22 goes it can be switched off now. What t22 left here is stopped, an old copy; to remove it say `vx machine remove mch_b5b191d9cbc70bc2bc6f`
+ferry-move-769fd32b.service	ferry-move-769fd32b.service: Deactivated successfully.
+ferry-move-54e7484c.service	Starting ferry-move-54e7484c.service - ferry move 54e7484c...
+ferry-move-54e7484c.service	Started ferry-move-54e7484c.service - ferry move 54e7484c.
+ferry-move-54e7484c.service	t23 is held still for a moment, to see what it needs
+ferry-move-54e7484c.service	  0.000 s  it was held still for 0.032 s to look at it
+ferry-move-54e7484c.service	t23 runs, and the new server is asked whether it can go on there
+ferry-move-54e7484c.service	t23 can move as it is, to AMD EPYC 9V74 80-Core Processor: it was made ready to travel
+ferry-move-54e7484c.service	t23 is copied while it runs
+ferry-move-54e7484c.service	  9.749 s  round 2 took 0.355 s
+ferry-move-54e7484c.service	  9.883 s  round 3 took 0.134 s
+ferry-move-54e7484c.service	t23 is held still for its last changes
+ferry-move-54e7484c.service	  9.892 s  it is paused
+ferry-move-54e7484c.service	  9.899 s  its state is taken
+ferry-move-54e7484c.service	 10.008 s  its last changes are there: 411 KiB
+ferry-move-54e7484c.service	 10.215 s  the new server has all of it
+ferry-move-54e7484c.service	t23 is given to the new server
+ferry-move-54e7484c.service	t23 runs on the new server, and was held still for 0.40 s. This server sends on what still comes for it here, and has to stay on until its old connections end
+ferry-move-54e7484c.service	trial: old-runs cut 8
+ferry-move-54e7484c.service	Nothing of t23 goes through this server any more, and as far as t23 goes it can be switched off now. 1 connection that went through here is broken by that. What t23 left here is stopped, an old copy; to remove it say `vx machine remove mch_e8b4aefa3a7715c150bf`
+ferry-move-54e7484c.service	ferry-move-54e7484c.service: Deactivated successfully.
+ferry-move-54e7484c.service	ferry-move-54e7484c.service: Consumed 9.920s CPU time over 1min 7.314s wall clock time, 182.8M memory peak.
+ferry-move-64f6dce4.service	Starting ferry-move-64f6dce4.service - ferry move 64f6dce4...
+ferry-move-64f6dce4.service	Started ferry-move-64f6dce4.service - ferry move 64f6dce4.
+ferry-move-64f6dce4.service	t24 is held still for a moment, to see what it needs
+ferry-move-64f6dce4.service	  0.000 s  it was held still for 0.023 s to look at it
+ferry-move-64f6dce4.service	t24 runs, and the new server is asked whether it can go on there
+ferry-move-64f6dce4.service	t24 can move as it is, to AMD EPYC 9V74 80-Core Processor: it was made ready to travel
+ferry-move-64f6dce4.service	t24 runs on here, and nowhere else: Connection reset by peer (os error 104)
+ferry-move-64f6dce4.service	ferry-move-64f6dce4.service: Deactivated successfully.
+ferry-move-64f6dce4.service	ferry-move-64f6dce4.service: Consumed 213ms CPU time over 3.453s wall clock time, 91.9M memory peak.
+ferry-move-a2900681.service	Starting ferry-move-a2900681.service - ferry move a2900681...
+ferry-move-a2900681.service	Started ferry-move-a2900681.service - ferry move a2900681.
+ferry-move-a2900681.service	t25 is held still for a moment, to see what it needs
+ferry-move-a2900681.service	  0.000 s  it was held still for 0.020 s to look at it
+ferry-move-a2900681.service	t25 runs, and the new server is asked whether it can go on there
+ferry-move-a2900681.service	t25 can move as it is, to AMD EPYC 9V74 80-Core Processor: it was made ready to travel
+ferry-move-a2900681.service	t25 runs on here, and nowhere else: Broken pipe (os error 32)
+ferry-move-a2900681.service	ferry-move-a2900681.service: Deactivated successfully.
+ferry-move-a2900681.service	ferry-move-a2900681.service: Consumed 325ms CPU time over 11.382s wall clock time, 141.2M memory peak.
+ferry-move-adc9c50d.service	Starting ferry-move-adc9c50d.service - ferry move adc9c50d...
+ferry-move-adc9c50d.service	Started ferry-move-adc9c50d.service - ferry move adc9c50d.
+ferry-move-adc9c50d.service	t26 is held still for a moment, to see what it needs
+ferry-move-adc9c50d.service	  0.000 s  it was held still for 0.029 s to look at it
+ferry-move-adc9c50d.service	t26 runs, and the new server is asked whether it can go on there
+ferry-move-adc9c50d.service	t26 can move as it is, to AMD EPYC 9V74 80-Core Processor: it was made ready to travel
+ferry-move-adc9c50d.service	t26 runs on here, and nowhere else: the line is cut: failed to fill whole buffer
+ferry-move-adc9c50d.service	ferry-move-adc9c50d.service: Deactivated successfully.
+ferry-move-adc9c50d.service	ferry-move-adc9c50d.service: Consumed 232ms CPU time over 4.286s wall clock time, 96.1M memory peak.
+ferry-move-b88fb7ae.service	Starting ferry-move-b88fb7ae.service - ferry move b88fb7ae...
+ferry-move-b88fb7ae.service	Started ferry-move-b88fb7ae.service - ferry move b88fb7ae.
+ferry-move-b88fb7ae.service	t27 is held still for a moment, to see what it needs
+ferry-move-b88fb7ae.service	  0.000 s  it was held still for 0.025 s to look at it
+ferry-move-b88fb7ae.service	t27 runs, and the new server is asked whether it can go on there
+ferry-move-b88fb7ae.service	t27 can move as it is, to AMD EPYC 9V74 80-Core Processor: it was made ready to travel
+ferry-move-b88fb7ae.service	t27 runs on here, and nowhere else: the line is cut: Resource temporarily unavailable (os error 11)
+ferry-move-b88fb7ae.service	ferry-move-b88fb7ae.service: Deactivated successfully.
+ferry-move-b88fb7ae.service	ferry-move-b88fb7ae.service: Consumed 1.447s CPU time over 3min 5.152s wall clock time, 369.8M memory peak.
+ferry-move-cebab0cc.service	Starting ferry-move-cebab0cc.service - ferry move cebab0cc...
+ferry-move-cebab0cc.service	Started ferry-move-cebab0cc.service - ferry move cebab0cc.
+ferry-move-cebab0cc.service	t28 is held still for a moment, to see what it needs
+ferry-move-cebab0cc.service	  0.000 s  it was held still for 0.018 s to look at it
+ferry-move-cebab0cc.service	t28 runs, and the new server is asked whether it can go on there
+ferry-move-cebab0cc.service	t28 can move as it is, to AMD EPYC 9V74 80-Core Processor: it was made ready to travel
+ferry-move-cebab0cc.service	t28 is copied while it runs
+ferry-move-cebab0cc.service	t28 runs on here, and nowhere else: Connection reset by peer (os error 104)
+ferry-move-cebab0cc.service	ferry-move-cebab0cc.service: Deactivated successfully.
+ferry-move-cebab0cc.service	ferry-move-cebab0cc.service: Consumed 364ms CPU time over 5.824s wall clock time, 160.9M memory peak.
+ferry-move-473cd9cf.service	Starting ferry-move-473cd9cf.service - ferry move 473cd9cf...
+ferry-move-473cd9cf.service	Started ferry-move-473cd9cf.service - ferry move 473cd9cf.
+ferry-move-473cd9cf.service	t29 is held still for a moment, to see what it needs
+ferry-move-473cd9cf.service	  0.000 s  it was held still for 0.025 s to look at it
+ferry-move-473cd9cf.service	t29 runs, and the new server is asked whether it can go on there
+ferry-move-473cd9cf.service	t29 can move as it is, to AMD EPYC 9V74 80-Core Processor: it was made ready to travel
+ferry-move-473cd9cf.service	t29 is copied while it runs
+ferry-move-473cd9cf.service	t29 runs on here, and nowhere else: Resource temporarily unavailable (os error 11)
+ferry-move-473cd9cf.service	ferry-move-473cd9cf.service: Deactivated successfully.
+ferry-move-473cd9cf.service	ferry-move-473cd9cf.service: Consumed 577ms CPU time over 20.770s wall clock time, 245.6M memory peak.
+ferry-move-3a14e30d.service	Starting ferry-move-3a14e30d.service - ferry move 3a14e30d...
+ferry-move-3a14e30d.service	Started ferry-move-3a14e30d.service - ferry move 3a14e30d.
+ferry-move-3a14e30d.service	t30 is held still for a moment, to see what it needs
+ferry-move-3a14e30d.service	  0.000 s  it was held still for 0.051 s to look at it
+ferry-move-3a14e30d.service	t30 runs, and the new server is asked whether it can go on there
+ferry-move-3a14e30d.service	t30 can move as it is, to AMD EPYC 9V74 80-Core Processor: it was made ready to travel
+ferry-move-3a14e30d.service	t30 is copied while it runs
+ferry-move-3a14e30d.service	 10.314 s  round 2 took 0.351 s
+ferry-move-3a14e30d.service	 10.454 s  round 3 took 0.139 s
+ferry-move-3a14e30d.service	t30 is held still for its last changes
+ferry-move-3a14e30d.service	 10.463 s  it is paused
+ferry-move-3a14e30d.service	 10.471 s  its state is taken
+ferry-move-3a14e30d.service	 10.584 s  its last changes are there: 556 KiB
+ferry-move-3a14e30d.service	t30 runs on here, and nowhere else: the line is cut: failed to fill whole buffer
+ferry-move-3a14e30d.service	ferry-move-3a14e30d.service: Deactivated successfully.
+ferry-move-3a14e30d.service	ferry-move-3a14e30d.service: Consumed 10.148s CPU time over 12.657s wall clock time, 180.9M memory peak.
+ferry-move-9658eac9.service	Starting ferry-move-9658eac9.service - ferry move 9658eac9...
+ferry-move-9658eac9.service	Started ferry-move-9658eac9.service - ferry move 9658eac9.
+ferry-move-9658eac9.service	t31 is held still for a moment, to see what it needs
+ferry-move-9658eac9.service	  0.000 s  it was held still for 0.022 s to look at it
+ferry-move-9658eac9.service	t31 runs, and the new server is asked whether it can go on there
+ferry-move-9658eac9.service	t31 can move as it is, to AMD EPYC 9V74 80-Core Processor: it was made ready to travel
+ferry-move-9658eac9.service	t31 is copied while it runs
+ferry-move-9658eac9.service	  9.905 s  round 2 took 0.362 s
+ferry-move-9658eac9.service	 10.042 s  round 3 took 0.136 s
+ferry-move-9658eac9.service	t31 is held still for its last changes
+ferry-move-9658eac9.service	 10.048 s  it is paused
+ferry-move-9658eac9.service	 10.057 s  its state is taken
+ferry-move-9658eac9.service	 10.162 s  its last changes are there: 429 KiB
+ferry-move-9658eac9.service	t31 runs on here, and nowhere else: the line is cut: Resource temporarily unavailable (os error 11)
+ferry-move-9658eac9.service	ferry-move-9658eac9.service: Deactivated successfully.
+ferry-move-9658eac9.service	ferry-move-9658eac9.service: Consumed 10.020s CPU time over 19.411s wall clock time, 184.4M memory peak.
+ferry-move-4b5f0aa2.service	Starting ferry-move-4b5f0aa2.service - ferry move 4b5f0aa2...
+ferry-move-4b5f0aa2.service	Started ferry-move-4b5f0aa2.service - ferry move 4b5f0aa2.
+ferry-move-4b5f0aa2.service	t32 is held still for a moment, to see what it needs
+ferry-move-4b5f0aa2.service	  0.000 s  it was held still for 0.016 s to look at it
+ferry-move-4b5f0aa2.service	t32 runs, and the new server is asked whether it can go on there
+ferry-move-4b5f0aa2.service	t32 can move as it is, to AMD EPYC 9V74 80-Core Processor: it was made ready to travel
+ferry-move-4b5f0aa2.service	t32 is copied while it runs
+ferry-move-4b5f0aa2.service	 10.820 s  round 2 took 0.365 s
+ferry-move-4b5f0aa2.service	 10.936 s  round 3 took 0.115 s
+ferry-move-4b5f0aa2.service	t32 is held still for its last changes
+ferry-move-4b5f0aa2.service	 10.948 s  it is paused
+ferry-move-4b5f0aa2.service	 10.956 s  its state is taken
+ferry-move-4b5f0aa2.service	 11.065 s  its last changes are there: 470 KiB
+ferry-move-4b5f0aa2.service	t32 runs on here, and nowhere else: the line is cut: failed to fill whole buffer
+ferry-move-4b5f0aa2.service	ferry-move-4b5f0aa2.service: Deactivated successfully.
+ferry-move-4b5f0aa2.service	ferry-move-4b5f0aa2.service: Consumed 9.998s CPU time over 12.574s wall clock time, 183.5M memory peak.
+ferry-move-0d488cca.service	Starting ferry-move-0d488cca.service - ferry move 0d488cca...
+ferry-move-0d488cca.service	Started ferry-move-0d488cca.service - ferry move 0d488cca.
+ferry-move-0d488cca.service	t33 is held still for a moment, to see what it needs
+ferry-move-0d488cca.service	  0.000 s  it was held still for 0.050 s to look at it
+ferry-move-0d488cca.service	t33 runs, and the new server is asked whether it can go on there
+ferry-move-0d488cca.service	t33 can move as it is, to AMD EPYC 9V74 80-Core Processor: it was made ready to travel
+ferry-move-0d488cca.service	t33 is copied while it runs
+ferry-move-0d488cca.service	 10.003 s  round 2 took 0.346 s
+ferry-move-0d488cca.service	 10.132 s  round 3 took 0.128 s
+ferry-move-0d488cca.service	t33 is held still for its last changes
+ferry-move-0d488cca.service	 10.140 s  it is paused
+ferry-move-0d488cca.service	 10.148 s  its state is taken
+ferry-move-0d488cca.service	 10.258 s  its last changes are there: 504 KiB
+ferry-move-0d488cca.service	t33 runs on here, and nowhere else: the line is cut: Resource temporarily unavailable (os error 11)
+ferry-move-0d488cca.service	ferry-move-0d488cca.service: Deactivated successfully.
+ferry-move-0d488cca.service	ferry-move-0d488cca.service: Consumed 9.979s CPU time over 19.423s wall clock time, 183.1M memory peak.
+ferry-move-a95c85e1.service	Starting ferry-move-a95c85e1.service - ferry move a95c85e1...
+ferry-move-a95c85e1.service	Started ferry-move-a95c85e1.service - ferry move a95c85e1.
+ferry-move-a95c85e1.service	t34 is held still for a moment, to see what it needs
+ferry-move-a95c85e1.service	  0.000 s  it was held still for 0.022 s to look at it
+ferry-move-a95c85e1.service	t34 runs, and the new server is asked whether it can go on there
+ferry-move-a95c85e1.service	t34 can move as it is, to AMD EPYC 9V74 80-Core Processor: it was made ready to travel
+ferry-move-a95c85e1.service	t34 is copied while it runs
+ferry-move-a95c85e1.service	 10.487 s  round 2 took 0.359 s
+ferry-move-a95c85e1.service	 10.650 s  round 3 took 0.163 s
+ferry-move-a95c85e1.service	 10.754 s  round 4 took 0.103 s
+ferry-move-a95c85e1.service	t34 is held still for its last changes
+ferry-move-a95c85e1.service	 10.760 s  it is paused
+ferry-move-a95c85e1.service	 10.767 s  its state is taken
+ferry-move-a95c85e1.service	 10.874 s  its last changes are there: 448 KiB
+ferry-move-a95c85e1.service	t34 runs on here, and nowhere else: the line is cut: failed to fill whole buffer
+ferry-move-a95c85e1.service	ferry-move-a95c85e1.service: Deactivated successfully.
+ferry-move-a95c85e1.service	ferry-move-a95c85e1.service: Consumed 10.119s CPU time over 12.282s wall clock time, 187.5M memory peak.
+ferry-move-0631ce63.service	Starting ferry-move-0631ce63.service - ferry move 0631ce63...
+ferry-move-0631ce63.service	Started ferry-move-0631ce63.service - ferry move 0631ce63.
+ferry-move-0631ce63.service	t35 is held still for a moment, to see what it needs
+ferry-move-0631ce63.service	  0.000 s  it was held still for 0.017 s to look at it
+ferry-move-0631ce63.service	t35 runs, and the new server is asked whether it can go on there
+ferry-move-0631ce63.service	t35 can move as it is, to AMD EPYC 9V74 80-Core Processor: it was made ready to travel
+ferry-move-0631ce63.service	t35 is copied while it runs
+ferry-move-0631ce63.service	  9.694 s  round 2 took 0.375 s
+ferry-move-0631ce63.service	  9.837 s  round 3 took 0.143 s
+ferry-move-0631ce63.service	t35 is held still for its last changes
+ferry-move-0631ce63.service	  9.848 s  it is paused
+ferry-move-0631ce63.service	  9.855 s  its state is taken
+ferry-move-0631ce63.service	  9.973 s  its last changes are there: 474 KiB
+ferry-move-0631ce63.service	t35 runs on here, and nowhere else: the line is cut: Resource temporarily unavailable (os error 11)
+ferry-move-0631ce63.service	ferry-move-0631ce63.service: Deactivated successfully.
+ferry-move-0631ce63.service	ferry-move-0631ce63.service: Consumed 10.193s CPU time over 19.409s wall clock time, 181.9M memory peak.
+ferry-move-d8ed1d73.service	Starting ferry-move-d8ed1d73.service - ferry move d8ed1d73...
+ferry-move-d8ed1d73.service	Started ferry-move-d8ed1d73.service - ferry move d8ed1d73.
+ferry-move-d8ed1d73.service	t36 is held still for a moment, to see what it needs
+ferry-move-d8ed1d73.service	  0.000 s  it was held still for 0.019 s to look at it
+ferry-move-d8ed1d73.service	t36 runs, and the new server is asked whether it can go on there
+ferry-move-d8ed1d73.service	t36 can move as it is, to AMD EPYC 9V74 80-Core Processor: it was made ready to travel
+ferry-move-d8ed1d73.service	t36 is copied while it runs
+ferry-move-d8ed1d73.service	 10.634 s  round 2 took 0.354 s
+ferry-move-d8ed1d73.service	 10.778 s  round 3 took 0.144 s
+ferry-move-d8ed1d73.service	t36 is held still for its last changes
+ferry-move-d8ed1d73.service	 10.786 s  it is paused
+ferry-move-d8ed1d73.service	 10.794 s  its state is taken
+ferry-move-d8ed1d73.service	 10.893 s  its last changes are there: 433 KiB
+ferry-move-d8ed1d73.service	 11.024 s  the new server has all of it
+ferry-move-d8ed1d73.service	t36 is given to the new server
+ferry-move-d8ed1d73.service	t36 runs on the new server. This server sends on what still comes for it here, and has to stay on until its old connections end
+ferry-move-d8ed1d73.service	Nothing of t36 goes through this server any more, and as far as t36 goes it can be switched off now. What t36 left here is stopped, an old copy; to remove it say `vx machine remove mch_77bd715a9e73170a5ccf`
+ferry-move-d8ed1d73.service	ferry-move-d8ed1d73.service: Deactivated successfully.
+ferry-move-d8ed1d73.service	ferry-move-d8ed1d73.service: Consumed 10.093s CPU time over 1min 7.858s wall clock time, 184.7M memory peak.
+ferry-move-a3a490e9.service	Starting ferry-move-a3a490e9.service - ferry move a3a490e9...
+ferry-move-a3a490e9.service	Started ferry-move-a3a490e9.service - ferry move a3a490e9.
+ferry-move-a3a490e9.service	t37 is held still for a moment, to see what it needs
+ferry-move-a3a490e9.service	  0.000 s  it was held still for 0.025 s to look at it
+ferry-move-a3a490e9.service	t37 runs, and the new server is asked whether it can go on there
+ferry-move-a3a490e9.service	t37 can move as it is, to AMD EPYC 9V74 80-Core Processor: it was made ready to travel
+ferry-move-a3a490e9.service	t37 is copied while it runs
+ferry-move-a3a490e9.service	 10.819 s  round 2 took 0.366 s
+ferry-move-a3a490e9.service	 10.958 s  round 3 took 0.139 s
+ferry-move-a3a490e9.service	t37 is held still for its last changes
+ferry-move-a3a490e9.service	 10.970 s  it is paused
+ferry-move-a3a490e9.service	 10.977 s  its state is taken
+ferry-move-a3a490e9.service	 11.083 s  its last changes are there: 447 KiB
+ferry-move-a3a490e9.service	 11.601 s  the new server has all of it
+ferry-move-a3a490e9.service	t37 is given to the new server
+ferry-move-a3a490e9.service	t37 runs on the new server. This server sends on what still comes for it here, and has to stay on until its old connections end
+ferry-move-a3a490e9.service	Nothing of t37 goes through this server any more, and as far as t37 goes it can be switched off now. What t37 left here is stopped, an old copy; to remove it say `vx machine remove mch_6af251a5305423995dbc`
+ferry-move-a3a490e9.service	ferry-move-a3a490e9.service: Deactivated successfully.
+ferry-move-a3a490e9.service	ferry-move-a3a490e9.service: Consumed 10.328s CPU time over 1min 57.600s wall clock time, 181.3M memory peak.
+ferry-move-172136ac.service	Starting ferry-move-172136ac.service - ferry move 172136ac...
+ferry-move-172136ac.service	Started ferry-move-172136ac.service - ferry move 172136ac.
+ferry-move-172136ac.service	t38 is held still for a moment, to see what it needs
+ferry-move-172136ac.service	  0.000 s  it was held still for 0.024 s to look at it
+ferry-move-172136ac.service	t38 runs, and the new server is asked whether it can go on there
+ferry-move-172136ac.service	t38 can move as it is, to AMD EPYC 9V74 80-Core Processor: it was made ready to travel
+ferry-move-172136ac.service	t38 is copied while it runs
+ferry-move-172136ac.service	  9.853 s  round 2 took 0.359 s
+ferry-move-172136ac.service	  9.985 s  round 3 took 0.131 s
+ferry-move-172136ac.service	t38 is held still for its last changes
+ferry-move-172136ac.service	  9.992 s  it is paused
+ferry-move-172136ac.service	 10.000 s  its state is taken
+ferry-move-172136ac.service	 10.107 s  its last changes are there: 465 KiB
+ferry-move-172136ac.service	 10.426 s  the new server has all of it
+ferry-move-172136ac.service	t38 is given to the new server
+ferry-move-172136ac.service	t38 runs on the new server. This server sends on what still comes for it here, and has to stay on until its old connections end
+ferry-move-172136ac.service	Nothing of t38 goes through this server any more, and as far as t38 goes it can be switched off now. What t38 left here is stopped, an old copy; to remove it say `vx machine remove mch_569ea8bc5329aff89fe6`
+ferry-move-172136ac.service	ferry-move-172136ac.service: Deactivated successfully.
+ferry-move-172136ac.service	ferry-move-172136ac.service: Consumed 9.892s CPU time over 1min 7.706s wall clock time, 184.5M memory peak.
+ferry-move-b4b505e0.service	Starting ferry-move-b4b505e0.service - ferry move b4b505e0...
+ferry-move-b4b505e0.service	Started ferry-move-b4b505e0.service - ferry move b4b505e0.
+ferry-move-b4b505e0.service	t39 is held still for a moment, to see what it needs
+ferry-move-b4b505e0.service	  0.000 s  it was held still for 0.022 s to look at it
+ferry-move-b4b505e0.service	t39 runs, and the new server is asked whether it can go on there
+ferry-move-b4b505e0.service	t39 can move as it is, to AMD EPYC 9V74 80-Core Processor: it was made ready to travel
+ferry-move-b4b505e0.service	t39 is copied while it runs
+ferry-move-b4b505e0.service	  9.949 s  round 2 took 0.351 s
+ferry-move-b4b505e0.service	 10.082 s  round 3 took 0.132 s
+ferry-move-b4b505e0.service	t39 is held still for its last changes
+ferry-move-b4b505e0.service	 10.091 s  it is paused
+ferry-move-b4b505e0.service	 10.098 s  its state is taken
+ferry-move-b4b505e0.service	 10.216 s  its last changes are there: 524 KiB
+ferry-move-b4b505e0.service	 10.527 s  the new server has all of it
+ferry-move-b4b505e0.service	t39 is given to the new server
+ferry-move-b4b505e0.service	t39 runs on the new server. This server sends on what still comes for it here, and has to stay on until its old connections end
+ferry-move-b4b505e0.service	Nothing of t39 goes through this server any more, and as far as t39 goes it can be switched off now. What t39 left here is stopped, an old copy; to remove it say `vx machine remove mch_033e35dcecaec0415b50`
+ferry-move-b4b505e0.service	ferry-move-b4b505e0.service: Deactivated successfully.
+ferry-move-b4b505e0.service	ferry-move-b4b505e0.service: Consumed 9.974s CPU time over 1min 54.288s wall clock time, 186.2M memory peak.
+ferry-move-40142c5c.service	Starting ferry-move-40142c5c.service - ferry move 40142c5c...
+ferry-move-40142c5c.service	Started ferry-move-40142c5c.service - ferry move 40142c5c.
+ferry-move-40142c5c.service	t40 is held still for a moment, to see what it needs
+ferry-move-40142c5c.service	  0.000 s  it was held still for 0.142 s to look at it
+ferry-move-40142c5c.service	t40 runs, and the new server is asked whether it can go on there
+ferry-move-40142c5c.service	t40 can move as it is, to AMD EPYC 9V74 80-Core Processor: it was made ready to travel
+ferry-move-40142c5c.service	t40 is copied while it runs
+ferry-move-40142c5c.service	  9.996 s  round 2 took 0.357 s
+ferry-move-40142c5c.service	 10.124 s  round 3 took 0.127 s
+ferry-move-40142c5c.service	t40 is held still for its last changes
+ferry-move-40142c5c.service	 10.142 s  it is paused
+ferry-move-40142c5c.service	 10.150 s  its state is taken
+ferry-move-40142c5c.service	 10.247 s  its last changes are there: 400 KiB
+ferry-move-40142c5c.service	 10.377 s  the new server has all of it
+ferry-move-40142c5c.service	t40 is given to the new server
+ferry-move-40142c5c.service	t40 runs on the new server. This server sends on what still comes for it here, and has to stay on until its old connections end
+ferry-move-40142c5c.service	Nothing of t40 goes through this server any more, and as far as t40 goes it can be switched off now. What t40 left here is stopped, an old copy; to remove it say `vx machine remove mch_225693050fea4aa7b078`
+ferry-move-40142c5c.service	ferry-move-40142c5c.service: Deactivated successfully.
+ferry-move-40142c5c.service	ferry-move-40142c5c.service: Consumed 9.996s CPU time over 1min 7.805s wall clock time, 182.9M memory peak.
+ferry-move-c317e0cf.service	Starting ferry-move-c317e0cf.service - ferry move c317e0cf...
+ferry-move-c317e0cf.service	Started ferry-move-c317e0cf.service - ferry move c317e0cf.
+ferry-move-c317e0cf.service	t41 is held still for a moment, to see what it needs
+ferry-move-c317e0cf.service	  0.000 s  it was held still for 0.018 s to look at it
+ferry-move-c317e0cf.service	t41 runs, and the new server is asked whether it can go on there
+ferry-move-c317e0cf.service	t41 can move as it is, to AMD EPYC 9V74 80-Core Processor: it was made ready to travel
+ferry-move-c317e0cf.service	t41 is copied while it runs
+ferry-move-c317e0cf.service	 10.071 s  round 2 took 0.354 s
+ferry-move-c317e0cf.service	 10.200 s  round 3 took 0.128 s
+ferry-move-c317e0cf.service	t41 is held still for its last changes
+ferry-move-c317e0cf.service	 10.209 s  it is paused
+ferry-move-c317e0cf.service	 10.217 s  its state is taken
+ferry-move-c317e0cf.service	 10.327 s  its last changes are there: 453 KiB
+ferry-move-c317e0cf.service	 10.456 s  the new server has all of it
+ferry-move-c317e0cf.service	t41 is given to the new server
+ferry-move-c317e0cf.service	t41 runs on the new server. This server sends on what still comes for it here, and has to stay on until its old connections end
+ferry-move-c317e0cf.service	Nothing of t41 goes through this server any more, and as far as t41 goes it can be switched off now. What t41 left here is stopped, an old copy; to remove it say `vx machine remove mch_d05e79f00ed1a8d20229`
+ferry-move-c317e0cf.service	ferry-move-c317e0cf.service: Deactivated successfully.
+ferry-move-c317e0cf.service	ferry-move-c317e0cf.service: Consumed 10.081s CPU time over 1min 7.675s wall clock time, 178.6M memory peak.
+ferry-move-bf551bf4.service	Starting ferry-move-bf551bf4.service - ferry move bf551bf4...
+ferry-move-bf551bf4.service	Started ferry-move-bf551bf4.service - ferry move bf551bf4.
+ferry-move-bf551bf4.service	t42 is held still for a moment, to see what it needs
+ferry-move-bf551bf4.service	  0.000 s  it was held still for 0.021 s to look at it
+ferry-move-bf551bf4.service	t42 runs, and the new server is asked whether it can go on there
+ferry-move-bf551bf4.service	t42 can move as it is, to AMD EPYC 9V74 80-Core Processor: it was made ready to travel
+ferry-move-bf551bf4.service	t42 is copied while it runs
+ferry-move-bf551bf4.service	 10.153 s  round 2 took 0.358 s
+ferry-move-bf551bf4.service	 10.292 s  round 3 took 0.138 s
+ferry-move-bf551bf4.service	t42 is held still for its last changes
+ferry-move-bf551bf4.service	 10.300 s  it is paused
+ferry-move-bf551bf4.service	 10.308 s  its state is taken
+ferry-move-bf551bf4.service	 10.410 s  its last changes are there: 459 KiB
+ferry-move-bf551bf4.service	 10.703 s  the new server has all of it
+ferry-move-bf551bf4.service	t42 is given to the new server
+ferry-move-bf551bf4.service	t42 runs on the new server, and was held still for 0.49 s. This server sends on what still comes for it here, and has to stay on until its old connections end
+ferry-move-bf551bf4.service	Nothing of t42 goes through this server any more, and as far as t42 goes it can be switched off now. What t42 left here is stopped, an old copy; to remove it say `vx machine remove mch_8fe5500355c0e0761293`
+ferry-move-bf551bf4.service	ferry-move-bf551bf4.service: Deactivated successfully.
+ferry-move-bf551bf4.service	ferry-move-bf551bf4.service: Consumed 10.001s CPU time over 1min 7.217s wall clock time, 178.9M memory peak.
+ferry-move-7506606f.service	Starting ferry-move-7506606f.service - ferry move 7506606f...
+ferry-move-7506606f.service	Started ferry-move-7506606f.service - ferry move 7506606f.
+ferry-move-7506606f.service	t43 is held still for a moment, to see what it needs
+ferry-move-7506606f.service	  0.000 s  it was held still for 0.026 s to look at it
+ferry-move-7506606f.service	t43 runs, and the new server is asked whether it can go on there
+ferry-move-7506606f.service	t43 can move as it is, to AMD EPYC 9V74 80-Core Processor: it was made ready to travel
+ferry-move-7506606f.service	t43 is copied while it runs
+ferry-move-7506606f.service	 10.581 s  round 2 took 0.363 s
+ferry-move-7506606f.service	 10.752 s  round 3 took 0.170 s
+ferry-move-7506606f.service	 10.899 s  round 4 took 0.147 s
+ferry-move-7506606f.service	t43 is held still for its last changes
+ferry-move-7506606f.service	 10.907 s  it is paused
+ferry-move-7506606f.service	 10.915 s  its state is taken
+ferry-move-7506606f.service	 11.023 s  its last changes are there: 485 KiB
+ferry-move-7506606f.service	 11.210 s  the new server has all of it
+ferry-move-7506606f.service	t43 is given to the new server
+ferry-move-7506606f.service	trial: old-gone cut 45 taken-back
+ferry-move-7506606f.service	the new server does not answer, and may have let t43 go on already. It is held still here until the new server answers. If that server is lost for good, take the machine back with `ferry moves --take-back t43`
+ferry-move-7506606f.service	t43 goes on here again
+ferry-move-7506606f.service	t43 runs on here, and nowhere else: somebody here took it back
+ferry-move-7506606f.service	ferry-move-7506606f.service: Deactivated successfully.
+ferry-move-7506606f.service	ferry-move-7506606f.service: Consumed 10.171s CPU time over 57.810s wall clock time, 184.3M memory peak.
+ferry-move-88781257.service	Starting ferry-move-88781257.service - ferry move 88781257...
+ferry-move-88781257.service	Started ferry-move-88781257.service - ferry move 88781257.
+ferry-move-88781257.service	t44 is held still for a moment, to see what it needs
+ferry-move-88781257.service	  0.000 s  it was held still for 0.465 s to look at it
+ferry-move-88781257.service	t44 runs, and the new server is asked whether it can go on there
+ferry-move-88781257.service	t44 can move as it is, to AMD EPYC 9V74 80-Core Processor: it was made ready to travel
+ferry-move-88781257.service	t44 is copied while it runs
+ferry-move-88781257.service	 11.462 s  round 2 took 0.373 s
+ferry-move-88781257.service	 11.588 s  round 3 took 0.126 s
+ferry-move-88781257.service	t44 is held still for its last changes
+ferry-move-88781257.service	 11.601 s  it is paused
+ferry-move-88781257.service	 11.609 s  its state is taken
+ferry-move-88781257.service	 11.709 s  its last changes are there: 429 KiB
+ferry-move-88781257.service	 11.857 s  the new server has all of it
+ferry-move-88781257.service	t44 is given to the new server
+ferry-move-88781257.service	t44 runs on the new server, and was held still for 0.44 s. This server sends on what still comes for it here, and has to stay on until its old connections end
+ferry-move-88781257.service	Nothing of t44 goes through this server any more, and as far as t44 goes it can be switched off now. What t44 left here is stopped, an old copy; to remove it say `vx machine remove mch_61aa07e91fcdf40a20bb`
+ferry-move-88781257.service	ferry-move-88781257.service: Deactivated successfully.
+ferry-move-88781257.service	ferry-move-88781257.service: Consumed 10.121s CPU time over 1min 7.792s wall clock time, 185.8M memory peak.
+ferry-move-65684ce7.service	Starting ferry-move-65684ce7.service - ferry move 65684ce7...
+ferry-move-65684ce7.service	Started ferry-move-65684ce7.service - ferry move 65684ce7.
+ferry-move-65684ce7.service	t45 is held still for a moment, to see what it needs
+ferry-move-65684ce7.service	  0.000 s  it was held still for 0.025 s to look at it
+ferry-move-65684ce7.service	t45 runs, and the new server is asked whether it can go on there
+ferry-move-65684ce7.service	t45 can move as it is, to AMD EPYC 9V74 80-Core Processor: it was made ready to travel
+ferry-move-65684ce7.service	t45 is copied while it runs
+ferry-move-65684ce7.service	 10.150 s  round 2 took 0.376 s
+ferry-move-65684ce7.service	 10.300 s  round 3 took 0.149 s
+ferry-move-65684ce7.service	t45 is held still for its last changes
+ferry-move-65684ce7.service	 10.309 s  it is paused
+ferry-move-65684ce7.service	 10.317 s  its state is taken
+ferry-move-65684ce7.service	 10.435 s  its last changes are there: 596 KiB
+ferry-move-65684ce7.service	 10.929 s  the new server has all of it
+ferry-move-65684ce7.service	t45 is given to the new server
+ferry-move-65684ce7.service	trial: old-gone cut 25 taken-over
+ferry-move-65684ce7.service	the new server does not answer, and may have let t45 go on already. It is held still here until the new server answers. If that server is lost for good, take the machine back with `ferry moves --take-back t45`
+ferry-move-65684ce7.service	t45 runs on the new server. This server sends on what still comes for it here, and has to stay on until its old connections end
+ferry-move-65684ce7.service	Nothing of t45 goes through this server any more, and as far as t45 goes it can be switched off now. What t45 left here is stopped, an old copy; to remove it say `vx machine remove mch_93020050c35354d24429`
+ferry-move-65684ce7.service	ferry-move-65684ce7.service: Deactivated successfully.
+ferry-move-65684ce7.service	ferry-move-65684ce7.service: Consumed 10.011s CPU time over 1min 18.995s wall clock time, 183.8M memory peak.
+ferry-move-625feacf.service	Starting ferry-move-625feacf.service - ferry move 625feacf...
+ferry-move-625feacf.service	Started ferry-move-625feacf.service - ferry move 625feacf.
+ferry-move-625feacf.service	t46 is held still for a moment, to see what it needs
+ferry-move-625feacf.service	  0.000 s  it was held still for 0.161 s to look at it
+ferry-move-625feacf.service	t46 runs, and the new server is asked whether it can go on there
+ferry-move-625feacf.service	t46 can move as it is, to AMD EPYC 9V74 80-Core Processor: it was made ready to travel
+ferry-move-625feacf.service	t46 is copied while it runs
+ferry-move-625feacf.service	 10.270 s  round 2 took 0.355 s
+ferry-move-625feacf.service	 10.394 s  round 3 took 0.124 s
+ferry-move-625feacf.service	t46 is held still for its last changes
+ferry-move-625feacf.service	 10.402 s  it is paused
+ferry-move-625feacf.service	 10.410 s  its state is taken
+ferry-move-625feacf.service	 10.513 s  its last changes are there: 488 KiB
+ferry-move-625feacf.service	 10.641 s  the new server has all of it
+ferry-move-625feacf.service	t46 is given to the new server
+ferry-move-625feacf.service	t46 runs on the new server, and was held still for 0.36 s. This server sends on what still comes for it here, and has to stay on until its old connections end
+ferry-move-625feacf.service	Stopping ferry-move-625feacf.service - ferry move 625feacf...
+ferry-move-625feacf.service	ferry-move-625feacf.service: Deactivated successfully.
+ferry-move-625feacf.service	Stopped ferry-move-625feacf.service - ferry move 625feacf.
+ferry-move-625feacf.service	ferry-move-625feacf.service: Consumed 9.946s CPU time over 16.449s wall clock time, 184.2M memory peak.
+ferry-move-625feacf.service	Starting ferry-move-625feacf.service - ferry move 625feacf...
+ferry-move-625feacf.service	Started ferry-move-625feacf.service - ferry move 625feacf.
+ferry-move-625feacf.service	Nothing of t46 goes through this server any more, and as far as t46 goes it can be switched off now. What t46 left here is stopped, an old copy; to remove it say `vx machine remove mch_b883f63800365ada8530`
+ferry-move-625feacf.service	ferry-move-625feacf.service: Deactivated successfully.
+ferry-move-e5c2f29c.service	Starting ferry-move-e5c2f29c.service - ferry move e5c2f29c...
+ferry-move-e5c2f29c.service	Started ferry-move-e5c2f29c.service - ferry move e5c2f29c.
+ferry-move-e5c2f29c.service	t47 is held still for a moment, to see what it needs
+ferry-move-e5c2f29c.service	  0.000 s  it was held still for 0.021 s to look at it
+ferry-move-e5c2f29c.service	t47 runs, and the new server is asked whether it can go on there
+ferry-move-e5c2f29c.service	t47 can move as it is, to AMD EPYC 9V74 80-Core Processor: it was made ready to travel
+ferry-move-e5c2f29c.service	t47 is copied while it runs
+ferry-move-e5c2f29c.service	 11.230 s  round 2 took 0.353 s
+ferry-move-e5c2f29c.service	 11.365 s  round 3 took 0.134 s
+ferry-move-e5c2f29c.service	t47 is held still for its last changes
+ferry-move-e5c2f29c.service	 11.374 s  it is paused
+ferry-move-e5c2f29c.service	 11.381 s  its state is taken
+ferry-move-e5c2f29c.service	 11.474 s  its last changes are there: 397 KiB
+ferry-move-e5c2f29c.service	 11.694 s  the new server has all of it
+ferry-move-e5c2f29c.service	t47 is given to the new server
+ferry-move-e5c2f29c.service	t47 runs on the new server, and was held still for 0.39 s. This server sends on what still comes for it here, and has to stay on until its old connections end
+ferry-move-e5c2f29c.service	Stopping ferry-move-e5c2f29c.service - ferry move e5c2f29c...
+ferry-move-e5c2f29c.service	ferry-move-e5c2f29c.service: Deactivated successfully.
+ferry-move-e5c2f29c.service	Stopped ferry-move-e5c2f29c.service - ferry move e5c2f29c.
+ferry-move-e5c2f29c.service	ferry-move-e5c2f29c.service: Consumed 9.976s CPU time over 16.897s wall clock time, 188.1M memory peak.
+ferry-move-e5c2f29c.service	Starting ferry-move-e5c2f29c.service - ferry move e5c2f29c...
+ferry-move-e5c2f29c.service	Started ferry-move-e5c2f29c.service - ferry move e5c2f29c.
+ferry-move-e5c2f29c.service	Nothing of t47 goes through this server any more, and as far as t47 goes it can be switched off now. What t47 left here is stopped, an old copy; to remove it say `vx machine remove mch_46be82e8e2b3e2d66065`
+ferry-move-e5c2f29c.service	ferry-move-e5c2f29c.service: Deactivated successfully.

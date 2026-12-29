@@ -1,0 +1,1174 @@
+ferry-visit-3d570a59.service	Starting ferry-visit-3d570a59.service - ferry visit 3d570a59...
+ferry-visit-3d570a59.service	Started ferry-visit-3d570a59.service - ferry visit 3d570a59.
+ferry-visit-3d570a59.service	A tab is there, and shop is copied to it while it runs
+ferry-visit-3d570a59.service	trial: visit-came kill
+ferry-visit-3d570a59.service	ferry-visit-3d570a59.service: Main process exited, code=killed, status=9/KILL
+ferry-visit-3d570a59.service	ferry-visit-3d570a59.service: Failed with result 'signal'.
+ferry-visit-3d570a59.service	ferry-visit-3d570a59.service: Scheduled restart job, restart counter is at 1.
+ferry-visit-3d570a59.service	Starting ferry-visit-3d570a59.service - ferry visit 3d570a59...
+ferry-visit-3d570a59.service	Started ferry-visit-3d570a59.service - ferry visit 3d570a59.
+ferry-visit-3d570a59.service	shop runs on here: ferry was ended here while the machine was copied
+ferry-visit-3d570a59.service	shop stayed here
+ferry-visit-3d570a59.service	ferry-visit-3d570a59.service: Deactivated successfully.
+ferry-visit-9874783d.service	Starting ferry-visit-9874783d.service - ferry visit 9874783d...
+ferry-visit-9874783d.service	Started ferry-visit-9874783d.service - ferry visit 9874783d.
+ferry-visit-9874783d.service	A tab is there, and shop is copied to it while it runs
+ferry-visit-9874783d.service	trial: visit-came run pkill -9 chrome
+ferry-visit-9874783d.service	  0.000 s  its disks are copied
+ferry-visit-9874783d.service	ferry: the tab is gone
+ferry-visit-9874783d.service	shop runs on here: the tab is gone
+ferry-visit-9874783d.service	shop stayed here
+ferry-visit-9874783d.service	ferry-visit-9874783d.service: Deactivated successfully.
+ferry-visit-9874783d.service	ferry-visit-9874783d.service: Consumed 4.508s CPU time over 10.075s wall clock time, 800.6M memory peak.
+ferry-visit-69bf2a29.service	Starting ferry-visit-69bf2a29.service - ferry visit 69bf2a29...
+ferry-visit-69bf2a29.service	Started ferry-visit-69bf2a29.service - ferry visit 69bf2a29.
+ferry-visit-69bf2a29.service	A tab is there, and shop is copied to it while it runs
+ferry-visit-69bf2a29.service	trial: visit-came run nft add table inet cut; nft "add chain inet cut in { type filter hook input priority 0; }"; nft add rule inet cut in tcp sport 7602 drop; nft add rule inet cut in tcp dport 7602 drop
+ferry-visit-69bf2a29.service	  0.000 s  its disks are copied
+ferry-visit-69bf2a29.service	ferry: the tab is gone
+ferry-visit-69bf2a29.service	shop runs on here: the tab is gone
+ferry-visit-69bf2a29.service	shop stayed here
+ferry-visit-69bf2a29.service	ferry-visit-69bf2a29.service: Deactivated successfully.
+ferry-visit-69bf2a29.service	ferry-visit-69bf2a29.service: Consumed 4.507s CPU time over 13.146s wall clock time, 860M memory peak.
+ferry-visit-5db7a5c2.service	Starting ferry-visit-5db7a5c2.service - ferry visit 5db7a5c2...
+ferry-visit-5db7a5c2.service	Started ferry-visit-5db7a5c2.service - ferry visit 5db7a5c2.
+ferry-visit-5db7a5c2.service	A tab is there, and shop is copied to it while it runs
+ferry-visit-5db7a5c2.service	trial: visit-copied kill
+ferry-visit-5db7a5c2.service	ferry-visit-5db7a5c2.service: Main process exited, code=killed, status=9/KILL
+ferry-visit-5db7a5c2.service	ferry-visit-5db7a5c2.service: Failed with result 'signal'.
+ferry-visit-5db7a5c2.service	ferry-visit-5db7a5c2.service: Scheduled restart job, restart counter is at 1.
+ferry-visit-5db7a5c2.service	Starting ferry-visit-5db7a5c2.service - ferry visit 5db7a5c2...
+ferry-visit-5db7a5c2.service	Started ferry-visit-5db7a5c2.service - ferry visit 5db7a5c2.
+ferry-visit-5db7a5c2.service	shop runs on here: ferry was ended here while the machine was copied
+ferry-visit-5db7a5c2.service	shop stayed here
+ferry-visit-5db7a5c2.service	ferry-visit-5db7a5c2.service: Deactivated successfully.
+ferry-visit-39823108.service	Starting ferry-visit-39823108.service - ferry visit 39823108...
+ferry-visit-39823108.service	Started ferry-visit-39823108.service - ferry visit 39823108.
+ferry-visit-39823108.service	A tab is there, and shop is copied to it while it runs
+ferry-visit-39823108.service	trial: visit-copied run pkill -9 chrome
+ferry-visit-39823108.service	  0.000 s  its disks are copied
+ferry-visit-39823108.service	ferry: the tab is gone
+ferry-visit-39823108.service	shop runs on here: the tab is gone
+ferry-visit-39823108.service	shop stayed here
+ferry-visit-39823108.service	ferry-visit-39823108.service: Deactivated successfully.
+ferry-visit-39823108.service	ferry-visit-39823108.service: Consumed 4.348s CPU time over 8.295s wall clock time, 829.1M memory peak.
+ferry-visit-9bc5d163.service	Starting ferry-visit-9bc5d163.service - ferry visit 9bc5d163...
+ferry-visit-9bc5d163.service	Started ferry-visit-9bc5d163.service - ferry visit 9bc5d163.
+ferry-visit-9bc5d163.service	A tab is there, and shop is copied to it while it runs
+ferry-visit-9bc5d163.service	trial: visit-copied run nft add table inet cut; nft "add chain inet cut in { type filter hook input priority 0; }"; nft add rule inet cut in tcp sport 7602 drop; nft add rule inet cut in tcp dport 7602 drop
+ferry-visit-9bc5d163.service	  0.000 s  its disks are copied
+ferry-visit-9bc5d163.service	ferry: the tab is gone
+ferry-visit-9bc5d163.service	shop runs on here: the tab is gone
+ferry-visit-9bc5d163.service	shop stayed here
+ferry-visit-9bc5d163.service	ferry-visit-9bc5d163.service: Deactivated successfully.
+ferry-visit-9bc5d163.service	ferry-visit-9bc5d163.service: Consumed 4.616s CPU time over 13.790s wall clock time, 872.7M memory peak.
+ferry-visit-4cd3259d.service	Starting ferry-visit-4cd3259d.service - ferry visit 4cd3259d...
+ferry-visit-4cd3259d.service	Started ferry-visit-4cd3259d.service - ferry visit 4cd3259d.
+ferry-visit-4cd3259d.service	A tab is there, and shop is copied to it while it runs
+ferry-visit-4cd3259d.service	  0.000 s  its disks are copied
+ferry-visit-4cd3259d.service	  6.317 s  round 2 took 0.050 s
+ferry-visit-4cd3259d.service	trial: visit-sent kill
+ferry-visit-4cd3259d.service	ferry-visit-4cd3259d.service: Main process exited, code=killed, status=9/KILL
+ferry-visit-4cd3259d.service	ferry-visit-4cd3259d.service: Failed with result 'signal'.
+ferry-visit-4cd3259d.service	ferry-visit-4cd3259d.service: Consumed 6.680s CPU time over 13.541s wall clock time, 1.2G memory peak.
+ferry-visit-4cd3259d.service	ferry-visit-4cd3259d.service: Scheduled restart job, restart counter is at 1.
+ferry-visit-4cd3259d.service	Starting ferry-visit-4cd3259d.service - ferry visit 4cd3259d...
+ferry-visit-4cd3259d.service	Started ferry-visit-4cd3259d.service - ferry visit 4cd3259d.
+ferry-visit-4cd3259d.service	shop runs on here: ferry was ended here while the machine was copied
+ferry-visit-4cd3259d.service	shop stayed here
+ferry-visit-4cd3259d.service	ferry-visit-4cd3259d.service: Deactivated successfully.
+ferry-visit-0af4e0e6.service	Starting ferry-visit-0af4e0e6.service - ferry visit 0af4e0e6...
+ferry-visit-0af4e0e6.service	Started ferry-visit-0af4e0e6.service - ferry visit 0af4e0e6.
+ferry-visit-0af4e0e6.service	A tab is there, and shop is copied to it while it runs
+ferry-visit-0af4e0e6.service	  0.000 s  its disks are copied
+ferry-visit-0af4e0e6.service	  5.927 s  round 2 took 0.057 s
+ferry-visit-0af4e0e6.service	trial: visit-sent run pkill -9 chrome
+ferry-visit-0af4e0e6.service	shop is held still for its last changes, 12.6 s after the tab came
+ferry-visit-0af4e0e6.service	shop is the tab's
+ferry-visit-0af4e0e6.service	  6.013 s  the tab has all of it
+ferry-visit-0af4e0e6.service	shop comes home from the last thing its tab told: the tab said nothing for 5 s, or its line was cut
+ferry-visit-0af4e0e6.service	  6.100 s  virtax knows 96 entries of its connections
+ferry-visit-0af4e0e6.service	  6.413 s  the old one is stopped
+ferry-visit-0af4e0e6.service	  6.475 s  ferry has its place
+ferry-visit-0af4e0e6.service	  6.555 s  virtax was told 96 entries again
+ferry-visit-0af4e0e6.service	  6.564 s  its port leads to the tab again
+ferry-visit-0af4e0e6.service	  6.883 s  its place is filled
+ferry-visit-0af4e0e6.service	  7.014 s  its disks are safe
+ferry-visit-0af4e0e6.service	  7.078 s  virtax has it
+ferry-visit-0af4e0e6.service	shop is home, held still
+ferry-visit-0af4e0e6.service	shop runs here again, and was held still for 1.05 s on its way home
+ferry-visit-0af4e0e6.service	ferry-visit-0af4e0e6.service: Deactivated successfully.
+ferry-visit-0af4e0e6.service	ferry-visit-0af4e0e6.service: Consumed 7.292s CPU time over 17.778s wall clock time, 1.1G memory peak.
+ferry-visit-3a1abd36.service	Starting ferry-visit-3a1abd36.service - ferry visit 3a1abd36...
+ferry-visit-3a1abd36.service	Started ferry-visit-3a1abd36.service - ferry visit 3a1abd36.
+ferry-visit-3a1abd36.service	A tab is there, and shop is copied to it while it runs
+ferry-visit-3a1abd36.service	  0.000 s  its disks are copied
+ferry-visit-3a1abd36.service	  6.037 s  round 2 took 0.043 s
+ferry-visit-3a1abd36.service	trial: visit-sent run nft add table inet cut; nft "add chain inet cut in { type filter hook input priority 0; }"; nft add rule inet cut in tcp sport 7602 drop; nft add rule inet cut in tcp dport 7602 drop
+ferry-visit-3a1abd36.service	shop is held still for its last changes, 14.8 s after the tab came
+ferry-visit-3a1abd36.service	shop is the tab's
+ferry-visit-3a1abd36.service	  6.431 s  the tab has all of it
+ferry-visit-3a1abd36.service	shop comes home from the last thing its tab told: the tab said nothing for 5 s, or its line was cut
+ferry-visit-3a1abd36.service	 11.494 s  virtax knows 108 entries of its connections
+ferry-visit-3a1abd36.service	 12.229 s  the old one is stopped
+ferry-visit-3a1abd36.service	 12.359 s  ferry has its place
+ferry-visit-3a1abd36.service	 12.451 s  virtax was told 108 entries again
+ferry-visit-3a1abd36.service	 12.463 s  its port leads to the tab again
+ferry-visit-3a1abd36.service	 12.797 s  its place is filled
+ferry-visit-3a1abd36.service	 12.852 s  its disks are safe
+ferry-visit-3a1abd36.service	 12.915 s  virtax has it
+ferry-visit-3a1abd36.service	shop is home, held still
+ferry-visit-3a1abd36.service	shop runs here again, and was held still for 1.66 s on its way home
+ferry-visit-3a1abd36.service	ferry-visit-3a1abd36.service: Deactivated successfully.
+ferry-visit-3a1abd36.service	ferry-visit-3a1abd36.service: Consumed 7.181s CPU time over 26.064s wall clock time, 1.2G memory peak.
+ferry-visit-a5a83ab1.service	Starting ferry-visit-a5a83ab1.service - ferry visit a5a83ab1...
+ferry-visit-a5a83ab1.service	Started ferry-visit-a5a83ab1.service - ferry visit a5a83ab1.
+ferry-visit-a5a83ab1.service	A tab is there, and shop is copied to it while it runs
+ferry-visit-a5a83ab1.service	  0.000 s  its disks are copied
+ferry-visit-a5a83ab1.service	  5.590 s  round 2 took 0.037 s
+ferry-visit-a5a83ab1.service	shop is held still for its last changes, 14.3 s after the tab came
+ferry-visit-a5a83ab1.service	trial: visit-paused kill
+ferry-visit-a5a83ab1.service	ferry-visit-a5a83ab1.service: Main process exited, code=killed, status=9/KILL
+ferry-visit-a5a83ab1.service	ferry-visit-a5a83ab1.service: Failed with result 'signal'.
+ferry-visit-a5a83ab1.service	ferry-visit-a5a83ab1.service: Consumed 6.446s CPU time over 14.984s wall clock time, 1.2G memory peak.
+ferry-visit-a5a83ab1.service	ferry-visit-a5a83ab1.service: Scheduled restart job, restart counter is at 1.
+ferry-visit-a5a83ab1.service	Starting ferry-visit-a5a83ab1.service - ferry visit a5a83ab1...
+ferry-visit-a5a83ab1.service	Started ferry-visit-a5a83ab1.service - ferry visit a5a83ab1.
+ferry-visit-a5a83ab1.service	shop runs on here: ferry was ended here while the machine was copied
+ferry-visit-a5a83ab1.service	shop stayed here
+ferry-visit-a5a83ab1.service	ferry-visit-a5a83ab1.service: Deactivated successfully.
+ferry-visit-b650fdd8.service	Starting ferry-visit-b650fdd8.service - ferry visit b650fdd8...
+ferry-visit-b650fdd8.service	Started ferry-visit-b650fdd8.service - ferry visit b650fdd8.
+ferry-visit-b650fdd8.service	A tab is there, and shop is copied to it while it runs
+ferry-visit-b650fdd8.service	  0.000 s  its disks are copied
+ferry-visit-b650fdd8.service	  6.546 s  round 2 took 0.049 s
+ferry-visit-b650fdd8.service	shop is held still for its last changes, 13.4 s after the tab came
+ferry-visit-b650fdd8.service	trial: visit-paused run pkill -9 chrome
+ferry-visit-b650fdd8.service	shop is the tab's
+ferry-visit-b650fdd8.service	  6.625 s  the tab has all of it
+ferry-visit-b650fdd8.service	shop comes home from the last thing its tab told: the tab said nothing for 5 s, or its line was cut
+ferry-visit-b650fdd8.service	  6.673 s  virtax knows 132 entries of its connections
+ferry-visit-b650fdd8.service	  7.154 s  the old one is stopped
+ferry-visit-b650fdd8.service	  7.436 s  ferry has its place
+ferry-visit-b650fdd8.service	  7.514 s  virtax was told 124 entries again
+ferry-visit-b650fdd8.service	  7.526 s  its port leads to the tab again
+ferry-visit-b650fdd8.service	  7.845 s  its place is filled
+ferry-visit-b650fdd8.service	  8.040 s  its disks are safe
+ferry-visit-b650fdd8.service	  8.110 s  virtax has it
+ferry-visit-b650fdd8.service	shop is home, held still
+ferry-visit-b650fdd8.service	shop runs here again, and was held still for 1.51 s on its way home
+ferry-visit-b650fdd8.service	ferry-visit-b650fdd8.service: Deactivated successfully.
+ferry-visit-b650fdd8.service	ferry-visit-b650fdd8.service: Consumed 7.202s CPU time over 19.553s wall clock time, 1.2G memory peak.
+ferry-visit-a35f09cb.service	Starting ferry-visit-a35f09cb.service - ferry visit a35f09cb...
+ferry-visit-a35f09cb.service	Started ferry-visit-a35f09cb.service - ferry visit a35f09cb.
+ferry-visit-a35f09cb.service	A tab is there, and shop is copied to it while it runs
+ferry-visit-a35f09cb.service	  0.000 s  its disks are copied
+ferry-visit-a35f09cb.service	  6.712 s  round 2 took 0.061 s
+ferry-visit-a35f09cb.service	shop is held still for its last changes, 16.3 s after the tab came
+ferry-visit-a35f09cb.service	trial: visit-paused run nft add table inet cut; nft "add chain inet cut in { type filter hook input priority 0; }"; nft add rule inet cut in tcp sport 7602 drop; nft add rule inet cut in tcp dport 7602 drop
+ferry-visit-a35f09cb.service	shop is the tab's
+ferry-visit-a35f09cb.service	  6.762 s  the tab has all of it
+ferry-visit-a35f09cb.service	shop comes home from the last thing its tab told: the tab said nothing for 5 s, or its line was cut
+ferry-visit-a35f09cb.service	 12.034 s  virtax knows 144 entries of its connections
+ferry-visit-a35f09cb.service	 12.350 s  the old one is stopped
+ferry-visit-a35f09cb.service	 12.421 s  ferry has its place
+ferry-visit-a35f09cb.service	 12.505 s  virtax was told 144 entries again
+ferry-visit-a35f09cb.service	 12.516 s  its port leads to the tab again
+ferry-visit-a35f09cb.service	 12.864 s  its place is filled
+ferry-visit-a35f09cb.service	 12.991 s  its disks are safe
+ferry-visit-a35f09cb.service	 13.057 s  virtax has it
+ferry-visit-a35f09cb.service	shop is home, held still
+ferry-visit-a35f09cb.service	shop runs here again, and was held still for 1.10 s on its way home
+ferry-visit-a35f09cb.service	ferry-visit-a35f09cb.service: Deactivated successfully.
+ferry-visit-a35f09cb.service	ferry-visit-a35f09cb.service: Consumed 7.398s CPU time over 26.992s wall clock time, 1.2G memory peak.
+ferry-visit-ed0d70be.service	Starting ferry-visit-ed0d70be.service - ferry visit ed0d70be...
+ferry-visit-ed0d70be.service	Started ferry-visit-ed0d70be.service - ferry visit ed0d70be.
+ferry-visit-ed0d70be.service	A tab is there, and shop is copied to it while it runs
+ferry-visit-ed0d70be.service	  0.000 s  its disks are copied
+ferry-visit-ed0d70be.service	  7.026 s  round 2 took 0.043 s
+ferry-visit-ed0d70be.service	shop is held still for its last changes, 16.4 s after the tab came
+ferry-visit-ed0d70be.service	shop is the tab's
+ferry-visit-ed0d70be.service	trial: visit-away kill
+ferry-visit-ed0d70be.service	ferry-visit-ed0d70be.service: Main process exited, code=killed, status=9/KILL
+ferry-visit-ed0d70be.service	ferry-visit-ed0d70be.service: Failed with result 'signal'.
+ferry-visit-ed0d70be.service	ferry-visit-ed0d70be.service: Consumed 6.490s CPU time over 17.106s wall clock time, 1.2G memory peak.
+ferry-visit-ed0d70be.service	ferry-visit-ed0d70be.service: Scheduled restart job, restart counter is at 1.
+ferry-visit-ed0d70be.service	Starting ferry-visit-ed0d70be.service - ferry visit ed0d70be...
+ferry-visit-ed0d70be.service	Started ferry-visit-ed0d70be.service - ferry visit ed0d70be.
+ferry-visit-ed0d70be.service	shop comes home from the last thing its tab told: ferry was ended here
+ferry-visit-ed0d70be.service	  0.000 s  virtax knows 156 entries of its connections
+ferry-visit-ed0d70be.service	  0.279 s  the old one is stopped
+ferry-visit-ed0d70be.service	  0.361 s  ferry has its place
+ferry-visit-ed0d70be.service	  0.448 s  virtax was told 156 entries again
+ferry-visit-ed0d70be.service	  0.463 s  its port leads to the tab again
+ferry-visit-ed0d70be.service	  0.788 s  its place is filled
+ferry-visit-ed0d70be.service	  0.836 s  its disks are safe
+ferry-visit-ed0d70be.service	  0.898 s  virtax has it
+ferry-visit-ed0d70be.service	shop is home, held still
+ferry-visit-ed0d70be.service	shop runs here again, and was held still for 0.97 s on its way home
+ferry-visit-ed0d70be.service	ferry-visit-ed0d70be.service: Deactivated successfully.
+ferry-visit-51379166.service	Starting ferry-visit-51379166.service - ferry visit 51379166...
+ferry-visit-51379166.service	Started ferry-visit-51379166.service - ferry visit 51379166.
+ferry-visit-51379166.service	A tab is there, and shop is copied to it while it runs
+ferry-visit-51379166.service	  0.000 s  its disks are copied
+ferry-visit-51379166.service	  5.970 s  round 2 took 0.040 s
+ferry-visit-51379166.service	shop is held still for its last changes, 14.7 s after the tab came
+ferry-visit-51379166.service	shop is the tab's
+ferry-visit-51379166.service	trial: visit-away run pkill -9 chrome
+ferry-visit-51379166.service	  6.013 s  the tab has all of it
+ferry-visit-51379166.service	shop comes home from the last thing its tab told: the tab said nothing for 5 s, or its line was cut
+ferry-visit-51379166.service	  6.083 s  virtax knows 168 entries of its connections
+ferry-visit-51379166.service	  6.352 s  the old one is stopped
+ferry-visit-51379166.service	  6.401 s  ferry has its place
+ferry-visit-51379166.service	  6.489 s  virtax was told 160 entries again
+ferry-visit-51379166.service	  6.498 s  its port leads to the tab again
+ferry-visit-51379166.service	  6.823 s  its place is filled
+ferry-visit-51379166.service	  6.873 s  its disks are safe
+ferry-visit-51379166.service	  6.936 s  virtax has it
+ferry-visit-51379166.service	shop is home, held still
+ferry-visit-51379166.service	shop runs here again, and was held still for 0.96 s on its way home
+ferry-visit-51379166.service	ferry-visit-51379166.service: Deactivated successfully.
+ferry-visit-51379166.service	ferry-visit-51379166.service: Consumed 7.243s CPU time over 19.790s wall clock time, 1.2G memory peak.
+ferry-visit-ada57190.service	Starting ferry-visit-ada57190.service - ferry visit ada57190...
+ferry-visit-ada57190.service	Started ferry-visit-ada57190.service - ferry visit ada57190.
+ferry-visit-ada57190.service	A tab is there, and shop is copied to it while it runs
+ferry-visit-ada57190.service	  0.000 s  its disks are copied
+ferry-visit-ada57190.service	  6.786 s  round 2 took 0.180 s
+ferry-visit-ada57190.service	  6.798 s  round 3 took 0.011 s
+ferry-visit-ada57190.service	shop is held still for its last changes, 15.4 s after the tab came
+ferry-visit-ada57190.service	shop is the tab's
+ferry-visit-ada57190.service	trial: visit-away run nft add table inet cut; nft "add chain inet cut in { type filter hook input priority 0; }"; nft add rule inet cut in tcp sport 7602 drop; nft add rule inet cut in tcp dport 7602 drop
+ferry-visit-ada57190.service	  6.846 s  the tab has all of it
+ferry-visit-ada57190.service	shop comes home from the last thing its tab told: the tab said nothing for 5 s, or its line was cut
+ferry-visit-ada57190.service	 11.878 s  virtax knows 180 entries of its connections
+ferry-visit-ada57190.service	 12.146 s  the old one is stopped
+ferry-visit-ada57190.service	 12.190 s  ferry has its place
+ferry-visit-ada57190.service	 12.275 s  virtax was told 180 entries again
+ferry-visit-ada57190.service	 12.282 s  its port leads to the tab again
+ferry-visit-ada57190.service	 12.610 s  its place is filled
+ferry-visit-ada57190.service	 12.757 s  its disks are safe
+ferry-visit-ada57190.service	 12.819 s  virtax has it
+ferry-visit-ada57190.service	shop is home, held still
+ferry-visit-ada57190.service	shop runs here again, and was held still for 0.99 s on its way home
+ferry-visit-ada57190.service	ferry-visit-ada57190.service: Deactivated successfully.
+ferry-visit-ada57190.service	ferry-visit-ada57190.service: Consumed 7.465s CPU time over 25.535s wall clock time, 1.2G memory peak.
+ferry-visit-ac789691.service	Starting ferry-visit-ac789691.service - ferry visit ac789691...
+ferry-visit-ac789691.service	Started ferry-visit-ac789691.service - ferry visit ac789691.
+ferry-visit-ac789691.service	A tab is there, and shop is copied to it while it runs
+ferry-visit-ac789691.service	  0.000 s  its disks are copied
+ferry-visit-ac789691.service	  6.941 s  round 2 took 0.054 s
+ferry-visit-ac789691.service	shop is held still for its last changes, 16.7 s after the tab came
+ferry-visit-ac789691.service	shop is the tab's
+ferry-visit-ac789691.service	  6.971 s  the tab has all of it
+ferry-visit-ac789691.service	trial: visit-runs kill
+ferry-visit-ac789691.service	ferry-visit-ac789691.service: Main process exited, code=killed, status=9/KILL
+ferry-visit-ac789691.service	ferry-visit-ac789691.service: Failed with result 'signal'.
+ferry-visit-ac789691.service	ferry-visit-ac789691.service: Consumed 6.810s CPU time over 17.451s wall clock time, 1.2G memory peak.
+ferry-visit-ac789691.service	ferry-visit-ac789691.service: Scheduled restart job, restart counter is at 1.
+ferry-visit-ac789691.service	Starting ferry-visit-ac789691.service - ferry visit ac789691...
+ferry-visit-ac789691.service	Started ferry-visit-ac789691.service - ferry visit ac789691.
+ferry-visit-ac789691.service	shop comes home from the last thing its tab told: ferry was ended here
+ferry-visit-ac789691.service	  0.000 s  virtax knows 192 entries of its connections
+ferry-visit-ac789691.service	  0.277 s  the old one is stopped
+ferry-visit-ac789691.service	  0.492 s  ferry has its place
+ferry-visit-ac789691.service	  0.574 s  virtax was told 192 entries again
+ferry-visit-ac789691.service	  0.582 s  its port leads to the tab again
+ferry-visit-ac789691.service	  0.903 s  its place is filled
+ferry-visit-ac789691.service	  0.995 s  its disks are safe
+ferry-visit-ac789691.service	  1.065 s  virtax has it
+ferry-visit-ac789691.service	shop is home, held still
+ferry-visit-ac789691.service	shop runs here again, and was held still for 1.12 s on its way home
+ferry-visit-ac789691.service	ferry-visit-ac789691.service: Deactivated successfully.
+ferry-visit-b1f9f746.service	Starting ferry-visit-b1f9f746.service - ferry visit b1f9f746...
+ferry-visit-b1f9f746.service	Started ferry-visit-b1f9f746.service - ferry visit b1f9f746.
+ferry-visit-b1f9f746.service	A tab is there, and shop is copied to it while it runs
+ferry-visit-b1f9f746.service	  0.000 s  its disks are copied
+ferry-visit-b1f9f746.service	  6.190 s  round 2 took 0.067 s
+ferry-visit-b1f9f746.service	shop is held still for its last changes, 15.6 s after the tab came
+ferry-visit-b1f9f746.service	shop is the tab's
+ferry-visit-b1f9f746.service	  6.221 s  the tab has all of it
+ferry-visit-b1f9f746.service	trial: visit-runs run pkill -9 chrome
+ferry-visit-b1f9f746.service	shop runs in the tab, and was held still for 0.06 s
+ferry-visit-b1f9f746.service	shop comes home from the last thing its tab told: the tab said nothing for 5 s, or its line was cut
+ferry-visit-b1f9f746.service	  6.394 s  virtax knows 204 entries of its connections
+ferry-visit-b1f9f746.service	  6.651 s  the old one is stopped
+ferry-visit-b1f9f746.service	  6.714 s  ferry has its place
+ferry-visit-b1f9f746.service	  6.845 s  virtax was told 204 entries again
+ferry-visit-b1f9f746.service	  6.852 s  its port leads to the tab again
+ferry-visit-b1f9f746.service	  7.177 s  its place is filled
+ferry-visit-b1f9f746.service	  7.217 s  its disks are safe
+ferry-visit-b1f9f746.service	  7.282 s  virtax has it
+ferry-visit-b1f9f746.service	shop is home, held still
+ferry-visit-b1f9f746.service	shop runs here again, and was held still for 1.11 s on its way home
+ferry-visit-b1f9f746.service	ferry-visit-b1f9f746.service: Deactivated successfully.
+ferry-visit-b1f9f746.service	ferry-visit-b1f9f746.service: Consumed 7.510s CPU time over 21.017s wall clock time, 1.2G memory peak.
+ferry-visit-b2ccb686.service	Starting ferry-visit-b2ccb686.service - ferry visit b2ccb686...
+ferry-visit-b2ccb686.service	Started ferry-visit-b2ccb686.service - ferry visit b2ccb686.
+ferry-visit-b2ccb686.service	A tab is there, and shop is copied to it while it runs
+ferry-visit-b2ccb686.service	  0.000 s  its disks are copied
+ferry-visit-b2ccb686.service	  6.428 s  round 2 took 0.044 s
+ferry-visit-b2ccb686.service	shop is held still for its last changes, 15.6 s after the tab came
+ferry-visit-b2ccb686.service	shop is the tab's
+ferry-visit-b2ccb686.service	  6.461 s  the tab has all of it
+ferry-visit-b2ccb686.service	trial: visit-runs run nft add table inet cut; nft "add chain inet cut in { type filter hook input priority 0; }"; nft add rule inet cut in tcp sport 7602 drop; nft add rule inet cut in tcp dport 7602 drop
+ferry-visit-b2ccb686.service	shop runs in the tab, and was held still for 0.06 s
+ferry-visit-b2ccb686.service	shop comes home from the last thing its tab told: the tab said nothing for 5 s, or its line was cut
+ferry-visit-b2ccb686.service	 11.619 s  virtax knows 216 entries of its connections
+ferry-visit-b2ccb686.service	 12.520 s  the old one is stopped
+ferry-visit-b2ccb686.service	 12.570 s  ferry has its place
+ferry-visit-b2ccb686.service	 12.652 s  virtax was told 216 entries again
+ferry-visit-b2ccb686.service	 12.666 s  its port leads to the tab again
+ferry-visit-b2ccb686.service	 12.987 s  its place is filled
+ferry-visit-b2ccb686.service	 13.032 s  its disks are safe
+ferry-visit-b2ccb686.service	 13.102 s  virtax has it
+ferry-visit-b2ccb686.service	shop is home, held still
+ferry-visit-b2ccb686.service	shop runs here again, and was held still for 1.53 s on its way home
+ferry-visit-b2ccb686.service	ferry-visit-b2ccb686.service: Deactivated successfully.
+ferry-visit-b2ccb686.service	ferry-visit-b2ccb686.service: Consumed 7.517s CPU time over 26.418s wall clock time, 1.3G memory peak.
+ferry-visit-1f3d78fb.service	Starting ferry-visit-1f3d78fb.service - ferry visit 1f3d78fb...
+ferry-visit-1f3d78fb.service	Started ferry-visit-1f3d78fb.service - ferry visit 1f3d78fb.
+ferry-visit-1f3d78fb.service	A tab is there, and shop is copied to it while it runs
+ferry-visit-1f3d78fb.service	  0.000 s  its disks are copied
+ferry-visit-1f3d78fb.service	  6.304 s  round 2 took 0.052 s
+ferry-visit-1f3d78fb.service	shop is held still for its last changes, 16.6 s after the tab came
+ferry-visit-1f3d78fb.service	shop is the tab's
+ferry-visit-1f3d78fb.service	  6.337 s  the tab has all of it
+ferry-visit-1f3d78fb.service	shop runs in the tab, and was held still for 0.08 s
+ferry-visit-1f3d78fb.service	trial: visit-stays kill
+ferry-visit-1f3d78fb.service	ferry-visit-1f3d78fb.service: Main process exited, code=killed, status=9/KILL
+ferry-visit-1f3d78fb.service	ferry-visit-1f3d78fb.service: Failed with result 'signal'.
+ferry-visit-1f3d78fb.service	ferry-visit-1f3d78fb.service: Consumed 6.933s CPU time over 18.273s wall clock time, 1.2G memory peak.
+ferry-visit-1f3d78fb.service	ferry-visit-1f3d78fb.service: Scheduled restart job, restart counter is at 1.
+ferry-visit-1f3d78fb.service	Starting ferry-visit-1f3d78fb.service - ferry visit 1f3d78fb...
+ferry-visit-1f3d78fb.service	Started ferry-visit-1f3d78fb.service - ferry visit 1f3d78fb.
+ferry-visit-1f3d78fb.service	shop comes home from the last thing its tab told: ferry was ended here
+ferry-visit-1f3d78fb.service	  0.000 s  virtax knows 228 entries of its connections
+ferry-visit-1f3d78fb.service	  0.405 s  the old one is stopped
+ferry-visit-1f3d78fb.service	  0.465 s  ferry has its place
+ferry-visit-1f3d78fb.service	  0.545 s  virtax was told 228 entries again
+ferry-visit-1f3d78fb.service	  0.552 s  its port leads to the tab again
+ferry-visit-1f3d78fb.service	  0.880 s  its place is filled
+ferry-visit-1f3d78fb.service	  0.928 s  its disks are safe
+ferry-visit-1f3d78fb.service	  0.995 s  virtax has it
+ferry-visit-1f3d78fb.service	shop is home, held still
+ferry-visit-1f3d78fb.service	shop runs here again, and was held still for 1.05 s on its way home
+ferry-visit-1f3d78fb.service	ferry-visit-1f3d78fb.service: Deactivated successfully.
+ferry-visit-aefe23a6.service	Starting ferry-visit-aefe23a6.service - ferry visit aefe23a6...
+ferry-visit-aefe23a6.service	Started ferry-visit-aefe23a6.service - ferry visit aefe23a6.
+ferry-visit-aefe23a6.service	A tab is there, and shop is copied to it while it runs
+ferry-visit-aefe23a6.service	  0.000 s  its disks are copied
+ferry-visit-aefe23a6.service	  6.667 s  round 2 took 0.063 s
+ferry-visit-aefe23a6.service	shop is held still for its last changes, 17.1 s after the tab came
+ferry-visit-aefe23a6.service	shop is the tab's
+ferry-visit-aefe23a6.service	  6.711 s  the tab has all of it
+ferry-visit-aefe23a6.service	shop runs in the tab, and was held still for 0.13 s
+ferry-visit-aefe23a6.service	trial: visit-stays run pkill -9 chrome
+ferry-visit-aefe23a6.service	shop comes home from the last thing its tab told: the tab said nothing for 5 s, or its line was cut
+ferry-visit-aefe23a6.service	  7.811 s  virtax knows 240 entries of its connections
+ferry-visit-aefe23a6.service	  8.151 s  the old one is stopped
+ferry-visit-aefe23a6.service	  8.203 s  ferry has its place
+ferry-visit-aefe23a6.service	  8.293 s  virtax was told 237 entries again
+ferry-visit-aefe23a6.service	  8.302 s  its port leads to the tab again
+ferry-visit-aefe23a6.service	  8.625 s  its place is filled
+ferry-visit-aefe23a6.service	  8.680 s  its disks are safe
+ferry-visit-aefe23a6.service	  8.749 s  virtax has it
+ferry-visit-aefe23a6.service	shop is home, held still
+ferry-visit-aefe23a6.service	shop runs here again, and was held still for 1.01 s on its way home
+ferry-visit-aefe23a6.service	ferry-visit-aefe23a6.service: Deactivated successfully.
+ferry-visit-aefe23a6.service	ferry-visit-aefe23a6.service: Consumed 7.645s CPU time over 23.321s wall clock time, 1.3G memory peak.
+ferry-visit-02e2df1d.service	Starting ferry-visit-02e2df1d.service - ferry visit 02e2df1d...
+ferry-visit-02e2df1d.service	Started ferry-visit-02e2df1d.service - ferry visit 02e2df1d.
+ferry-visit-02e2df1d.service	A tab is there, and shop is copied to it while it runs
+ferry-visit-02e2df1d.service	  0.000 s  its disks are copied
+ferry-visit-02e2df1d.service	  6.191 s  round 2 took 0.051 s
+ferry-visit-02e2df1d.service	shop is held still for its last changes, 15.7 s after the tab came
+ferry-visit-02e2df1d.service	shop is the tab's
+ferry-visit-02e2df1d.service	  6.221 s  the tab has all of it
+ferry-visit-02e2df1d.service	shop runs in the tab, and was held still for 0.06 s
+ferry-visit-02e2df1d.service	trial: visit-stays run nft add table inet cut; nft "add chain inet cut in { type filter hook input priority 0; }"; nft add rule inet cut in tcp sport 7602 drop; nft add rule inet cut in tcp dport 7602 drop
+ferry-visit-02e2df1d.service	shop comes home from the last thing its tab told: the tab said nothing for 5 s, or its line was cut
+ferry-visit-02e2df1d.service	 12.477 s  virtax knows 252 entries of its connections
+ferry-visit-02e2df1d.service	 12.819 s  the old one is stopped
+ferry-visit-02e2df1d.service	 12.881 s  ferry has its place
+ferry-visit-02e2df1d.service	 12.965 s  virtax was told 252 entries again
+ferry-visit-02e2df1d.service	 12.977 s  its port leads to the tab again
+ferry-visit-02e2df1d.service	 13.308 s  its place is filled
+ferry-visit-02e2df1d.service	 13.506 s  its disks are safe
+ferry-visit-02e2df1d.service	 13.577 s  virtax has it
+ferry-visit-02e2df1d.service	shop is home, held still
+ferry-visit-02e2df1d.service	shop runs here again, and was held still for 1.15 s on its way home
+ferry-visit-02e2df1d.service	ferry-visit-02e2df1d.service: Deactivated successfully.
+ferry-visit-02e2df1d.service	ferry-visit-02e2df1d.service: Consumed 7.860s CPU time over 27.330s wall clock time, 1.3G memory peak.
+ferry-visit-5117f921.service	Starting ferry-visit-5117f921.service - ferry visit 5117f921...
+ferry-visit-5117f921.service	Started ferry-visit-5117f921.service - ferry visit 5117f921.
+ferry-visit-5117f921.service	A tab is there, and shop is copied to it while it runs
+ferry-visit-5117f921.service	  0.000 s  its disks are copied
+ferry-visit-5117f921.service	  6.690 s  round 2 took 0.056 s
+ferry-visit-5117f921.service	shop is held still for its last changes, 17.1 s after the tab came
+ferry-visit-5117f921.service	shop is the tab's
+ferry-visit-5117f921.service	  6.743 s  the tab has all of it
+ferry-visit-5117f921.service	shop runs in the tab, and was held still for 0.08 s
+ferry-visit-5117f921.service	shop comes home: somebody there sent it home
+ferry-visit-5117f921.service	 34.501 s  virtax knows 264 entries of its connections
+ferry-visit-5117f921.service	 34.814 s  the old one is stopped
+ferry-visit-5117f921.service	trial: home-stopped kill
+ferry-visit-5117f921.service	ferry-visit-5117f921.service: Main process exited, code=killed, status=9/KILL
+ferry-visit-5117f921.service	ferry-visit-5117f921.service: Failed with result 'signal'.
+ferry-visit-5117f921.service	ferry-visit-5117f921.service: Consumed 11.434s CPU time over 45.829s wall clock time, 1.4G memory peak.
+ferry-visit-5117f921.service	ferry-visit-5117f921.service: Scheduled restart job, restart counter is at 1.
+ferry-visit-5117f921.service	Starting ferry-visit-5117f921.service - ferry visit 5117f921...
+ferry-visit-5117f921.service	Started ferry-visit-5117f921.service - ferry visit 5117f921.
+ferry-visit-5117f921.service	shop comes home from the last thing its tab told: ferry was ended here
+ferry-visit-5117f921.service	  0.000 s  virtax knows 264 entries of its connections
+ferry-visit-5117f921.service	  0.004 s  the old one is stopped
+ferry-visit-5117f921.service	  0.078 s  ferry has its place
+ferry-visit-5117f921.service	  0.165 s  virtax was told 264 entries again
+ferry-visit-5117f921.service	  0.176 s  its port leads to the tab again
+ferry-visit-5117f921.service	  0.504 s  its place is filled
+ferry-visit-5117f921.service	  0.639 s  its disks are safe
+ferry-visit-5117f921.service	  0.712 s  virtax has it
+ferry-visit-5117f921.service	shop is home, held still
+ferry-visit-5117f921.service	shop runs here again, and was held still for 0.78 s on its way home
+ferry-visit-5117f921.service	ferry-visit-5117f921.service: Deactivated successfully.
+ferry-visit-b425934d.service	Starting ferry-visit-b425934d.service - ferry visit b425934d...
+ferry-visit-b425934d.service	Started ferry-visit-b425934d.service - ferry visit b425934d.
+ferry-visit-b425934d.service	A tab is there, and shop is copied to it while it runs
+ferry-visit-b425934d.service	  0.000 s  its disks are copied
+ferry-visit-b425934d.service	  6.441 s  round 2 took 0.041 s
+ferry-visit-b425934d.service	shop is held still for its last changes, 16.2 s after the tab came
+ferry-visit-b425934d.service	shop is the tab's
+ferry-visit-b425934d.service	  6.471 s  the tab has all of it
+ferry-visit-b425934d.service	shop runs in the tab, and was held still for 0.06 s
+ferry-visit-b425934d.service	shop comes home: somebody there sent it home
+ferry-visit-b425934d.service	 34.028 s  virtax knows 276 entries of its connections
+ferry-visit-b425934d.service	 34.378 s  the old one is stopped
+ferry-visit-b425934d.service	trial: home-stopped run pkill -9 chrome
+ferry-visit-b425934d.service	 34.574 s  ferry has its place
+ferry-visit-b425934d.service	 34.655 s  virtax was told 270 entries again
+ferry-visit-b425934d.service	 34.664 s  its port leads to the tab again
+ferry-visit-b425934d.service	 35.008 s  its place is filled
+ferry-visit-b425934d.service	shop goes on from the last whole round its tab told: the tab said nothing for 5 s, or its line was cut
+ferry-visit-b425934d.service	 35.141 s  its last round is here
+ferry-visit-b425934d.service	 35.165 s  its disks are safe
+ferry-visit-b425934d.service	 35.237 s  virtax has it
+ferry-visit-b425934d.service	shop is home, held still
+ferry-visit-b425934d.service	shop runs here again, and was held still for 0.12 s on its way home
+ferry-visit-b425934d.service	ferry-visit-b425934d.service: Deactivated successfully.
+ferry-visit-b425934d.service	ferry-visit-b425934d.service: Consumed 11.695s CPU time over 49.174s wall clock time, 1.3G memory peak.
+ferry-visit-14a120bd.service	Starting ferry-visit-14a120bd.service - ferry visit 14a120bd...
+ferry-visit-14a120bd.service	Started ferry-visit-14a120bd.service - ferry visit 14a120bd.
+ferry-visit-14a120bd.service	A tab is there, and shop is copied to it while it runs
+ferry-visit-14a120bd.service	  0.000 s  its disks are copied
+ferry-visit-14a120bd.service	  6.479 s  round 2 took 0.049 s
+ferry-visit-14a120bd.service	shop is held still for its last changes, 16.6 s after the tab came
+ferry-visit-14a120bd.service	shop is the tab's
+ferry-visit-14a120bd.service	  6.532 s  the tab has all of it
+ferry-visit-14a120bd.service	shop runs in the tab, and was held still for 0.06 s
+ferry-visit-14a120bd.service	shop comes home: somebody there sent it home
+ferry-visit-14a120bd.service	 34.120 s  virtax knows 288 entries of its connections
+ferry-visit-14a120bd.service	 34.468 s  the old one is stopped
+ferry-visit-14a120bd.service	trial: home-stopped run nft add table inet cut; nft "add chain inet cut in { type filter hook input priority 0; }"; nft add rule inet cut in tcp sport 7602 drop; nft add rule inet cut in tcp dport 7602 drop
+ferry-visit-14a120bd.service	 34.554 s  ferry has its place
+ferry-visit-14a120bd.service	 34.638 s  virtax was told 286 entries again
+ferry-visit-14a120bd.service	 34.649 s  its port leads to the tab again
+ferry-visit-14a120bd.service	 35.001 s  its place is filled
+ferry-visit-14a120bd.service	shop goes on from the last whole round its tab told: the tab said nothing for 5 s, or its line was cut
+ferry-visit-14a120bd.service	 39.672 s  its last round is here
+ferry-visit-14a120bd.service	 39.712 s  its disks are safe
+ferry-visit-14a120bd.service	 39.776 s  virtax has it
+ferry-visit-14a120bd.service	shop is home, held still
+ferry-visit-14a120bd.service	shop runs here again, and was held still for 4.68 s on its way home
+ferry-visit-14a120bd.service	ferry-visit-14a120bd.service: Deactivated successfully.
+ferry-visit-14a120bd.service	ferry-visit-14a120bd.service: Consumed 12.075s CPU time over 54.078s wall clock time, 1.3G memory peak.
+ferry-visit-bc728a82.service	Starting ferry-visit-bc728a82.service - ferry visit bc728a82...
+ferry-visit-bc728a82.service	Started ferry-visit-bc728a82.service - ferry visit bc728a82.
+ferry-visit-bc728a82.service	A tab is there, and shop is copied to it while it runs
+ferry-visit-bc728a82.service	  0.000 s  its disks are copied
+ferry-visit-bc728a82.service	  7.108 s  round 2 took 0.052 s
+ferry-visit-bc728a82.service	shop is held still for its last changes, 17.4 s after the tab came
+ferry-visit-bc728a82.service	shop is the tab's
+ferry-visit-bc728a82.service	  7.144 s  the tab has all of it
+ferry-visit-bc728a82.service	shop runs in the tab, and was held still for 0.07 s
+ferry-visit-bc728a82.service	shop comes home: somebody there sent it home
+ferry-visit-bc728a82.service	 34.981 s  virtax knows 300 entries of its connections
+ferry-visit-bc728a82.service	 35.274 s  the old one is stopped
+ferry-visit-bc728a82.service	trial: home-held kill
+ferry-visit-bc728a82.service	ferry-visit-bc728a82.service: Main process exited, code=killed, status=9/KILL
+ferry-visit-bc728a82.service	ferry-visit-bc728a82.service: Failed with result 'signal'.
+ferry-visit-bc728a82.service	ferry-visit-bc728a82.service: Consumed 11.309s CPU time over 46.304s wall clock time, 1.4G memory peak.
+ferry-visit-bc728a82.service	ferry-visit-bc728a82.service: Scheduled restart job, restart counter is at 1.
+ferry-visit-bc728a82.service	Starting ferry-visit-bc728a82.service - ferry visit bc728a82...
+ferry-visit-bc728a82.service	Started ferry-visit-bc728a82.service - ferry visit bc728a82.
+ferry-visit-bc728a82.service	shop comes home from the last thing its tab told: ferry was ended here
+ferry-visit-bc728a82.service	  0.000 s  virtax knows 300 entries of its connections
+ferry-visit-bc728a82.service	  0.449 s  the old one is stopped
+ferry-visit-bc728a82.service	  0.497 s  ferry has its place
+ferry-visit-bc728a82.service	  0.577 s  virtax was told 299 entries again
+ferry-visit-bc728a82.service	  0.588 s  its port leads to the tab again
+ferry-visit-bc728a82.service	  0.919 s  its place is filled
+ferry-visit-bc728a82.service	  1.014 s  its disks are safe
+ferry-visit-bc728a82.service	  1.083 s  virtax has it
+ferry-visit-bc728a82.service	shop is home, held still
+ferry-visit-bc728a82.service	shop runs here again, and was held still for 1.15 s on its way home
+ferry-visit-bc728a82.service	ferry-visit-bc728a82.service: Deactivated successfully.
+ferry-visit-b24587f5.service	Starting ferry-visit-b24587f5.service - ferry visit b24587f5...
+ferry-visit-b24587f5.service	Started ferry-visit-b24587f5.service - ferry visit b24587f5.
+ferry-visit-b24587f5.service	A tab is there, and shop is copied to it while it runs
+ferry-visit-b24587f5.service	  0.000 s  its disks are copied
+ferry-visit-b24587f5.service	  6.918 s  round 2 took 0.042 s
+ferry-visit-b24587f5.service	shop is held still for its last changes, 17.6 s after the tab came
+ferry-visit-b24587f5.service	shop is the tab's
+ferry-visit-b24587f5.service	  7.012 s  the tab has all of it
+ferry-visit-b24587f5.service	shop runs in the tab, and was held still for 0.07 s
+ferry-visit-b24587f5.service	shop comes home: somebody there sent it home
+ferry-visit-b24587f5.service	 32.450 s  virtax knows 312 entries of its connections
+ferry-visit-b24587f5.service	 33.233 s  the old one is stopped
+ferry-visit-b24587f5.service	trial: home-held run pkill -9 chrome
+ferry-visit-b24587f5.service	 33.501 s  ferry has its place
+ferry-visit-b24587f5.service	 33.586 s  virtax was told 312 entries again
+ferry-visit-b24587f5.service	 33.597 s  its port leads to the tab again
+ferry-visit-b24587f5.service	 34.142 s  its place is filled
+ferry-visit-b24587f5.service	shop goes on from the last whole round its tab told: the tab said nothing for 5 s, or its line was cut
+ferry-visit-b24587f5.service	 34.234 s  its last round is here
+ferry-visit-b24587f5.service	 34.258 s  its disks are safe
+ferry-visit-b24587f5.service	 34.330 s  virtax has it
+ferry-visit-b24587f5.service	shop is home, held still
+ferry-visit-b24587f5.service	shop runs here again, and was held still for 0.21 s on its way home
+ferry-visit-b24587f5.service	ferry-visit-b24587f5.service: Deactivated successfully.
+ferry-visit-b24587f5.service	ferry-visit-b24587f5.service: Consumed 11.338s CPU time over 49.302s wall clock time, 1.3G memory peak.
+ferry-visit-6fe170b9.service	Starting ferry-visit-6fe170b9.service - ferry visit 6fe170b9...
+ferry-visit-6fe170b9.service	Started ferry-visit-6fe170b9.service - ferry visit 6fe170b9.
+ferry-visit-6fe170b9.service	A tab is there, and shop is copied to it while it runs
+ferry-visit-6fe170b9.service	  0.000 s  its disks are copied
+ferry-visit-6fe170b9.service	  6.736 s  round 2 took 0.042 s
+ferry-visit-6fe170b9.service	shop is held still for its last changes, 17.4 s after the tab came
+ferry-visit-6fe170b9.service	shop is the tab's
+ferry-visit-6fe170b9.service	  6.785 s  the tab has all of it
+ferry-visit-6fe170b9.service	shop runs in the tab, and was held still for 0.08 s
+ferry-visit-6fe170b9.service	shop comes home: somebody there sent it home
+ferry-visit-6fe170b9.service	 34.478 s  virtax knows 324 entries of its connections
+ferry-visit-6fe170b9.service	 34.860 s  the old one is stopped
+ferry-visit-6fe170b9.service	trial: home-held run nft add table inet cut; nft "add chain inet cut in { type filter hook input priority 0; }"; nft add rule inet cut in tcp sport 7602 drop; nft add rule inet cut in tcp dport 7602 drop
+ferry-visit-6fe170b9.service	 34.976 s  ferry has its place
+ferry-visit-6fe170b9.service	 35.089 s  virtax was told 316 entries again
+ferry-visit-6fe170b9.service	 35.099 s  its port leads to the tab again
+ferry-visit-6fe170b9.service	 35.487 s  its place is filled
+ferry-visit-6fe170b9.service	shop goes on from the last whole round its tab told: the tab said nothing for 5 s, or its line was cut
+ferry-visit-6fe170b9.service	 40.258 s  its last round is here
+ferry-visit-6fe170b9.service	 40.324 s  its disks are safe
+ferry-visit-6fe170b9.service	 40.390 s  virtax has it
+ferry-visit-6fe170b9.service	shop is home, held still
+ferry-visit-6fe170b9.service	shop runs here again, and was held still for 4.75 s on its way home
+ferry-visit-6fe170b9.service	ferry-visit-6fe170b9.service: Deactivated successfully.
+ferry-visit-6fe170b9.service	ferry-visit-6fe170b9.service: Consumed 11.950s CPU time over 55.371s wall clock time, 1.3G memory peak.
+ferry-visit-7d91083a.service	Starting ferry-visit-7d91083a.service - ferry visit 7d91083a...
+ferry-visit-7d91083a.service	Started ferry-visit-7d91083a.service - ferry visit 7d91083a.
+ferry-visit-7d91083a.service	A tab is there, and shop is copied to it while it runs
+ferry-visit-7d91083a.service	  0.000 s  its disks are copied
+ferry-visit-7d91083a.service	  5.272 s  round 2 took 0.045 s
+ferry-visit-7d91083a.service	shop is held still for its last changes, 16.4 s after the tab came
+ferry-visit-7d91083a.service	shop is the tab's
+ferry-visit-7d91083a.service	  5.328 s  the tab has all of it
+ferry-visit-7d91083a.service	shop runs in the tab, and was held still for 0.08 s
+ferry-visit-7d91083a.service	shop comes home: somebody there sent it home
+ferry-visit-7d91083a.service	 32.942 s  virtax knows 336 entries of its connections
+ferry-visit-7d91083a.service	 33.325 s  the old one is stopped
+ferry-visit-7d91083a.service	 33.378 s  ferry has its place
+ferry-visit-7d91083a.service	 33.471 s  virtax was told 328 entries again
+ferry-visit-7d91083a.service	 33.480 s  its port leads to the tab again
+ferry-visit-7d91083a.service	 33.875 s  its place is filled
+ferry-visit-7d91083a.service	trial: home-filled kill
+ferry-visit-7d91083a.service	ferry-visit-7d91083a.service: Main process exited, code=killed, status=9/KILL
+ferry-visit-7d91083a.service	ferry-visit-7d91083a.service: Failed with result 'signal'.
+ferry-visit-7d91083a.service	ferry-visit-7d91083a.service: Consumed 11.978s CPU time over 45.821s wall clock time, 1.2G memory peak.
+ferry-visit-7d91083a.service	ferry-visit-7d91083a.service: Scheduled restart job, restart counter is at 1.
+ferry-visit-7d91083a.service	Starting ferry-visit-7d91083a.service - ferry visit 7d91083a...
+ferry-visit-7d91083a.service	Started ferry-visit-7d91083a.service - ferry visit 7d91083a.
+ferry-visit-7d91083a.service	shop comes home from the last thing its tab told: ferry was ended here
+ferry-visit-7d91083a.service	  0.000 s  virtax knows 336 entries of its connections
+ferry-visit-7d91083a.service	  0.143 s  the old one is stopped
+ferry-visit-7d91083a.service	  0.199 s  ferry has its place
+ferry-visit-7d91083a.service	  0.289 s  virtax was told 336 entries again
+ferry-visit-7d91083a.service	  0.298 s  its port leads to the tab again
+ferry-visit-7d91083a.service	  0.644 s  its place is filled
+ferry-visit-7d91083a.service	  0.791 s  its disks are safe
+ferry-visit-7d91083a.service	  0.854 s  virtax has it
+ferry-visit-7d91083a.service	shop is home, held still
+ferry-visit-7d91083a.service	shop runs here again, and was held still for 0.99 s on its way home
+ferry-visit-7d91083a.service	ferry-visit-7d91083a.service: Deactivated successfully.
+ferry-visit-ad2060d2.service	Starting ferry-visit-ad2060d2.service - ferry visit ad2060d2...
+ferry-visit-ad2060d2.service	Started ferry-visit-ad2060d2.service - ferry visit ad2060d2.
+ferry-visit-ad2060d2.service	A tab is there, and shop is copied to it while it runs
+ferry-visit-ad2060d2.service	  0.000 s  its disks are copied
+ferry-visit-ad2060d2.service	  7.796 s  round 2 took 0.056 s
+ferry-visit-ad2060d2.service	shop is held still for its last changes, 19.2 s after the tab came
+ferry-visit-ad2060d2.service	shop is the tab's
+ferry-visit-ad2060d2.service	  7.832 s  the tab has all of it
+ferry-visit-ad2060d2.service	shop runs in the tab, and was held still for 0.06 s
+ferry-visit-ad2060d2.service	shop comes home: somebody there sent it home
+ferry-visit-ad2060d2.service	 34.838 s  virtax knows 348 entries of its connections
+ferry-visit-ad2060d2.service	 35.214 s  the old one is stopped
+ferry-visit-ad2060d2.service	 35.365 s  ferry has its place
+ferry-visit-ad2060d2.service	 35.455 s  virtax was told 340 entries again
+ferry-visit-ad2060d2.service	 35.463 s  its port leads to the tab again
+ferry-visit-ad2060d2.service	 35.871 s  its place is filled
+ferry-visit-ad2060d2.service	trial: home-filled run pkill -9 chrome
+ferry-visit-ad2060d2.service	shop goes on from the last whole round its tab told: the tab said nothing for 5 s, or its line was cut
+ferry-visit-ad2060d2.service	 36.094 s  its last round is here
+ferry-visit-ad2060d2.service	 36.144 s  its disks are safe
+ferry-visit-ad2060d2.service	 36.215 s  virtax has it
+ferry-visit-ad2060d2.service	shop is home, held still
+ferry-visit-ad2060d2.service	shop runs here again, and was held still for 0.15 s on its way home
+ferry-visit-ad2060d2.service	ferry-visit-ad2060d2.service: Deactivated successfully.
+ferry-visit-ad2060d2.service	ferry-visit-ad2060d2.service: Consumed 11.927s CPU time over 51.776s wall clock time, 1.4G memory peak.
+ferry-visit-243722ef.service	Starting ferry-visit-243722ef.service - ferry visit 243722ef...
+ferry-visit-243722ef.service	Started ferry-visit-243722ef.service - ferry visit 243722ef.
+ferry-visit-243722ef.service	A tab is there, and shop is copied to it while it runs
+ferry-visit-243722ef.service	  0.000 s  its disks are copied
+ferry-visit-243722ef.service	  6.107 s  round 2 took 0.043 s
+ferry-visit-243722ef.service	shop is held still for its last changes, 17.1 s after the tab came
+ferry-visit-243722ef.service	shop is the tab's
+ferry-visit-243722ef.service	  6.141 s  the tab has all of it
+ferry-visit-243722ef.service	shop runs in the tab, and was held still for 0.06 s
+ferry-visit-243722ef.service	shop comes home: somebody there sent it home
+ferry-visit-243722ef.service	 33.857 s  virtax knows 360 entries of its connections
+ferry-visit-243722ef.service	 34.187 s  the old one is stopped
+ferry-visit-243722ef.service	 34.245 s  ferry has its place
+ferry-visit-243722ef.service	 34.328 s  virtax was told 352 entries again
+ferry-visit-243722ef.service	 34.338 s  its port leads to the tab again
+ferry-visit-243722ef.service	 34.716 s  its place is filled
+ferry-visit-243722ef.service	trial: home-filled run nft add table inet cut; nft "add chain inet cut in { type filter hook input priority 0; }"; nft add rule inet cut in tcp sport 7602 drop; nft add rule inet cut in tcp dport 7602 drop
+ferry-visit-243722ef.service	shop goes on from the last whole round its tab told: the tab said nothing for 5 s, or its line was cut
+ferry-visit-243722ef.service	 39.992 s  its last round is here
+ferry-visit-243722ef.service	 40.040 s  its disks are safe
+ferry-visit-243722ef.service	 40.112 s  virtax has it
+ferry-visit-243722ef.service	shop is home, held still
+ferry-visit-243722ef.service	shop runs here again, and was held still for 5.28 s on its way home
+ferry-visit-243722ef.service	ferry-visit-243722ef.service: Deactivated successfully.
+ferry-visit-243722ef.service	ferry-visit-243722ef.service: Consumed 12.146s CPU time over 55.267s wall clock time, 1.4G memory peak.
+ferry-visit-822d3bd9.service	Starting ferry-visit-822d3bd9.service - ferry visit 822d3bd9...
+ferry-visit-822d3bd9.service	Started ferry-visit-822d3bd9.service - ferry visit 822d3bd9.
+ferry-visit-822d3bd9.service	A tab is there, and shop is copied to it while it runs
+ferry-visit-822d3bd9.service	  0.000 s  its disks are copied
+ferry-visit-822d3bd9.service	  6.826 s  round 2 took 0.051 s
+ferry-visit-822d3bd9.service	shop is held still for its last changes, 17.4 s after the tab came
+ferry-visit-822d3bd9.service	shop is the tab's
+ferry-visit-822d3bd9.service	  6.858 s  the tab has all of it
+ferry-visit-822d3bd9.service	shop runs in the tab, and was held still for 0.06 s
+ferry-visit-822d3bd9.service	shop comes home: somebody there sent it home
+ferry-visit-822d3bd9.service	 33.289 s  virtax knows 372 entries of its connections
+ferry-visit-822d3bd9.service	 33.612 s  the old one is stopped
+ferry-visit-822d3bd9.service	 33.678 s  ferry has its place
+ferry-visit-822d3bd9.service	 33.765 s  virtax was told 364 entries again
+ferry-visit-822d3bd9.service	 33.773 s  its port leads to the tab again
+ferry-visit-822d3bd9.service	 34.148 s  its place is filled
+ferry-visit-822d3bd9.service	 34.245 s  its last round is here
+ferry-visit-822d3bd9.service	trial: home-last kill
+ferry-visit-822d3bd9.service	ferry-visit-822d3bd9.service: Main process exited, code=killed, status=9/KILL
+ferry-visit-822d3bd9.service	ferry-visit-822d3bd9.service: Failed with result 'signal'.
+ferry-visit-822d3bd9.service	ferry-visit-822d3bd9.service: Consumed 11.514s CPU time over 45.564s wall clock time, 1.3G memory peak.
+ferry-visit-822d3bd9.service	ferry-visit-822d3bd9.service: Scheduled restart job, restart counter is at 1.
+ferry-visit-822d3bd9.service	Starting ferry-visit-822d3bd9.service - ferry visit 822d3bd9...
+ferry-visit-822d3bd9.service	Started ferry-visit-822d3bd9.service - ferry visit 822d3bd9.
+ferry-visit-822d3bd9.service	shop comes home from the last thing its tab told: ferry was ended here
+ferry-visit-822d3bd9.service	  0.000 s  virtax knows 372 entries of its connections
+ferry-visit-822d3bd9.service	  0.123 s  the old one is stopped
+ferry-visit-822d3bd9.service	  0.185 s  ferry has its place
+ferry-visit-822d3bd9.service	  0.268 s  virtax was told 372 entries again
+ferry-visit-822d3bd9.service	  0.278 s  its port leads to the tab again
+ferry-visit-822d3bd9.service	  0.611 s  its place is filled
+ferry-visit-822d3bd9.service	  0.664 s  its disks are safe
+ferry-visit-822d3bd9.service	  0.741 s  virtax has it
+ferry-visit-822d3bd9.service	shop is home, held still
+ferry-visit-822d3bd9.service	shop runs here again, and was held still for 0.86 s on its way home
+ferry-visit-822d3bd9.service	ferry-visit-822d3bd9.service: Deactivated successfully.
+ferry-visit-6171b1bf.service	Starting ferry-visit-6171b1bf.service - ferry visit 6171b1bf...
+ferry-visit-6171b1bf.service	Started ferry-visit-6171b1bf.service - ferry visit 6171b1bf.
+ferry-visit-6171b1bf.service	A tab is there, and shop is copied to it while it runs
+ferry-visit-6171b1bf.service	  0.000 s  its disks are copied
+ferry-visit-6171b1bf.service	  7.044 s  round 2 took 0.051 s
+ferry-visit-6171b1bf.service	shop is held still for its last changes, 17.7 s after the tab came
+ferry-visit-6171b1bf.service	shop is the tab's
+ferry-visit-6171b1bf.service	  7.197 s  the tab has all of it
+ferry-visit-6171b1bf.service	shop runs in the tab, and was held still for 0.05 s
+ferry-visit-6171b1bf.service	shop comes home: somebody there sent it home
+ferry-visit-6171b1bf.service	 34.898 s  virtax knows 384 entries of its connections
+ferry-visit-6171b1bf.service	 35.264 s  the old one is stopped
+ferry-visit-6171b1bf.service	 35.399 s  ferry has its place
+ferry-visit-6171b1bf.service	 35.500 s  virtax was told 376 entries again
+ferry-visit-6171b1bf.service	 35.508 s  its port leads to the tab again
+ferry-visit-6171b1bf.service	 35.910 s  its place is filled
+ferry-visit-6171b1bf.service	 36.019 s  its last round is here
+ferry-visit-6171b1bf.service	trial: home-last run pkill -9 chrome
+ferry-visit-6171b1bf.service	 36.083 s  its disks are safe
+ferry-visit-6171b1bf.service	 36.158 s  virtax has it
+ferry-visit-6171b1bf.service	shop is home, held still
+ferry-visit-6171b1bf.service	shop runs here again, and was held still for 0.16 s on its way home
+ferry-visit-6171b1bf.service	ferry-visit-6171b1bf.service: Deactivated successfully.
+ferry-visit-6171b1bf.service	ferry-visit-6171b1bf.service: Consumed 12.085s CPU time over 51.001s wall clock time, 1.4G memory peak.
+ferry-visit-6c41d180.service	Starting ferry-visit-6c41d180.service - ferry visit 6c41d180...
+ferry-visit-6c41d180.service	Started ferry-visit-6c41d180.service - ferry visit 6c41d180.
+ferry-visit-6c41d180.service	A tab is there, and shop is copied to it while it runs
+ferry-visit-6c41d180.service	  0.000 s  its disks are copied
+ferry-visit-6c41d180.service	  5.394 s  round 2 took 0.048 s
+ferry-visit-6c41d180.service	shop is held still for its last changes, 15.8 s after the tab came
+ferry-visit-6c41d180.service	shop is the tab's
+ferry-visit-6c41d180.service	  5.434 s  the tab has all of it
+ferry-visit-6c41d180.service	shop runs in the tab, and was held still for 0.06 s
+ferry-visit-6c41d180.service	shop comes home: somebody there sent it home
+ferry-visit-6c41d180.service	 33.153 s  virtax knows 394 entries of its connections
+ferry-visit-6c41d180.service	 33.494 s  the old one is stopped
+ferry-visit-6c41d180.service	 33.560 s  ferry has its place
+ferry-visit-6c41d180.service	 33.648 s  virtax was told 386 entries again
+ferry-visit-6c41d180.service	 33.658 s  its port leads to the tab again
+ferry-visit-6c41d180.service	 34.128 s  its place is filled
+ferry-visit-6c41d180.service	 34.293 s  its last round is here
+ferry-visit-6c41d180.service	trial: home-last run nft add table inet cut; nft "add chain inet cut in { type filter hook input priority 0; }"; nft add rule inet cut in tcp sport 7602 drop; nft add rule inet cut in tcp dport 7602 drop
+ferry-visit-6c41d180.service	 34.345 s  its disks are safe
+ferry-visit-6c41d180.service	 34.417 s  virtax has it
+ferry-visit-6c41d180.service	shop is home, held still
+ferry-visit-6c41d180.service	shop runs here again, and was held still for 0.14 s on its way home
+ferry-visit-6c41d180.service	ferry-visit-6c41d180.service: Deactivated successfully.
+ferry-visit-6c41d180.service	ferry-visit-6c41d180.service: Consumed 12.138s CPU time over 48.985s wall clock time, 1.3G memory peak.
+ferry-visit-3db10f78.service	Starting ferry-visit-3db10f78.service - ferry visit 3db10f78...
+ferry-visit-3db10f78.service	Started ferry-visit-3db10f78.service - ferry visit 3db10f78.
+ferry-visit-3db10f78.service	A tab is there, and shop is copied to it while it runs
+ferry-visit-3db10f78.service	  0.000 s  its disks are copied
+ferry-visit-3db10f78.service	  6.672 s  round 2 took 0.045 s
+ferry-visit-3db10f78.service	shop is held still for its last changes, 17.4 s after the tab came
+ferry-visit-3db10f78.service	shop is the tab's
+ferry-visit-3db10f78.service	  6.701 s  the tab has all of it
+ferry-visit-3db10f78.service	shop runs in the tab, and was held still for 0.05 s
+ferry-visit-3db10f78.service	shop comes home: somebody there sent it home
+ferry-visit-3db10f78.service	 34.380 s  virtax knows 406 entries of its connections
+ferry-visit-3db10f78.service	 34.723 s  the old one is stopped
+ferry-visit-3db10f78.service	 34.781 s  ferry has its place
+ferry-visit-3db10f78.service	 34.869 s  virtax was told 398 entries again
+ferry-visit-3db10f78.service	 34.878 s  its port leads to the tab again
+ferry-visit-3db10f78.service	 35.309 s  its place is filled
+ferry-visit-3db10f78.service	 35.446 s  its last round is here
+ferry-visit-3db10f78.service	 35.481 s  its disks are safe
+ferry-visit-3db10f78.service	 35.548 s  virtax has it
+ferry-visit-3db10f78.service	trial: home-settled kill
+ferry-visit-3db10f78.service	ferry-visit-3db10f78.service: Main process exited, code=killed, status=9/KILL
+ferry-visit-3db10f78.service	ferry-visit-3db10f78.service: Failed with result 'signal'.
+ferry-visit-3db10f78.service	ferry-visit-3db10f78.service: Consumed 11.785s CPU time over 46.919s wall clock time, 1.3G memory peak.
+ferry-visit-3db10f78.service	ferry-visit-3db10f78.service: Scheduled restart job, restart counter is at 1.
+ferry-visit-3db10f78.service	Starting ferry-visit-3db10f78.service - ferry visit 3db10f78...
+ferry-visit-3db10f78.service	Started ferry-visit-3db10f78.service - ferry visit 3db10f78.
+ferry-visit-3db10f78.service	shop comes home from the last thing its tab told: ferry was ended here
+ferry-visit-3db10f78.service	  0.000 s  virtax knows 406 entries of its connections
+ferry-visit-3db10f78.service	  0.179 s  the old one is stopped
+ferry-visit-3db10f78.service	  0.233 s  ferry has its place
+ferry-visit-3db10f78.service	  0.314 s  virtax was told 398 entries again
+ferry-visit-3db10f78.service	  0.325 s  its port leads to the tab again
+ferry-visit-3db10f78.service	  0.676 s  its place is filled
+ferry-visit-3db10f78.service	  0.756 s  its disks are safe
+ferry-visit-3db10f78.service	  0.826 s  virtax has it
+ferry-visit-3db10f78.service	shop is home, held still
+ferry-visit-3db10f78.service	shop runs here again, and was held still for 0.91 s on its way home
+ferry-visit-3db10f78.service	ferry-visit-3db10f78.service: Deactivated successfully.
+ferry-visit-e0e5d2ab.service	Starting ferry-visit-e0e5d2ab.service - ferry visit e0e5d2ab...
+ferry-visit-e0e5d2ab.service	Started ferry-visit-e0e5d2ab.service - ferry visit e0e5d2ab.
+ferry-visit-e0e5d2ab.service	A tab is there, and shop is copied to it while it runs
+ferry-visit-e0e5d2ab.service	  0.000 s  its disks are copied
+ferry-visit-e0e5d2ab.service	  5.781 s  round 2 took 0.051 s
+ferry-visit-e0e5d2ab.service	shop is held still for its last changes, 16.4 s after the tab came
+ferry-visit-e0e5d2ab.service	shop is the tab's
+ferry-visit-e0e5d2ab.service	  5.809 s  the tab has all of it
+ferry-visit-e0e5d2ab.service	shop runs in the tab, and was held still for 0.05 s
+ferry-visit-e0e5d2ab.service	shop comes home: somebody there sent it home
+ferry-visit-e0e5d2ab.service	 33.804 s  virtax knows 418 entries of its connections
+ferry-visit-e0e5d2ab.service	 34.201 s  the old one is stopped
+ferry-visit-e0e5d2ab.service	 34.265 s  ferry has its place
+ferry-visit-e0e5d2ab.service	 34.355 s  virtax was told 410 entries again
+ferry-visit-e0e5d2ab.service	 34.365 s  its port leads to the tab again
+ferry-visit-e0e5d2ab.service	 34.798 s  its place is filled
+ferry-visit-e0e5d2ab.service	 34.963 s  its last round is here
+ferry-visit-e0e5d2ab.service	 34.994 s  its disks are safe
+ferry-visit-e0e5d2ab.service	 35.064 s  virtax has it
+ferry-visit-e0e5d2ab.service	trial: home-settled run pkill -9 chrome
+ferry-visit-e0e5d2ab.service	shop is home, held still
+ferry-visit-e0e5d2ab.service	shop runs here again, and was held still for 0.16 s on its way home
+ferry-visit-e0e5d2ab.service	ferry-visit-e0e5d2ab.service: Deactivated successfully.
+ferry-visit-e0e5d2ab.service	ferry-visit-e0e5d2ab.service: Consumed 12.291s CPU time over 49.845s wall clock time, 1.3G memory peak.
+ferry-visit-a89a7191.service	Starting ferry-visit-a89a7191.service - ferry visit a89a7191...
+ferry-visit-a89a7191.service	Started ferry-visit-a89a7191.service - ferry visit a89a7191.
+ferry-visit-a89a7191.service	A tab is there, and shop is copied to it while it runs
+ferry-visit-a89a7191.service	  0.000 s  its disks are copied
+ferry-visit-a89a7191.service	  5.055 s  round 2 took 0.051 s
+ferry-visit-a89a7191.service	shop is held still for its last changes, 15.6 s after the tab came
+ferry-visit-a89a7191.service	shop is the tab's
+ferry-visit-a89a7191.service	  5.089 s  the tab has all of it
+ferry-visit-a89a7191.service	shop runs in the tab, and was held still for 0.05 s
+ferry-visit-a89a7191.service	shop comes home: somebody there sent it home
+ferry-visit-a89a7191.service	 32.695 s  virtax knows 430 entries of its connections
+ferry-visit-a89a7191.service	 33.103 s  the old one is stopped
+ferry-visit-a89a7191.service	 33.215 s  ferry has its place
+ferry-visit-a89a7191.service	 33.306 s  virtax was told 425 entries again
+ferry-visit-a89a7191.service	 33.317 s  its port leads to the tab again
+ferry-visit-a89a7191.service	 33.721 s  its place is filled
+ferry-visit-a89a7191.service	 33.910 s  its last round is here
+ferry-visit-a89a7191.service	 33.941 s  its disks are safe
+ferry-visit-a89a7191.service	 34.019 s  virtax has it
+ferry-visit-a89a7191.service	trial: home-settled run nft add table inet cut; nft "add chain inet cut in { type filter hook input priority 0; }"; nft add rule inet cut in tcp sport 7602 drop; nft add rule inet cut in tcp dport 7602 drop
+ferry-visit-a89a7191.service	shop is home, held still
+ferry-visit-a89a7191.service	shop runs here again, and was held still for 0.16 s on its way home
+ferry-visit-a89a7191.service	ferry-visit-a89a7191.service: Deactivated successfully.
+ferry-visit-a89a7191.service	ferry-visit-a89a7191.service: Consumed 12.357s CPU time over 48.880s wall clock time, 1.4G memory peak.
+ferry-visit-3ea4e99e.service	Starting ferry-visit-3ea4e99e.service - ferry visit 3ea4e99e...
+ferry-visit-3ea4e99e.service	Started ferry-visit-3ea4e99e.service - ferry visit 3ea4e99e.
+ferry-visit-3ea4e99e.service	A tab is there, and shop is copied to it while it runs
+ferry-visit-3ea4e99e.service	  0.000 s  its disks are copied
+ferry-visit-3ea4e99e.service	  5.367 s  round 2 took 0.050 s
+ferry-visit-3ea4e99e.service	shop is held still for its last changes, 16.6 s after the tab came
+ferry-visit-3ea4e99e.service	shop is the tab's
+ferry-visit-3ea4e99e.service	  5.414 s  the tab has all of it
+ferry-visit-3ea4e99e.service	shop runs in the tab, and was held still for 0.06 s
+ferry-visit-3ea4e99e.service	shop comes home: somebody there sent it home
+ferry-visit-3ea4e99e.service	 33.048 s  virtax knows 442 entries of its connections
+ferry-visit-3ea4e99e.service	 33.427 s  the old one is stopped
+ferry-visit-3ea4e99e.service	 33.667 s  ferry has its place
+ferry-visit-3ea4e99e.service	 33.755 s  virtax was told 437 entries again
+ferry-visit-3ea4e99e.service	 33.765 s  its port leads to the tab again
+ferry-visit-3ea4e99e.service	 34.169 s  its place is filled
+ferry-visit-3ea4e99e.service	 34.280 s  its last round is here
+ferry-visit-3ea4e99e.service	 34.312 s  its disks are safe
+ferry-visit-3ea4e99e.service	 34.408 s  virtax has it
+ferry-visit-3ea4e99e.service	shop is home, held still
+ferry-visit-3ea4e99e.service	trial: home-home kill
+ferry-visit-3ea4e99e.service	ferry-visit-3ea4e99e.service: Main process exited, code=killed, status=9/KILL
+ferry-visit-3ea4e99e.service	ferry-visit-3ea4e99e.service: Failed with result 'signal'.
+ferry-visit-3ea4e99e.service	ferry-visit-3ea4e99e.service: Consumed 12.197s CPU time over 46.315s wall clock time, 1.2G memory peak.
+ferry-visit-3ea4e99e.service	ferry-visit-3ea4e99e.service: Scheduled restart job, restart counter is at 1.
+ferry-visit-3ea4e99e.service	Starting ferry-visit-3ea4e99e.service - ferry visit 3ea4e99e...
+ferry-visit-3ea4e99e.service	Started ferry-visit-3ea4e99e.service - ferry visit 3ea4e99e.
+ferry-visit-3ea4e99e.service	shop runs here again, and was held still for 0.15 s on its way home
+ferry-visit-3ea4e99e.service	ferry-visit-3ea4e99e.service: Deactivated successfully.
+ferry-visit-4c794709.service	Starting ferry-visit-4c794709.service - ferry visit 4c794709...
+ferry-visit-4c794709.service	Started ferry-visit-4c794709.service - ferry visit 4c794709.
+ferry-visit-4c794709.service	A tab is there, and shop is copied to it while it runs
+ferry-visit-4c794709.service	  0.000 s  its disks are copied
+ferry-visit-4c794709.service	  4.744 s  round 2 took 0.051 s
+ferry-visit-4c794709.service	shop is held still for its last changes, 16.6 s after the tab came
+ferry-visit-4c794709.service	shop is the tab's
+ferry-visit-4c794709.service	  4.770 s  the tab has all of it
+ferry-visit-4c794709.service	shop runs in the tab, and was held still for 0.05 s
+ferry-visit-4c794709.service	shop comes home: somebody there sent it home
+ferry-visit-4c794709.service	 32.582 s  virtax knows 454 entries of its connections
+ferry-visit-4c794709.service	 33.159 s  the old one is stopped
+ferry-visit-4c794709.service	 33.231 s  ferry has its place
+ferry-visit-4c794709.service	 33.322 s  virtax was told 227 entries again
+ferry-visit-4c794709.service	 33.331 s  its port leads to the tab again
+ferry-visit-4c794709.service	 33.916 s  its place is filled
+ferry-visit-4c794709.service	 34.039 s  its last round is here
+ferry-visit-4c794709.service	 34.072 s  its disks are safe
+ferry-visit-4c794709.service	 34.165 s  virtax has it
+ferry-visit-4c794709.service	shop is home, held still
+ferry-visit-4c794709.service	trial: home-home run pkill -9 chrome
+ferry-visit-4c794709.service	shop runs here again, and was held still for 0.15 s on its way home
+ferry-visit-4c794709.service	ferry-visit-4c794709.service: Deactivated successfully.
+ferry-visit-4c794709.service	ferry-visit-4c794709.service: Consumed 12.685s CPU time over 50.274s wall clock time, 1.2G memory peak.
+ferry-visit-3b257341.service	Starting ferry-visit-3b257341.service - ferry visit 3b257341...
+ferry-visit-3b257341.service	Started ferry-visit-3b257341.service - ferry visit 3b257341.
+ferry-visit-3b257341.service	A tab is there, and shop is copied to it while it runs
+ferry-visit-3b257341.service	  0.000 s  its disks are copied
+ferry-visit-3b257341.service	  5.542 s  round 2 took 0.084 s
+ferry-visit-3b257341.service	shop is held still for its last changes, 17.7 s after the tab came
+ferry-visit-3b257341.service	shop is the tab's
+ferry-visit-3b257341.service	  5.968 s  the tab has all of it
+ferry-visit-3b257341.service	shop runs in the tab, and was held still for 0.28 s
+ferry-visit-3b257341.service	shop comes home: somebody there sent it home
+ferry-visit-3b257341.service	 33.633 s  virtax knows 466 entries of its connections
+ferry-visit-3b257341.service	 33.925 s  the old one is stopped
+ferry-visit-3b257341.service	 33.994 s  ferry has its place
+ferry-visit-3b257341.service	 34.085 s  virtax was told 462 entries again
+ferry-visit-3b257341.service	 34.097 s  its port leads to the tab again
+ferry-visit-3b257341.service	 34.486 s  its place is filled
+ferry-visit-3b257341.service	 34.618 s  its last round is here
+ferry-visit-3b257341.service	 34.649 s  its disks are safe
+ferry-visit-3b257341.service	 34.718 s  virtax has it
+ferry-visit-3b257341.service	shop is home, held still
+ferry-visit-3b257341.service	trial: home-home run nft add table inet cut; nft "add chain inet cut in { type filter hook input priority 0; }"; nft add rule inet cut in tcp sport 7602 drop; nft add rule inet cut in tcp dport 7602 drop
+ferry-visit-3b257341.service	shop runs here again, and was held still for 0.13 s on its way home
+ferry-visit-3b257341.service	ferry-visit-3b257341.service: Deactivated successfully.
+ferry-visit-3b257341.service	ferry-visit-3b257341.service: Consumed 12.482s CPU time over 51.105s wall clock time, 1.3G memory peak.
+ferry-visit-8c5a92f6.service	Starting ferry-visit-8c5a92f6.service - ferry visit 8c5a92f6...
+ferry-visit-8c5a92f6.service	Started ferry-visit-8c5a92f6.service - ferry visit 8c5a92f6.
+ferry-visit-8c5a92f6.service	A tab is there, and shop is copied to it while it runs
+ferry-visit-8c5a92f6.service	  0.000 s  its disks are copied
+ferry-visit-8c5a92f6.service	  6.143 s  round 2 took 0.069 s
+ferry-visit-8c5a92f6.service	shop is held still for its last changes, 18.6 s after the tab came
+ferry-visit-8c5a92f6.service	shop is the tab's
+ferry-visit-8c5a92f6.service	  6.194 s  the tab has all of it
+ferry-visit-8c5a92f6.service	shop runs in the tab, and was held still for 0.07 s
+ferry-visit-8c5a92f6.service	shop comes home: somebody there sent it home
+ferry-visit-8c5a92f6.service	 34.061 s  virtax knows 478 entries of its connections
+ferry-visit-8c5a92f6.service	 34.348 s  the old one is stopped
+ferry-visit-8c5a92f6.service	 34.424 s  ferry has its place
+ferry-visit-8c5a92f6.service	 34.516 s  virtax was told 472 entries again
+ferry-visit-8c5a92f6.service	 34.525 s  its port leads to the tab again
+ferry-visit-8c5a92f6.service	 34.916 s  its place is filled
+ferry-visit-8c5a92f6.service	 35.057 s  its last round is here
+ferry-visit-8c5a92f6.service	 35.097 s  its disks are safe
+ferry-visit-8c5a92f6.service	 35.172 s  virtax has it
+ferry-visit-8c5a92f6.service	shop is home, held still
+ferry-visit-8c5a92f6.service	trial: home-resumed kill
+ferry-visit-8c5a92f6.service	ferry-visit-8c5a92f6.service: Main process exited, code=killed, status=9/KILL
+ferry-visit-8c5a92f6.service	ferry-visit-8c5a92f6.service: Failed with result 'signal'.
+ferry-visit-8c5a92f6.service	ferry-visit-8c5a92f6.service: Consumed 12.034s CPU time over 48.339s wall clock time, 1.3G memory peak.
+ferry-visit-8c5a92f6.service	ferry-visit-8c5a92f6.service: Scheduled restart job, restart counter is at 1.
+ferry-visit-8c5a92f6.service	Starting ferry-visit-8c5a92f6.service - ferry visit 8c5a92f6...
+ferry-visit-8c5a92f6.service	Started ferry-visit-8c5a92f6.service - ferry visit 8c5a92f6.
+ferry-visit-8c5a92f6.service	shop runs here again, and was held still for 0.13 s on its way home
+ferry-visit-8c5a92f6.service	ferry-visit-8c5a92f6.service: Deactivated successfully.
+ferry-visit-04f49517.service	Starting ferry-visit-04f49517.service - ferry visit 04f49517...
+ferry-visit-04f49517.service	Started ferry-visit-04f49517.service - ferry visit 04f49517.
+ferry-visit-04f49517.service	A tab is there, and shop is copied to it while it runs
+ferry-visit-04f49517.service	  0.000 s  its disks are copied
+ferry-visit-04f49517.service	  4.097 s  round 2 took 0.064 s
+ferry-visit-04f49517.service	shop is held still for its last changes, 30.3 s after the tab came
+ferry-visit-04f49517.service	shop is the tab's
+ferry-visit-04f49517.service	  4.417 s  the tab has all of it
+ferry-visit-04f49517.service	shop runs in the tab, and was held still for 0.18 s
+ferry-visit-04f49517.service	shop comes home: somebody there sent it home
+ferry-visit-04f49517.service	 32.059 s  virtax knows 490 entries of its connections
+ferry-visit-04f49517.service	 32.530 s  the old one is stopped
+ferry-visit-04f49517.service	 32.627 s  ferry has its place
+ferry-visit-04f49517.service	 32.728 s  virtax was told 490 entries again
+ferry-visit-04f49517.service	 32.738 s  its port leads to the tab again
+ferry-visit-04f49517.service	 33.265 s  its place is filled
+ferry-visit-04f49517.service	 33.659 s  its last round is here
+ferry-visit-04f49517.service	 33.780 s  its disks are safe
+ferry-visit-04f49517.service	 33.849 s  virtax has it
+ferry-visit-04f49517.service	shop is home, held still
+ferry-visit-04f49517.service	trial: home-resumed run pkill -9 chrome
+ferry-visit-04f49517.service	shop runs here again, and was held still for 0.27 s on its way home
+ferry-visit-04f49517.service	ferry-visit-04f49517.service: Deactivated successfully.
+ferry-visit-04f49517.service	ferry-visit-04f49517.service: Consumed 13.003s CPU time over 1min 4.212s wall clock time, 1.3G memory peak.
+ferry-visit-73b0bad7.service	Starting ferry-visit-73b0bad7.service - ferry visit 73b0bad7...
+ferry-visit-73b0bad7.service	Started ferry-visit-73b0bad7.service - ferry visit 73b0bad7.
+ferry-visit-73b0bad7.service	A tab is there, and shop is copied to it while it runs
+ferry-visit-73b0bad7.service	  0.000 s  its disks are copied
+ferry-visit-73b0bad7.service	  4.885 s  round 2 took 0.102 s
+ferry-visit-73b0bad7.service	shop is held still for its last changes, 27.8 s after the tab came
+ferry-visit-73b0bad7.service	shop is the tab's
+ferry-visit-73b0bad7.service	  4.921 s  the tab has all of it
+ferry-visit-73b0bad7.service	shop runs in the tab, and was held still for 0.05 s
+ferry-visit-73b0bad7.service	shop comes home: somebody there sent it home
+ferry-visit-73b0bad7.service	 32.574 s  virtax knows 502 entries of its connections
+ferry-visit-73b0bad7.service	 32.948 s  the old one is stopped
+ferry-visit-73b0bad7.service	 33.021 s  ferry has its place
+ferry-visit-73b0bad7.service	 33.107 s  virtax was told 494 entries again
+ferry-visit-73b0bad7.service	 33.117 s  its port leads to the tab again
+ferry-visit-73b0bad7.service	 33.485 s  its place is filled
+ferry-visit-73b0bad7.service	 33.620 s  its last round is here
+ferry-visit-73b0bad7.service	 33.690 s  its disks are safe
+ferry-visit-73b0bad7.service	 33.764 s  virtax has it
+ferry-visit-73b0bad7.service	shop is home, held still
+ferry-visit-73b0bad7.service	trial: home-resumed run nft add table inet cut; nft "add chain inet cut in { type filter hook input priority 0; }"; nft add rule inet cut in tcp sport 7602 drop; nft add rule inet cut in tcp dport 7602 drop
+ferry-visit-73b0bad7.service	shop runs here again, and was held still for 0.22 s on its way home
+ferry-visit-73b0bad7.service	ferry-visit-73b0bad7.service: Deactivated successfully.
+ferry-visit-73b0bad7.service	ferry-visit-73b0bad7.service: Consumed 12.191s CPU time over 1min 1.275s wall clock time, 1.2G memory peak.
+ferry-visit-b35bb78f.service	Starting ferry-visit-b35bb78f.service - ferry visit b35bb78f...
+ferry-visit-b35bb78f.service	Started ferry-visit-b35bb78f.service - ferry visit b35bb78f.
+ferry-visit-b35bb78f.service	A tab is there, and shop is copied to it while it runs
+ferry-visit-b35bb78f.service	  0.000 s  its disks are copied
+ferry-visit-b35bb78f.service	  5.579 s  round 2 took 0.044 s
+ferry-visit-b35bb78f.service	shop is held still for its last changes, 19.7 s after the tab came
+ferry-visit-b35bb78f.service	shop is the tab's
+ferry-visit-b35bb78f.service	  5.712 s  the tab has all of it
+ferry-visit-b35bb78f.service	shop runs in the tab, and was held still for 0.16 s
+ferry-visit-b35bb78f.service	shop comes home: somebody there sent it home
+ferry-visit-b35bb78f.service	 33.599 s  virtax knows 514 entries of its connections
+ferry-visit-b35bb78f.service	 33.895 s  the old one is stopped
+ferry-visit-b35bb78f.service	 34.068 s  ferry has its place
+ferry-visit-b35bb78f.service	 34.162 s  virtax was told 510 entries again
+ferry-visit-b35bb78f.service	 34.172 s  its port leads to the tab again
+ferry-visit-b35bb78f.service	 34.560 s  its place is filled
+ferry-visit-b35bb78f.service	 34.733 s  its last round is here
+ferry-visit-b35bb78f.service	 34.757 s  its disks are safe
+ferry-visit-b35bb78f.service	 34.834 s  virtax has it
+ferry-visit-b35bb78f.service	shop is home, held still
+ferry-visit-b35bb78f.service	shop runs here again, and was held still for 0.15 s on its way home
+ferry-visit-b35bb78f.service	ferry-visit-b35bb78f.service: Deactivated successfully.
+ferry-visit-b35bb78f.service	ferry-visit-b35bb78f.service: Consumed 12.449s CPU time over 53.390s wall clock time, 1.1G memory peak.
+ferry-visit-d1be167d.service	Starting ferry-visit-d1be167d.service - ferry visit d1be167d...
+ferry-visit-d1be167d.service	Started ferry-visit-d1be167d.service - ferry visit d1be167d.
+ferry-visit-d1be167d.service	A tab is there, and shop is copied to it while it runs
+ferry-visit-d1be167d.service	  0.000 s  its disks are copied
+ferry-visit-d1be167d.service	  4.214 s  round 2 took 0.059 s
+ferry-visit-d1be167d.service	shop is held still for its last changes, 30.8 s after the tab came
+ferry-visit-d1be167d.service	shop is the tab's
+ferry-visit-d1be167d.service	  4.259 s  the tab has all of it
+ferry-visit-d1be167d.service	shop runs in the tab, and was held still for 0.08 s
+ferry-visit-d1be167d.service	Somebody let shop go on here, though it is away. It is held still again, and what it wrote is undone
+ferry-visit-d1be167d.service	shop comes home: somebody there sent it home
+ferry-visit-d1be167d.service	 30.189 s  virtax knows 526 entries of its connections
+ferry-visit-d1be167d.service	 30.518 s  the old one is stopped
+ferry-visit-d1be167d.service	 30.622 s  ferry has its place
+ferry-visit-d1be167d.service	 30.706 s  virtax was told 518 entries again
+ferry-visit-d1be167d.service	 30.718 s  its port leads to the tab again
+ferry-visit-d1be167d.service	 49.844 s  its place is filled
+ferry-visit-d1be167d.service	 52.360 s  its last round is here
+ferry-visit-d1be167d.service	 52.560 s  its disks are safe
+ferry-visit-d1be167d.service	 52.655 s  virtax has it
+ferry-visit-d1be167d.service	shop is home, held still
+ferry-visit-d1be167d.service	shop runs here again, and was held still for 0.33 s on its way home
+ferry-visit-d1be167d.service	ferry-visit-d1be167d.service: Deactivated successfully.
+ferry-visit-d1be167d.service	ferry-visit-d1be167d.service: Consumed 13.074s CPU time over 1min 23.446s wall clock time, 1.3G memory peak.
+ferry-visit-5697482d.service	Starting ferry-visit-5697482d.service - ferry visit 5697482d...
+ferry-visit-5697482d.service	Started ferry-visit-5697482d.service - ferry visit 5697482d.
+ferry-visit-5697482d.service	A tab is there, and shop is copied to it while it runs
+ferry-visit-5697482d.service	  0.000 s  its disks are copied
+ferry-visit-5697482d.service	  5.963 s  round 2 took 0.056 s
+ferry-visit-5697482d.service	shop is held still for its last changes, 20.8 s after the tab came
+ferry-visit-5697482d.service	shop is the tab's
+ferry-visit-5697482d.service	  6.019 s  the tab has all of it
+ferry-visit-5697482d.service	shop runs in the tab, and was held still for 0.06 s
+ferry-visit-5697482d.service	Somebody let shop go on here, though it is away. It is held still again, and what it wrote is undone
+ferry-visit-5697482d.service	ferry-visit-5697482d.service: Main process exited, code=killed, status=9/KILL
+ferry-visit-5697482d.service	ferry-visit-5697482d.service: Failed with result 'signal'.
+ferry-visit-5697482d.service	ferry-visit-5697482d.service: Consumed 7.571s CPU time over 24.084s wall clock time, 1.4G memory peak.
+ferry-visit-5697482d.service	ferry-visit-5697482d.service: Scheduled restart job, restart counter is at 1.
+ferry-visit-5697482d.service	Starting ferry-visit-5697482d.service - ferry visit 5697482d...
+ferry-visit-5697482d.service	Started ferry-visit-5697482d.service - ferry visit 5697482d.
+ferry-visit-5697482d.service	shop comes home from the last thing its tab told: ferry was ended here
+ferry-visit-5697482d.service	  0.000 s  virtax knows 538 entries of its connections
+ferry-visit-5697482d.service	  0.679 s  the old one is stopped
+ferry-visit-5697482d.service	  0.790 s  ferry has its place
+ferry-visit-5697482d.service	  0.876 s  virtax was told 532 entries again
+ferry-visit-5697482d.service	  0.883 s  its port leads to the tab again
+ferry-visit-5697482d.service	 19.236 s  its place is filled
+ferry-visit-5697482d.service	 21.168 s  its disks are safe
+ferry-visit-5697482d.service	 21.237 s  virtax has it
+ferry-visit-5697482d.service	shop is home, held still
+ferry-visit-5697482d.service	shop runs here again, and was held still for 21.30 s on its way home
+ferry-visit-5697482d.service	ferry-visit-5697482d.service: Deactivated successfully.
+ferry-visit-5697482d.service	ferry-visit-5697482d.service: Consumed 1.444s CPU time over 24.862s wall clock time, 519.2M memory peak.
+ferry-visit-90d3cdef.service	Starting ferry-visit-90d3cdef.service - ferry visit 90d3cdef...
+ferry-visit-90d3cdef.service	Started ferry-visit-90d3cdef.service - ferry visit 90d3cdef.
+ferry-visit-90d3cdef.service	A tab is there, and shop is copied to it while it runs
+ferry-visit-90d3cdef.service	  0.000 s  its disks are copied
+ferry-visit-90d3cdef.service	  5.446 s  round 2 took 0.056 s
+ferry-visit-90d3cdef.service	shop is held still for its last changes, 19.0 s after the tab came
+ferry-visit-90d3cdef.service	shop is the tab's
+ferry-visit-90d3cdef.service	  5.486 s  the tab has all of it
+ferry-visit-90d3cdef.service	shop runs in the tab, and was held still for 0.07 s
+ferry-visit-90d3cdef.service	 36.024 s  round 2006 came 3.02 s after the one before, with 25 KiB, and was laid in 0.00 s
+ferry-visit-90d3cdef.service	shop comes home: somebody there sent it home
+ferry-visit-90d3cdef.service	 37.104 s  virtax knows 550 entries of its connections
+ferry-visit-90d3cdef.service	 37.485 s  the old one is stopped
+ferry-visit-90d3cdef.service	 37.580 s  ferry has its place
+ferry-visit-90d3cdef.service	 37.661 s  virtax was told 547 entries again
+ferry-visit-90d3cdef.service	 37.670 s  its port leads to the tab again
+ferry-visit-90d3cdef.service	 38.038 s  its place is filled
+ferry-visit-90d3cdef.service	 38.106 s  its last round is here
+ferry-visit-90d3cdef.service	 38.137 s  its disks are safe
+ferry-visit-90d3cdef.service	 38.215 s  virtax has it
+ferry-visit-90d3cdef.service	shop is home, held still
+ferry-visit-90d3cdef.service	shop runs here again, and was held still for 0.14 s on its way home
+ferry-visit-90d3cdef.service	ferry-visit-90d3cdef.service: Deactivated successfully.
+ferry-visit-90d3cdef.service	ferry-visit-90d3cdef.service: Consumed 12.955s CPU time over 55.893s wall clock time, 1.4G memory peak.
+ferry-visit-7dceeae0.service	Starting ferry-visit-7dceeae0.service - ferry visit 7dceeae0...
+ferry-visit-7dceeae0.service	Started ferry-visit-7dceeae0.service - ferry visit 7dceeae0.
+ferry-visit-7dceeae0.service	A tab is there, and shop is copied to it while it runs
+ferry-visit-7dceeae0.service	  0.000 s  its disks are copied
+ferry-visit-7dceeae0.service	  3.820 s  round 2 took 0.052 s
+ferry-visit-7dceeae0.service	shop is held still for its last changes, 38.3 s after the tab came
+ferry-visit-7dceeae0.service	shop is the tab's
+ferry-visit-7dceeae0.service	  3.880 s  the tab has all of it
+ferry-visit-7dceeae0.service	shop runs in the tab, and was held still for 0.12 s
+ferry-visit-7dceeae0.service	shop comes home: somebody there sent it home
+ferry-visit-7dceeae0.service	 31.676 s  virtax knows 560 entries of its connections
+ferry-visit-7dceeae0.service	 32.204 s  the old one is stopped
+ferry-visit-7dceeae0.service	 32.392 s  ferry has its place
+ferry-visit-7dceeae0.service	 32.490 s  virtax was told 560 entries again
+ferry-visit-7dceeae0.service	 32.500 s  its port leads to the tab again
+ferry-visit-7dceeae0.service	 32.873 s  its place is filled
+ferry-visit-7dceeae0.service	 33.608 s  its last round is here
+ferry-visit-7dceeae0.service	 33.648 s  its disks are safe
+ferry-visit-7dceeae0.service	 33.733 s  virtax has it
+ferry-visit-7dceeae0.service	shop is home, held still
+ferry-visit-7dceeae0.service	shop runs here again, and was held still for 0.15 s on its way home
+ferry-visit-7dceeae0.service	ferry-visit-7dceeae0.service: Deactivated successfully.
+ferry-visit-7dceeae0.service	ferry-visit-7dceeae0.service: Consumed 12.878s CPU time over 1min 12.435s wall clock time, 1.2G memory peak.
+ferry-visit-682cff89.service	Starting ferry-visit-682cff89.service - ferry visit 682cff89...
+ferry-visit-682cff89.service	Started ferry-visit-682cff89.service - ferry visit 682cff89.
+ferry-visit-682cff89.service	A tab is there, and shop is copied to it while it runs
+ferry-visit-682cff89.service	  0.000 s  its disks are copied
+ferry-visit-682cff89.service	  3.087 s  round 2 took 0.018 s
+ferry-visit-682cff89.service	shop is held still for its last changes, 29.3 s after the tab came
+ferry-visit-682cff89.service	shop is the tab's
+ferry-visit-682cff89.service	  3.101 s  the tab has all of it
+ferry-visit-682cff89.service	shop runs in the tab, and was held still for 0.04 s
+ferry-visit-682cff89.service	shop has switched itself off in the tab
+ferry-visit-682cff89.service	 22.663 s  the old one is stopped
+ferry-visit-682cff89.service	 22.799 s  ferry has its place
+ferry-visit-682cff89.service	shop has switched itself off in the tab, and its disks are as it left them
+ferry-visit-682cff89.service	shop has switched itself off, and is stopped here
+ferry-visit-682cff89.service	ferry-visit-682cff89.service: Deactivated successfully.
+ferry-visit-682cff89.service	ferry-visit-682cff89.service: Consumed 7.946s CPU time over 50.876s wall clock time, 1G memory peak.
+ferry-visit-b02e7287.service	Starting ferry-visit-b02e7287.service - ferry visit b02e7287...
+ferry-visit-b02e7287.service	Started ferry-visit-b02e7287.service - ferry visit b02e7287.
+ferry-visit-b02e7287.service	A tab is there, and shop is copied to it while it runs
+ferry-visit-b02e7287.service	  0.000 s  its disks are copied
+ferry-visit-b02e7287.service	  3.139 s  round 2 took 0.014 s
+ferry-visit-b02e7287.service	shop is held still for its last changes, 25.1 s after the tab came
+ferry-visit-b02e7287.service	shop is the tab's
+ferry-visit-b02e7287.service	  3.166 s  the tab has all of it
+ferry-visit-b02e7287.service	shop runs in the tab, and was held still for 0.05 s
+ferry-visit-b02e7287.service	shop has switched itself off in the tab
+ferry-visit-b02e7287.service	 17.279 s  the old one is stopped
+ferry-visit-b02e7287.service	 17.588 s  ferry has its place
+ferry-visit-b02e7287.service	shop has switched itself off in the tab, and its disks are as it left them
+ferry-visit-b02e7287.service	shop started itself anew here, from its disks as it left them
+ferry-visit-b02e7287.service	ferry-visit-b02e7287.service: Deactivated successfully.
+ferry-visit-b02e7287.service	ferry-visit-b02e7287.service: Consumed 7.382s CPU time over 42.525s wall clock time, 1.2G memory peak.
+ferry-visit-acff9364.service	Starting ferry-visit-acff9364.service - ferry visit acff9364...
+ferry-visit-acff9364.service	Started ferry-visit-acff9364.service - ferry visit acff9364.
+ferry-visit-acff9364.service	A tab is there, and shop is copied to it while it runs
+ferry-visit-acff9364.service	  0.000 s  its disks are copied
+ferry-visit-acff9364.service	  2.854 s  round 2 took 0.014 s
+ferry-visit-acff9364.service	shop is held still for its last changes, 28.9 s after the tab came
+ferry-visit-acff9364.service	shop is the tab's
+ferry-visit-acff9364.service	  2.870 s  the tab has all of it
+ferry-visit-acff9364.service	shop runs in the tab, and was held still for 0.04 s
+ferry-visit-acff9364.service	shop has switched itself off in the tab
+ferry-visit-acff9364.service	 22.744 s  the old one is stopped
+ferry-visit-acff9364.service	 22.814 s  ferry has its place
+ferry-visit-acff9364.service	shop has switched itself off in the tab, and its disks are as it left them
+ferry-visit-acff9364.service	trial: home-laid kill
+ferry-visit-acff9364.service	ferry-visit-acff9364.service: Main process exited, code=killed, status=9/KILL
+ferry-visit-acff9364.service	ferry-visit-acff9364.service: Failed with result 'signal'.
+ferry-visit-acff9364.service	ferry-visit-acff9364.service: Consumed 7.142s CPU time over 50.578s wall clock time, 1G memory peak.
+ferry-visit-acff9364.service	ferry-visit-acff9364.service: Scheduled restart job, restart counter is at 1.
+ferry-visit-acff9364.service	Starting ferry-visit-acff9364.service - ferry visit acff9364...
+ferry-visit-acff9364.service	Started ferry-visit-acff9364.service - ferry visit acff9364.
+ferry-visit-acff9364.service	shop has switched itself off, and is stopped here
+ferry-visit-acff9364.service	ferry-visit-acff9364.service: Deactivated successfully.
+ferry-visit-2039ad1d.service	Starting ferry-visit-2039ad1d.service - ferry visit 2039ad1d...
+ferry-visit-2039ad1d.service	Started ferry-visit-2039ad1d.service - ferry visit 2039ad1d.
+ferry-visit-2039ad1d.service	A tab is there, and shop is copied to it while it runs
+ferry-visit-2039ad1d.service	  0.000 s  its disks are copied
+ferry-visit-2039ad1d.service	  2.805 s  round 2 took 0.017 s
+ferry-visit-2039ad1d.service	shop is held still for its last changes, 24.1 s after the tab came
+ferry-visit-2039ad1d.service	shop is the tab's
+ferry-visit-2039ad1d.service	  2.819 s  the tab has all of it
+ferry-visit-2039ad1d.service	shop runs in the tab, and was held still for 0.03 s
+ferry-visit-2039ad1d.service	shop has switched itself off in the tab
+ferry-visit-2039ad1d.service	 17.553 s  the old one is stopped
+ferry-visit-2039ad1d.service	 17.621 s  ferry has its place
+ferry-visit-2039ad1d.service	trial: home-filled kill
+ferry-visit-2039ad1d.service	ferry-visit-2039ad1d.service: Main process exited, code=killed, status=9/KILL
+ferry-visit-2039ad1d.service	ferry-visit-2039ad1d.service: Failed with result 'signal'.
+ferry-visit-2039ad1d.service	ferry-visit-2039ad1d.service: Consumed 7.185s CPU time over 40.047s wall clock time, 1.1G memory peak.
+ferry-visit-2039ad1d.service	ferry-visit-2039ad1d.service: Scheduled restart job, restart counter is at 1.
+ferry-visit-2039ad1d.service	Starting ferry-visit-2039ad1d.service - ferry visit 2039ad1d...
+ferry-visit-2039ad1d.service	Started ferry-visit-2039ad1d.service - ferry visit 2039ad1d.
+ferry-visit-2039ad1d.service	shop comes home from the last thing its tab told: ferry was ended here
+ferry-visit-2039ad1d.service	  0.000 s  the old one is stopped
+ferry-visit-2039ad1d.service	  0.077 s  ferry has its place
+ferry-visit-2039ad1d.service	shop has switched itself off in the tab, and its disks are as it left them
+ferry-visit-2039ad1d.service	shop started itself anew here, from its disks as it left them
+ferry-visit-2039ad1d.service	ferry-visit-2039ad1d.service: Deactivated successfully.

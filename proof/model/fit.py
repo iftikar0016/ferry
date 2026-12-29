@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Whether what Ferry really did in the kill trials is something that the model allows.
 
-    fit.py                all recordings in the folder `recordings`
+    fit.py                all recordings in the folder `recordings`, one folder for each version of Ferry
     fit.py OLD [NEW]      two journals of the servers of the trials, as record.sh makes them: one line `unit TAB message` each
     fit.py ... --shows    says each step as it is read, too
     fit.py ... --spoils   leaves out each step of each recording once, doubles it, and has it change places with the next, and says how many of
@@ -242,8 +242,8 @@ def main():
     if paths:
         return compares(paths, "--shows" in sys.argv)
     good = True
-    for old in sorted(glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), "recordings", "*.old"))):
-        print(f"== {os.path.basename(old)[:-4]}")
+    for old in sorted(glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), "recordings", "*", "*.old"))):
+        print(f"== {os.path.basename(old)[:-4]}, Ferry {os.path.basename(os.path.dirname(old))}")
         new = old[:-4] + ".new"
         good &= compares([old, new] if os.path.exists(new) else [old], "--shows" in sys.argv)
     return good

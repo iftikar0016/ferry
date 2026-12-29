@@ -1,0 +1,48 @@
+OK | old-begun kill | stays at the old server
+OK | old-begun cut 8 | stays at the old server
+OK | old-looks kill | stays at the old server
+OK | old-looks cut 8 | runs at the new server
+OK | old-asked kill | stays at the old server
+OK | old-asked cut 8 | runs at the new server
+OK | old-offered kill | stays at the old server
+OK | old-offered cut 8 | stays at the old server
+OK | old-copied kill | stays at the old server
+OK | old-copied cut 8 | stays at the old server
+OK | old-holds kill | stays at the old server
+OK | old-holds cut 8 | stays at the old server
+OK | old-paused kill | stays at the old server
+OK | old-paused cut 8 | stays at the old server
+OK | old-sent kill | stays at the old server
+OK | old-sent cut 8 | stays at the old server
+OK | old-given kill | stays at the old server
+OK | old-given cut 8 | stays at the old server
+OK | old-gone kill | runs at the new server
+OK | old-gone cut 8 | runs at the new server
+OK | old-told kill | runs at the new server
+OK | old-told cut 8 | runs at the new server
+OK | old-runs kill | runs at the new server
+OK | old-runs cut 8 | runs at the new server
+OK | new-offered kill | stays at the old server
+OK | new-offered cut 8 | stays at the old server
+OK | new-made kill | stays at the old server
+OK | new-made cut 8 | stays at the old server
+OK | new-placed kill | stays at the old server
+OK | new-placed cut 8 | stays at the old server
+OK | new-came kill | stays at the old server
+OK | new-came cut 8 | stays at the old server
+OK | new-settled kill | stays at the old server
+OK | new-settled cut 8 | stays at the old server
+OK | new-ready kill | stays at the old server
+OK | new-ready cut 8 | stays at the old server
+OK | new-told kill | runs at the new server
+OK | new-told cut 8 | runs at the new server
+OK | new-resumed kill | runs at the new server
+OK | new-resumed cut 8 | runs at the new server
+OK | new-runs kill | runs at the new server
+OK | new-runs cut 8 | runs at the new server
+OK | none | runs at the new server
+OK | old-gone cut 45 taken-back | stays at the old server
+OK | none resumed | both awake, on purpose
+OK | old-gone cut 25 taken-over | runs at the new server
+OK | none restarted | runs at the new server
+OK | none line-lost | runs at the new server
