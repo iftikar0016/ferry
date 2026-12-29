@@ -131,7 +131,7 @@
    "least": 1
   },
   {
-   "name": "broken-answers-while-forgotten",
+   "name": "broken-answers-while-forgotten", "virtax": "0.1.25",
    "run": "proof/visit/broken.sh answers-while-forgotten",
    "least": 1
   },
