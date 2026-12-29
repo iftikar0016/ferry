@@ -29,7 +29,7 @@ for n in $(seq "$times"); do
   name=$want$n; copy=$(vx --json disk copy "$disk" --name "$name" | jq -r .id); vx disk wait "$copy" > /dev/null
   m=$(vx --json machine create "$copy" --name "$name" --memory 512M --net eth0="$net" -- python3 -u -c "$program" | jq -r .id); vx machine wait "$m" running > /dev/null; sleep 4; ferry ready "$name" --grace 3 > /tmp/ready 2>&1 || tail -2 /tmp/ready; sleep 6
   on "echo 'new-told run bash -c \"echo > /dev/tcp/198.51.100.2/9999\"; sleep 60' | sudo tee /run/ferry-trial > /dev/null"; listens & moment=$!
-  code=$(ferry_ "receive --at $address > /tmp/code 2> /tmp/receive & for _ in \$(seq 100); do [ -s /tmp/code ] && break; sleep .1; done; cat /tmp/code" | sed "s/.*'\(.*\)'.*/\1/"); (exec timeout 300 ferry move "$name" "$code" > /tmp/move 2>&1) & moving=$!
+  on 'sudo rm -f /tmp/code'; code=$(ferry_ "receive --at $address > /tmp/code 2> /tmp/receive & for _ in \$(seq 100); do [ -s /tmp/code ] && break; sleep .1; done; cat /tmp/code" | sed "s/.*'\(.*\)'.*/\1/"); (exec timeout 300 ferry move "$name" "$code" > /tmp/move 2>&1) & moving=$!
   wait $moment || { NOTHING "$n | the moment never came"; kill $moving 2> /dev/null; ferry moves --end "$name" > /dev/null 2>&1; vx machine stop "$m" --force --wait > /dev/null 2>&1; vx machine remove "$m" --disks all > /dev/null 2>&1; on 'sudo rm -f /run/ferry-trial'; continue; }
   cut_power; last=$(vx machine logs "$m" 2> /dev/null | tr -d '\r' | awk '$1 == "number" { n = $2; id = $3 } END { print n, id }'); s "the power is cut. The last number it said before it was held still: ${last% *}"
   power_on || { NOTHING "$n | the server does not start"; exit 1; }

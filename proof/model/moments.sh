@@ -16,7 +16,7 @@ NOTHING() { idle=$((idle + 1)); echo "NOT TESTED | $want | $*"; sudo journalctl 
 boot() { inside 'cat /proc/sys/kernel/random/boot_id'; }
 # goes_away HOW SECONDS: the machine goes into a tab, and is there
 goes_away() {
-  local link; [ "$(phase five)" = running ] || { echo "  it is $(phase five)"; return 1; }; link=$(as_root ferry visit five 2> /tmp/visit); [ -n "$link" ] || { cat /tmp/visit; return 1; }
+  local link; [ "$(phase five)" = running ] || { echo "  it is $(phase five)"; return 1; }; link=$(as_root ferry visit five 2> /tmp/visit); [[ $link = http*#* ]] || { cat /tmp/visit; return 1; }
   (exec timeout 200 node "$root/tab/test/visit.mjs" chrome "$link" "$2" "$1" > /tmp/tab 2>&1) & tab=$!
   for _ in $(seq 900); do [[ $(f visits) = *'and was held still'* ]] && return; sleep .1; done; return 1
 }
