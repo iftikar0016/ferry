@@ -5,7 +5,7 @@
 set -uo pipefail; cd "$(dirname "$0")" || exit; . ../visit/one.sh; export FERRY_TRIAL=/run/ferry-trial; bad=0 good=0 used=0
 postgres begins; [ "$(phase begins)" = running ] || { echo "NOT TESTED | the machine does not run"; exit 1; }
 half=$(python3 -c 'import base64,os; print(base64.urlsafe_b64encode(os.urandom(32)).decode().rstrip("="))')
-f() { as_root timeout -k 5 90 ferry "$@" 2>&1; }
+f() { as_root timeout 90 ferry "$@" 2>&1; }
 # Nobody is there: a move to it copies nothing, and the machine stays.
 to() { used=$((used + 1)); there=$(printf '198.51.100.2:7600#%08x.%s.%s' $used "$half" "$half"); }
 right() { good=$((good + 1)); echo "  right | $*"; }
@@ -43,17 +43,23 @@ for kind in visit move; do
     usable "$kind, ended by $how: $(tail -1 <<< "$said" | cut -c1-120)"
   done
 done
-# And at any moment, the program and all it had started: as with Ctrl-C in a terminal.
+# And at any moment, the program and all it had started: as with Ctrl-C in a terminal, or killed outright. (With -k the timeout of
+# Ubuntu 26.04 kills at once, whatever signal it is to send.)
+moments=".02 .03 .04 .05 .06 .07 .08 .09 .1 .12 .14 .17 .2 .24 .28 .33 .4 .5"
 for kind in visit move; do
-  began=0
-  for after in .02 .03 .04 .05 .06 .07 .08 .09 .1 .12 .14 .17 .2 .24 .28 .33 .4 .5 .6 .7; do
-    before=$(sudo sh -c "ls /var/lib/ferry/${kind}s/*.json 2> /dev/null | wc -l"); to
-    if [ $kind = visit ]; then as_root timeout -s INT -k 9 $after ferry visit begins; else as_root timeout -s INT -k 9 $after ferry move begins "$there"; fi > /tmp/said 2>&1
-    sleep .3; [ "$(sudo sh -c "ls /var/lib/ferry/${kind}s/*.json 2> /dev/null | wc -l")" = "$before" ] || began=$((began + 1))
-    left=$(without ${kind}s ferry-$kind); [ -z "$left" ] || wrong "$kind, ended after $after s: $left has no service: $(tail -1 /tmp/said)"; over || wrong "$kind, ended after $after s: something stays for ever"
+  for how in INT KILL; do
+    began=0 found=0
+    for after in $moments; do
+      before=$(sudo sh -c "ls /var/lib/ferry/${kind}s/*.json 2> /dev/null | wc -l"); to; words=(visit begins); [ $kind = visit ] || words=(move begins "$there")
+      as_root timeout -s $how $after ferry "${words[@]}" > /tmp/said 2>&1; code=$?
+      [ "$(sudo sh -c "ls /var/lib/ferry/${kind}s/*.json 2> /dev/null | wc -l")" = "$before" ] || began=$((began + 1))
+      left=$(without ${kind}s ferry-$kind); [ -z "$left" ] || { found=$((found + 1)); [ $how = KILL ] || wrong "$kind, ended by $how after $after s ($code): $left has no service: $(tail -1 /tmp/said)"; }
+      over || { wrong "$kind, ended by $how after $after s: something stays for ever"; break; }
+    done
+    [ $began -ge 5 ] || wrong "$kind, $how: only $began had begun when they were ended, so little is shown"
+    usable "$kind, ended by $how at $(wc -w <<< "$moments") moments, $began of them after it had begun; $found left something, and it could be taken away"
   done
-  [ $began -ge 5 ] || wrong "$kind: only $began of 20 had begun when they were ended, so little is shown"; usable "$kind, ended at 20 moments, $began of them after it had begun"
 done
 # What a ferry before 0.6.1 has left.
 to; echo "move-kept kill" | sudo tee $FERRY_TRIAL > /dev/null; f move begins "$there" > /dev/null; said=$(f move begins "$there"); [[ $said = *'moves already'* ]] || wrong "a move that never began does not show: $said"; usable "a move that a killed command left"
-echo "BEGINS done, $good right, $bad wrong"; [ $bad = 0 ] && [ $good = 11 ]
+echo "BEGINS done, $good right, $bad wrong"; [ $bad = 0 ] && [ $good = 13 ]
