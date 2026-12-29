@@ -1,0 +1,51 @@
+OK | visit-came kill |  
+OK | visit-came run pkill -9 chrome |  
+OK | visit-came run nft add table inet cut; n |  
+OK | visit-copied kill |  
+OK | visit-copied run pkill -9 chrome |  
+OK | visit-copied run nft add table inet cut; |  
+OK | visit-sent kill |  
+OK | visit-sent run pkill -9 chrome |  
+OK | visit-sent run nft add table inet cut; n |  
+OK | visit-paused kill |  
+OK | visit-paused run pkill -9 chrome |  
+OK | visit-paused run nft add table inet cut; |  
+OK | visit-away kill |  
+OK | visit-away run pkill -9 chrome |  
+OK | visit-away run nft add table inet cut; n |  
+OK | visit-runs kill |  
+OK | visit-runs run pkill -9 chrome | shop: held still for 0.07 s on its way there and 1.00 s on its way home, 0.1 s away, 2 rounds with 28 KiB, the largest 26 KiB 
+OK | visit-runs run nft add table inet cut; n | shop: held still for 0.12 s on its way there and 0.97 s on its way home, 5.1 s away, 3 rounds with 123 KiB, the largest 68 KiB 
+OK | visit-stays kill |  
+OK | visit-stays run pkill -9 chrome | shop: held still for 0.07 s on its way there and 1.01 s on its way home, 1.0 s away, 63 rounds with 3.8 MiB, the largest 374 KiB 
+OK | visit-stays run nft add table inet cut;  | shop: held still for 0.13 s on its way there and 0.99 s on its way home, 6.2 s away, 65 rounds with 4.2 MiB, the largest 654 KiB 
+OK | home-stopped kill |  
+OK | home-stopped run pkill -9 chrome | shop: held still for 0.07 s on its way there and 0.11 s on its way home, 28.2 s away, 2099 rounds with 125 MiB, the largest 2.3 MiB 
+OK | home-stopped run nft add table inet cut; | shop: held still for 0.07 s on its way there and 4.71 s on its way home, 28.3 s away, 2117 rounds with 127 MiB, the largest 2.8 MiB 
+OK | home-held kill |  
+OK | home-held run pkill -9 chrome | shop: held still for 0.06 s on its way there and 0.11 s on its way home, 28.1 s away, 1959 rounds with 121 MiB, the largest 2.9 MiB 
+OK | home-held run nft add table inet cut; nf | shop: held still for 0.06 s on its way there and 4.52 s on its way home, 28.1 s away, 1988 rounds with 123 MiB, the largest 1.8 MiB 
+OK | home-filled kill |  
+OK | home-filled run pkill -9 chrome | shop: held still for 0.07 s on its way there and 0.13 s on its way home, 28.2 s away, 2274 rounds with 125 MiB, the largest 1.8 MiB 
+OK | home-filled run nft add table inet cut;  | shop: held still for 0.07 s on its way there and 5.46 s on its way home, 28.1 s away, 2272 rounds with 125 MiB, the largest 1.9 MiB 
+OK | home-last kill |  
+OK | home-last run pkill -9 chrome | shop: held still for 0.06 s on its way there and 0.14 s on its way home, 28.1 s away, 2291 rounds with 128 MiB, the largest 3.3 MiB 
+OK | home-last run nft add table inet cut; nf | shop: held still for 0.08 s on its way there and 0.13 s on its way home, 28.1 s away, 2164 rounds with 124 MiB, the largest 3.6 MiB 
+OK | home-settled kill |  
+OK | home-settled run pkill -9 chrome | shop: held still for 0.08 s on its way there and 0.15 s on its way home, 28.2 s away, 2076 rounds with 131 MiB, the largest 2.2 MiB 
+OK | home-settled run nft add table inet cut; | shop: held still for 0.09 s on its way there and 0.16 s on its way home, 28.0 s away, 2342 rounds with 127 MiB, the largest 373 KiB 
+OK | home-home kill | shop: held still for 0.10 s on its way there and 0.13 s on its way home, 28.0 s away, 2196 rounds with 120 MiB, the largest 632 KiB 
+OK | home-home run pkill -9 chrome | shop: held still for 0.12 s on its way there and 0.14 s on its way home, 28.1 s away, 2118 rounds with 131 MiB, the largest 2.5 MiB 
+OK | home-home run nft add table inet cut; nf | shop: held still for 0.09 s on its way there and 0.13 s on its way home, 28.2 s away, 2372 rounds with 124 MiB, the largest 973 KiB 
+OK | home-resumed kill | shop: held still for 0.08 s on its way there and 0.12 s on its way home, 28.1 s away, 2293 rounds with 124 MiB, the largest 740 KiB 
+OK | home-resumed run pkill -9 chrome | shop: held still for 0.09 s on its way there and 0.14 s on its way home, 28.0 s away, 2323 rounds with 130 MiB, the largest 688 KiB 
+OK | home-resumed run nft add table inet cut; | shop: held still for 0.09 s on its way there and 0.15 s on its way home, 28.2 s away, 2169 rounds with 130 MiB, the largest 868 KiB 
+OK | none | shop: held still for 0.10 s on its way there and 0.13 s on its way home, 28.0 s away, 2353 rounds with 129 MiB, the largest 1.4 MiB 
+OK | resumed | shop: held still for 0.09 s on its way there and 1.62 s on its way home, 28.1 s away, 2967 rounds with 183 MiB, the largest 1.6 MiB 
+WRONG | resumed-killed |  
+OK | stands | shop: held still for 0.07 s on its way there and 0.13 s on its way home, 32.1 s away, 2294 rounds with 138 MiB, the largest 3.6 MiB 
+OK | strangers | shop: held still for 0.09 s on its way there and 0.12 s on its way home, 28.3 s away, 2103 rounds with 133 MiB, the largest 1.9 MiB 
+OK | off | 1 rows written in tabs are there
+OK | anew | 2 rows written in tabs are there
+OK | off home-laid kill | 3 rows written in tabs are there
+OK | anew home-filled kill | 4 rows written in tabs are there

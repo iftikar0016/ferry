@@ -214,24 +214,22 @@ def weak():
     """Each weak spot by itself, with the changes for all others made."""
     good = True
     for name, says in WEAK.items():
+        found = {}
         for world, needs in WORLDS:
             needs = needs.split()
-            if name not in needs or world.name == "everything":
-                continue
-            found = Walk(with_(world, mends=frozenset(needs) - {name})).found()
-            print(f"{name}, in the world {world.name}: {says}")
-            for wrong, way in found.items():
-                print(f"   found after {len(way)} steps: {wrong}")
-            if not found:
-                good = False
-                print("   NOT FOUND")
-            else:
-                show(min(found.values(), key=len))
-            sys.stdout.flush()
-            break
+            if name in needs and world.name != "everything":
+                here = Walk(with_(world, mends=frozenset(needs) - {name})).found()
+                if here and (not found or min(map(len, here.values())) < min(map(len, found.values()))):
+                    found, where = here, world.name
+        print(f"{name}: {says}")
+        for wrong, way in found.items():
+            print(f"   found in the world {where} after {len(way)} steps: {wrong}")
+        if found:
+            show(min(found.values(), key=len))
         else:
             good = False
-            print(f"{name}: NO WORLD COMES UPON IT")
+            print("   NOT FOUND")
+        sys.stdout.flush()
     return good
 
 

@@ -39,7 +39,7 @@ NO_VISIT = Visit("", "-", 0, 0, 0, "", "", "", 0, "", "", 0, 0, 0, 0)
 Front = namedtuple("Front", "at turn seats may said")
 # A server's end of it. by: the move that brings the machine here or takes it away, until that is over.
 Passage = namedtuple("Passage", "there turn told by")
-State = namedtuple("State", "copies moves visit front passages lost current")
+State = namedtuple("State", "copies moves visit front passages lost")
 
 GOING = ("copies-new", "copies", "holds", "gone", "runs")
 
@@ -63,7 +63,7 @@ class World:
     def begins(self):
         front = Front(0, 1, 1, 1, (0, 0, 0)) if self.front else Front(0, 0, 0, 0, (0, 0, 0))
         passages = (Passage(int(self.front), int(self.front), int(self.front), 0), Passage(0, 0, 0, 0), Passage(0, 0, 0, 0))
-        return State((Copy("runs", 1, "", 0), NONE, NONE), (NO_MOVE, NO_MOVE), NO_VISIT, front, passages, 0, 0)
+        return State((Copy("runs", 1, "", 0), NONE, NONE), (NO_MOVE, NO_MOVE), NO_VISIT, front, passages, 0)
 
     # ---------------------------------------------------------------- what is changed
 
@@ -143,7 +143,7 @@ class World:
     def without_the_unheard(self, s):
         """The same state without words that nobody can hear or would do anything about: it goes on in the same way."""
         for j, m in enumerate(s.moves, 1):
-            if m.new in ("told", "over") and m.at_new == "-" or s.lost >> j & 1:
+            if m.new in ("told", "over") and m.at_new in ("-", "ends") or s.lost >> j & 1:
                 said = frozenset()
             elif m.new in ("", "waits", "copies"):
                 continue
@@ -200,7 +200,7 @@ class World:
             yield me, "writes: holds, to look at it", move(s, j, at_old="look-pause", **to)
         elif at == "look-pause":
             if c.phase == "runs":
-                yield me, "holds it still", move(copy(s, i, phase="held"), j, at_old="look-resume")
+                yield me, "holds it still for the look", move(copy(s, i, phase="held"), j, at_old="look-resume")
             else:
                 yield fails("cannot hold it still")
         elif at == "look-resume":
@@ -255,7 +255,8 @@ class World:
             yield me, "sends the last changes and its state", move(s, j, said=m.said | {("last", m.use)}, last=good, heard="", at_old="ready?")
         elif at == "ready?":
             if m.heard == "ready":
-                yield me, "hears that all of it is there", move(s, j, heard="", at_old="check")
+                # The journal says nothing of it when it comes from a tab.
+                yield me, "hears that all of it is there" + " from the tab" * bool(m.by), move(s, j, heard="", at_old="check")
             yield fails("hears nothing of the new server")
         elif at == "check":
             if c.phase == "held":
@@ -367,7 +368,7 @@ class World:
                         if now != s:
                             yield me, "answers: it runs", now
                     else:
-                        yield me, "answers: never", answer(move(s, j, new="told", at_new="-"), "runs?", "never")
+                        yield me, "answers: never", answer(move(s, j, new="told", at_new="ends"), "runs?", "never")
                 elif word == "stay":
                     if m.new == "ready":
                         yield me, "hears that it stays there", move(s, j, at_new="gives-up")
@@ -376,9 +377,11 @@ class World:
                         if now != s:
                             yield me, "answers: it runs here as well", now
                     else:
-                        yield me, "answers: never", answer(move(s, j, new="told", at_new="-"), "never?", "never")
+                        yield me, "answers: never", answer(move(s, j, new="told", at_new="ends"), "never?", "never")
                 elif word == "over" and m.new == "runs":
-                    yield me, "writes: over", move(s, j, new="over", at_new="-")
+                    yield me, "writes: over", move(s, j, new="over", at_new="ends")
+        elif at == "ends":
+            yield me, "takes its line away", move(s, j, at_new="-")
         elif at == "fill":
             yield me, "makes an empty place", move(copy(s, j, phase="making", good=0, way="", wet=0), j, at_new="made")
         elif at == "made":
@@ -431,30 +434,32 @@ class World:
         fails = lambda why: (me, why, of(s, at="stays", open=0))
         if at == "-":
             return
-        if at == "start":
+        if at in ("start", "again"):
+            # It goes by its record when it is started, and again after a move that came to nothing.
+            what = "is started" if at == "start" else "goes by its record"
             if v.rec in ("copies", "holds"):
-                yield me, "is started and reads its record", of(s, at="stays")
+                yield me, f"{what}", of(s, at="stays")
             elif v.rec == "away" and broken == "a killed Ferry lets the old one go on though the tab had it":
-                yield me, "is started and lets the old one go on", of(copy(s, 0, phase="runs", way=""), rec="over", at="-", shadow="", log="")
+                yield me, f"{what} and lets the old one go on", of(copy(s, 0, phase="runs", way=""), rec="over", at="-", shadow="", log="")
             elif v.rec == "away" and v.goes:
                 j, m = v.goes, s.moves[v.goes - 1]
                 if m.old in ("copies", "holds"):
-                    yield me, "is started: the move came to nothing", self.move(of(s, at="else"), j, at_old="stayed", by="visit")
+                    yield me, f"{what}: the move came to nothing", self.move(of(s, at="else"), j, at_old="stayed", by="visit")
                 elif m.old in ("gone", "runs", "over"):
-                    yield me, "is started: it was given away", self.move(of(s, at="else"), j, at_old="given" if m.old == "gone" else "left", by="visit")
+                    yield me, f"{what}: it was given away", self.move(of(s, at="else"), j, at_old="given" if m.old == "gone" else "left", by="visit")
                 elif "goes" in self.mends and m.old == "stays" and m.at_old == "-":
-                    yield me, "is started: the new server has not heard yet that it stays", self.move(of(s, at="else"), j, at_old="stayed-begins", by="visit")
+                    yield me, f"{what}: the new server has not heard yet that it stays", self.move(of(s, at="else"), j, at_old="stayed-begins", by="visit")
                 else:
-                    yield me, "is started: the move came to nothing, and that is written", of(s, goes=0)
+                    yield me, f"{what}: the move came to nothing, and that is written", of(s, goes=0)
             elif v.rec == "away" and not v.shadow:
                 if v.log:
-                    yield me, "is started, and the server was too: it takes the disks from the log", of(s, at="e-opens", end=v.end or 2, dist=1)
+                    yield me, f"{what}, and the server was too: it takes the disks from the log", of(s, at="e-opens", end=v.end or 2, dist=1)
                 else:
-                    yield me, "is started, and the server was too: nobody had heard anything of it", of(s, rec="laid", end=2, at="starts")
+                    yield me, f"{what}, and the server was too: nobody had heard anything of it", of(s, rec="laid", end=2, at="starts")
             elif v.rec == "away":
-                yield me, "is started and brings it home", of(s, at="e-opens" if v.end else "opens")
+                yield me, f"{what} and brings it home", of(s, at="e-opens" if v.end else "opens")
             else:
-                yield me, "is started and reads its record", of(s, at={"waits": "waits", "home": "lets", "laid": "starts"}.get(v.rec, "-"))
+                yield me, f"{what}", of(s, at={"waits": "waits", "home": "lets", "laid": "starts"}.get(v.rec, "-"))
         elif at == "waits":
             yield "tab", "comes", of(s, rec="copies", at="copies", tab="copies")
             yield "?visit", "writes: over", of(s, rec="over", at="-")
@@ -506,7 +511,7 @@ class World:
                             made = made._replace(at_old="offer")
                         yield "!somebody", f"sends it on to server {j}", of(s._replace(moves=s.moves[: j - 1] + (made,) + s.moves[j:]), at="else")
         elif at == "stayed":
-            yield me, "forgets the move", of(s, goes=0, at="stay" if v.open and not v.end else "start")
+            yield me, "forgets the move", of(s, goes=0, at="stay" if v.open and not v.end else "again")
         elif at == "left":
             yield me, "writes: over", of(s, rec="over", at="-", goes=0, shadow="", log="", end=0, dist=0, spoiled=0, reads=0, told="", tab="")
         # It comes home.
@@ -672,7 +677,7 @@ class World:
                     yield "!kill", f"ferry move, from server {i} to server {j}, before its service is there", move(now, j, at_old="-")
             if m.old == "runs" and m.at_old == "sends" and (not self.front or s.front.at != m.src or broken == "off without asking the front") and not s.lost >> m.src & 1:
                 yield "?somebody", "ends the forwarding", move(s, j, at_old="ends")
-            if m.old == "stays" and m.at_old == "tells" and (m.at_new == "-" or s.lost >> j & 1):
+            if m.old == "stays" and m.at_old == "tells" and (m.new == "told" or s.lost >> j & 1):
                 yield "?somebody", "says that the new server need not hear it", move(s, j, old="told", at_old="-")
             if m.new == "stays" and m.at_new == "listens" and (m.old == "told" or s.lost >> m.src & 1) and not s.lost >> j & 1:
                 yield "?somebody", "says that the old server need not know it", move(s, j, new="told", at_new="-")

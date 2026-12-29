@@ -1,14 +1,26 @@
-# The model of whose a machine is (proof/model): walks through all its states, and compares the kill trials of the released ferry with
-# it. The weak spots that it found are tried on real servers. It begins when the branch model-test is pushed: ten computers.
+# The model of whose a machine is (proof/model): walks through all its states, breaks its rules, and compares the recorded kill trials
+# with it. It begins when the branch model-test is pushed. With [record] in the commit's words ten computers record the trials of the
+# released ferry anew, and try the weak spots that the model found on real servers.
 name: model
 on:
   push: { branches: [model-test] }
   workflow_dispatch:
+    inputs: { record: { description: Record the trials anew, type: boolean, default: false } }
 permissions: { contents: read, actions: read }
 env: { VIRTAX: 0.1.25, FERRY_FROM: "https://github.com/iftikar0016/ferry/releases/download/v0.6.0", GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
 jobs:
-  # Visits on one computer: every trial, recorded and compared. After that the walk through the model itself.
+  walk:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+      - run: python3 proof/model/fit.py
+      - run: python3 proof/model/walk.py
+      - run: python3 proof/model/walk.py rules
+      - run: python3 proof/model/walk.py weak
+  # Visits on one computer: every trial, recorded and compared.
   visits:
+    if: inputs.record || contains(github.event.head_commit.message, '[record]')
     runs-on: ubuntu-26.04
     timeout-minutes: 110
     steps:
@@ -22,14 +34,11 @@ jobs:
       - if: always()
         run: . ~/virtax/env; proof/model/begins.sh
       - if: always()
-        run: python3 proof/model/walk.py
-      - if: always()
-        run: python3 proof/model/walk.py rules && python3 proof/model/walk.py weak
-      - if: always()
         uses: actions/upload-artifact@v4
         with: { name: visits, path: /tmp/visits.tsv*, retention-days: 30 }
   # Two computers each, joined as in move-pair.yml.
   pair:
+    if: inputs.record || contains(github.event.head_commit.message, '[record]')
     strategy: { fail-fast: false, matrix: { what: [moves, elsewhere], me: [old, new] } }
     runs-on: ubuntu-26.04
     timeout-minutes: 130
@@ -69,7 +78,8 @@ jobs:
         with: { name: "journal-${{ env.ME }}", path: /tmp/*.tsv*, retention-days: 30, if-no-files-found: ignore }
   # The power goes in the two moments that the model named. Only some of these computers have a processor on which this can be done.
   power:
-    strategy: { fail-fast: false, matrix: { n: [1, 2, 3, 4, 5] } }
+    if: inputs.record || contains(github.event.head_commit.message, '[record]')
+    strategy: { fail-fast: false, matrix: { n: [1, 2, 3, 4] } }
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     steps:

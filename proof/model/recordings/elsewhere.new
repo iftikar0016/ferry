@@ -1,0 +1,51 @@
+ferry-move-e3ad9930.service	Starting ferry-move-e3ad9930.service - ferry move e3ad9930...
+ferry-move-e3ad9930.service	Started ferry-move-e3ad9930.service - ferry move e3ad9930.
+ferry-move-e3ad9930.service	away1 comes from its old server
+ferry-move-e3ad9930.service	the line is cut: failed to fill whole buffer
+ferry-move-e3ad9930.service	ferry-move-e3ad9930.service: Deactivated successfully.
+ferry-move-e3ad9930.service	ferry-move-e3ad9930.service: Consumed 167ms CPU time over 33.356s wall clock time, 138.9M memory peak.
+ferry-move-47a6e631.service	Starting ferry-move-47a6e631.service - ferry move 47a6e631...
+ferry-move-47a6e631.service	Started ferry-move-47a6e631.service - ferry move 47a6e631.
+ferry-move-47a6e631.service	away2 comes from its old server
+ferry-move-47a6e631.service	the line is cut: failed to fill whole buffer
+ferry-move-47a6e631.service	ferry-move-47a6e631.service: Deactivated successfully.
+ferry-move-47a6e631.service	ferry-move-47a6e631.service: Consumed 1.939s CPU time over 44.032s wall clock time, 150.6M memory peak.
+ferry-move-5ba53666.service	Starting ferry-move-5ba53666.service - ferry move 5ba53666...
+ferry-move-5ba53666.service	Started ferry-move-5ba53666.service - ferry move 5ba53666.
+ferry-move-5ba53666.service	away3 comes from its old server
+ferry-move-5ba53666.service	away3 is here, held still
+ferry-move-5ba53666.service	the old server keeps the machine
+ferry-move-5ba53666.service	ferry-move-5ba53666.service: Deactivated successfully.
+ferry-move-5ba53666.service	ferry-move-5ba53666.service: Consumed 1.912s CPU time over 43.732s wall clock time, 153.4M memory peak.
+ferry-move-d56224c9.service	Starting ferry-move-d56224c9.service - ferry move d56224c9...
+ferry-move-d56224c9.service	Started ferry-move-d56224c9.service - ferry move d56224c9.
+ferry-move-d56224c9.service	away4 comes from its old server
+ferry-move-d56224c9.service	away4 is here, held still
+ferry-move-d56224c9.service	away4 is this server's now
+ferry-move-d56224c9.service	away4 runs here
+ferry-move-d56224c9.service	away4 has nothing at its old place any more
+ferry-move-d56224c9.service	ferry-move-d56224c9.service: Deactivated successfully.
+ferry-move-d56224c9.service	ferry-move-d56224c9.service: Consumed 1.960s CPU time over 1min 44.878s wall clock time, 144.2M memory peak.
+ferry-move-31946ed9.service	Starting ferry-move-31946ed9.service - ferry move 31946ed9...
+ferry-move-31946ed9.service	Started ferry-move-31946ed9.service - ferry move 31946ed9.
+ferry-move-31946ed9.service	away5 comes from its old server
+ferry-move-31946ed9.service	the line is cut: failed to fill whole buffer
+ferry-move-31946ed9.service	ferry-move-31946ed9.service: Deactivated successfully.
+ferry-move-31946ed9.service	ferry-move-31946ed9.service: Consumed 1.856s CPU time over 41.888s wall clock time, 143M memory peak.
+ferry-move-4b620f04.service	Starting ferry-move-4b620f04.service - ferry move 4b620f04...
+ferry-move-4b620f04.service	Started ferry-move-4b620f04.service - ferry move 4b620f04.
+ferry-move-4b620f04.service	away6 comes from its old server
+ferry-move-4b620f04.service	away6 is here, held still
+ferry-move-4b620f04.service	away6 is this server's now
+ferry-move-4b620f04.service	away6 runs here
+ferry-move-4b620f04.service	away6 has nothing at its old place any more
+ferry-move-4b620f04.service	ferry-move-4b620f04.service: Deactivated successfully.
+ferry-move-4b620f04.service	ferry-move-4b620f04.service: Consumed 1.919s CPU time over 1min 44.427s wall clock time, 153.7M memory peak.
+ferry-move-4354ec8b.service	Starting ferry-move-4354ec8b.service - ferry move 4354ec8b...
+ferry-move-4354ec8b.service	Started ferry-move-4354ec8b.service - ferry move 4354ec8b.
+ferry-move-4354ec8b.service	away7 comes from its old server
+ferry-move-4354ec8b.service	away7 is here, held still
+ferry-move-4354ec8b.service	away7 is here, held still, and the old server says nothing. It may have let it go on there. If that server is lost for good, let it go on here with `ferry moves --take-over away7`
+ferry-move-4354ec8b.service	the old server keeps the machine
+ferry-move-4354ec8b.service	ferry-move-4354ec8b.service: Deactivated successfully.
+ferry-move-4354ec8b.service	ferry-move-4354ec8b.service: Consumed 2.009s CPU time over 1min 28.519s wall clock time, 146M memory peak.

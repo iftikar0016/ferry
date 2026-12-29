@@ -1,0 +1,7 @@
+OK | else-offered kill | home 
+OK | else-last kill | home 
+OK | else-ready kill | home 
+OK | else-gone kill | the new server 
+OK | else-offered run pkill -9 chrome | home 
+OK | else-last run pkill -9 chrome | the new server 
+OK | else-gone cut 45 taken-back | home 

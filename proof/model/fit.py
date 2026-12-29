@@ -1,8 +1,13 @@
 #!/usr/bin/env python3
 """Whether what Ferry really did in the kill trials is something that the model allows.
 
+    fit.py                all recordings in the folder `recordings`
     fit.py OLD [NEW]      two journals of the servers of the trials, as record.sh makes them: one line `unit TAB message` each
-    fit.py OLD --shows    says each step as it is read, too
+    fit.py ... --shows    says each step as it is read, too
+    fit.py ... --spoils   leaves out each step of each recording once, doubles it, and has it change places with the next, and says how many of
+                          these spoiled recordings are noticed
+    fit.py --ends [--front] LOG...  only how each trial of proof/move/trials.sh or proof/front/trials.sh ended, from the output of older runs: where the
+                          journal was not kept, this is all that can be compared
 
 Ferry and systemd say in their journal nearly every step that the model has. For each trial this looks for one way through the
 model on which exactly these steps come, in the order in which each server said them, with a kill where it was killed. What the
@@ -10,10 +15,12 @@ journal does not say (a word that got lost, a pause that virtax was asked for) m
 So a step that is missing, that comes twice or too early is noticed. The lines `OK | trial | where |` of the trials' own output, in the
 file OLD.said, say how each has to end."""
 
+import glob
+import os
 import re
 import sys
 
-from model import World
+from model import World, Wrong
 
 # What the journal says, and the step of the model that it is. The first that fits counts.
 STEPS = [
@@ -75,7 +82,7 @@ PLACES = {
     "visit-came": "copies", "visit-copied": "copies", "visit-sent": "copies", "visit-paused": "save", "visit-away": "opens-tab", "visit-runs": "stay",
     "visit-stays": "stay", "home-stopped": "ask e-ask", "home-held": "has e-has", "home-filled": "calls settle e-laid", "home-last": "follow",
     "home-settled": "home", "home-home": "lets", "home-resumed": "over", "home-laid": "starts",
-    "else-offered": "offered", "else-last": "last", "else-ready": "check", "else-gone": "go",
+    "old-led": "offer", "new-reaches": "listens", "else-offered": "offered", "else-last": "last", "else-ready": "check", "else-gone": "go",
 }
 ENDS = {"stays at the old server": 0, "home": 0, "runs at the new server": 1, "the new server": 1, "both awake, on purpose": 1}
 
@@ -180,9 +187,70 @@ def world_of(trial, visit, move):
     return World("fit", "", moves=1 if move else 0, visit=visit, kill=True, wakes="resumed" in trial, false_word="taken" in trial)
 
 
+def ends_of(trial, front):
+    """Where the machine can be in the end when Ferry is killed or its line is cut at this step, and nothing else happens."""
+    step, how = trial.split()[:2] if " " in trial else (trial, "")
+    world = World("ends", "", front=front, false_word="taken" in trial, wakes="resumed" in trial)
+    place, side = PLACES.get(step), step.split("-")[0]
+    first = (world.begins(), place is None)
+    todo, seen, found = [first], {first}, set()
+    while todo:
+        state, struck = todo.pop()
+        m = state.moves[0]
+        if struck and world.is_settled(state) and m.old:
+            found.add("new" if state.copies[1].phase == "runs" else "old")
+        nexts = []
+        try:
+            for who, what, after in world.steps(state):
+                if who[0] != "!" or "ferry move" in what and not m.old or "lets the old" in what:
+                    nexts.append((after, struck))
+        except Wrong:
+            pass  # somebody's word was wrong, as that trial wants it
+        if not struck and (m.at_new if side == "new" else m.at_old) in place.split():
+            nexts.append((state if how == "cut" else world.new_ends(state, 1) if side == "new" else world.old_ends(state, 1), True))
+        for after, now in nexts:
+            node = (world.without_the_unheard(after), now)
+            if node not in seen:
+                seen.add(node)
+                todo.append(node)
+    return found
+
+
+def older(paths, front):
+    """Compares how the trials ended with how they may end."""
+    count = only = wrong = 0
+    known = {}
+    for path in paths:
+        for line in open(path, errors="replace"):
+            words = line.rstrip("\n").split(" | ")
+            if words[0] not in ("OK", "WRONG") or len(words) < 3 or not re.search("(old|new) server|both awake", words[2]):
+                continue
+            trial, where = words[1], "old" if words[2].startswith("stays") else "new"
+            may = known.setdefault(trial, None) or ends_of(trial, front)
+            known[trial] = may
+            count, only, wrong = count + 1, only + (may == {where}), wrong + (where not in may)
+            if where not in may:
+                print(f"DOES NOT FIT | {trial} | {words[2]} | the model allows: {', '.join(sorted(may))}")
+    print(f"{count} trials ended as the model allows, {wrong} did not; for {only} of them it allows no other end")
+    return not wrong and count
+
+
 def main():
-    shows = "--shows" in sys.argv
+    if "--ends" in sys.argv:
+        return older([one for one in sys.argv[1:] if not one.startswith("--")], "--front" in sys.argv)
     paths = [one for one in sys.argv[1:] if not one.startswith("--")]
+    if paths:
+        return compares(paths, "--shows" in sys.argv)
+    good = True
+    for old in sorted(glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), "recordings", "*.old"))):
+        print(f"== {os.path.basename(old)[:-4]}")
+        new = old[:-4] + ".new"
+        good &= compares([old, new] if os.path.exists(new) else [old], "--shows" in sys.argv)
+    return good
+
+
+def compares(paths, shows):
+    """Compares the journal of one server, or of two, with the model."""
     notes, wrong = [], 0
     old = reads(paths[0], "old", notes)
     new = {one["move"]: one for one in reads(paths[1], "new", notes)} if len(paths) > 1 else {}
@@ -194,6 +262,7 @@ def main():
         print(f"NOTE: {len(old)} trials in the journal and {len(results)} results: they are not joined")
         results = []
     count = 0
+    spoiled = noticed = 0
     for n, one in enumerate(old):
         there = new.get(one["move"], {"steps": [], "trial": None})
         # The new server's service begins with `ferry receive`, before anything of the model.
@@ -214,6 +283,17 @@ def main():
             for side, steps, at in (("old", one["steps"], a), ("new", beyond, b)):
                 print("\n".join(f"      {side} {'>' if k == at and not good else ' '} {step}" for k, step in enumerate(steps)))
         wrong += not good
+        if "--spoils" in sys.argv:
+            for side, steps in enumerate((one["steps"], beyond)):
+                for at in range(len(steps)):
+                    ways = [steps[:at] + steps[at + 1 :], steps[: at + 1] + steps[at:]]
+                    if at + 1 < len(steps) and steps[at] != steps[at + 1]:
+                        ways.append(steps[:at] + [steps[at + 1], steps[at]] + steps[at + 2 :])
+                    for way in ways:
+                        spoiled += 1
+                        noticed += not fits(world, world.begins(), (way, beyond) if side == 0 else (one["steps"], way), ends)[0]
+    if spoiled:
+        print(f"{spoiled} spoiled recordings, {noticed} of them noticed")
     for note in sorted(set(re.sub(r"\d+", "N", note) for note in notes)):
         print("NOTE:", note[:200])
     unread = sum(note.startswith("NOT READ") for note in notes)
