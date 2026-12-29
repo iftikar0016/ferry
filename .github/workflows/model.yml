@@ -82,9 +82,23 @@ jobs:
     strategy: { fail-fast: false, matrix: { n: [1, 2, 3, 4] } }
     runs-on: ubuntu-26.04
     timeout-minutes: 60
+    # A job that tested nothing is red, and `counted` says whether enough was tested in all.
+    continue-on-error: true
     steps:
       - uses: actions/checkout@v5
       - run: |
-          grep -q GenuineIntel /proc/cpuinfo || { echo "NOT TESTED | $(grep -m1 'model name' /proc/cpuinfo)"; exit 0; }
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /usr/share/swift /opt/hostedtoolcache/CodeQL /usr/local/.ghcup 2> /dev/null || true
-          proof/model/cut.sh left home home home left home
+          mkdir -p /tmp/out; set +e; proof/model/cut.sh left home home home left home 2>&1 | tee /tmp/out/said; code=${PIPESTATUS[0]}; echo "$code" > /tmp/out/code; exit "$code"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "cuts-${{ matrix.n }}", path: /tmp/out, retention-days: 30, if-no-files-found: ignore }
+  # Red when a job went wrong for another reason than its processor, has no result, or when nobody cut the power at both moments.
+  counted:
+    needs: power
+    if: ${{ !cancelled() && needs.power.result != 'skipped' }}
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with: { pattern: cuts-*, path: /tmp/cuts }
+      - run: proof/model/counted.sh /tmp/cuts 4 | tee -a "$GITHUB_STEP_SUMMARY"; exit "${PIPESTATUS[0]}"

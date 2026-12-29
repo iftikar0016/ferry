@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The weak spot `command` (walk.py): `ferry visit` and `ferry move` are ended, as with Ctrl-C, right after they began.
 #   begins.sh      on a computer with a virtax cluster, as in proof/visit/one.sh
-set -uo pipefail; cd "$(dirname "$0")" || exit; . ../visit/one.sh; postgres begins
+set -uo pipefail; cd "$(dirname "$0")" || exit; . ../visit/one.sh; postgres begins; [ "$(phase begins)" = running ] || { echo "NOT TESTED | the machine does not run"; exit 1; }
 records() { sudo sh -c "ls /var/lib/ferry/$1/*.json 2> /dev/null | wc -l"; }
 half=$(python3 -c 'import base64,os; print(base64.urlsafe_b64encode(os.urandom(32)).decode().rstrip("="))')
 tries() {
