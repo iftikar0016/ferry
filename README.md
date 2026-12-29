@@ -4,6 +4,10 @@ Ferry takes a running [virtax](https://virtax.dev) machine out of its cluster, w
 
 **[Try it now: a running server, inside your browser](https://iftikar0016.github.io/ferry/).** It is a small made-up web shop. It ran on a server until Ferry took a copy, and in your tab it goes on. Buy something, look around in its shell, or break it: this copy is yours alone.
 
+[![The shop, running in a tab](pictures/demo.png)](https://iftikar0016.github.io/ferry/)
+
+**Live, too:** at Google a busy Postgres moved ten times between Intel and AMD, and [no connection broke](MEASURED.md#google-measured).
+
 | | What happens |
 |---|---|
 | **A link**, `ferry push` | A copy goes on wherever the link is opened: in a browser tab, with nothing to install and no server behind it, or in another virtax cluster at full speed. |
@@ -63,7 +67,7 @@ Before a move between Intel and AMD the machine is restarted once, to make it re
 - **In the browser.** The page runs the processor of [Bochs](https://bochs.sourceforge.io), compiled to WebAssembly, with our own versions of virtax's devices, taken up in the middle of what they were doing.
 - **On a visit.** The tab sends every change to the server in rounds, many times a second. The server writes a round to its own disk before the answers go out.
 
-[All of it](INSIDE.md#how-it-works)
+[How it works, in full](INSIDE.md#how-it-works)
 
 ## Use it on your own cluster
 
@@ -105,7 +109,7 @@ ferry moves --off shop                                           # after a move,
 
 The last one says when the old server can be switched off. The front has to stay on, and connections that the machine opened itself end with the old server.
 
-**Let it visit a browser tab:** `ferry visit shop` prints a link, and whoever opens it has the live machine in their browser. The link opens on the server itself only, unless you say `--listen`. Its server holds each answer back until it has every change before it, so nobody hears of something that only the tab knows. If the tab is closed or loses its line, the server goes on from the last whole round.
+**Let it visit a browser tab:** `ferry visit shop` prints a link, and whoever opens it has the live machine in their browser. It opens on the server only, unless you say `--listen`. Its server holds each answer back until it has every change before it, so nobody hears of something that only the tab knows. If the tab is closed or loses its line, the server goes on from the last whole round.
 
 ## A link gives everything away
 
@@ -138,7 +142,7 @@ The files themselves are encrypted. The key is only in the link, after the `#`, 
 
 ## Earlier work
 
-Moving a machine with its open connections is not new: that was done on Xen [in 2007](https://doi.org/10.1145/1254810.1254834). Moving one into an emulator and back was done in 2006 and 2015. Holding answers back until a checkpoint is safe comes from [Remus](https://www.usenix.org/legacy/event/nsdi08/tech/full_papers/cully/cully_html/index.html), of 2008. [Cleave](https://github.com/VuBui6667/cleave), another entry, had the thought behind our front before us. [All of it](INSIDE.md#earlier-work)
+Moving a machine with its open connections is not new: that was done on Xen [in 2007](https://doi.org/10.1145/1254810.1254834). Moving one into an emulator and back was done in 2006 and 2015. Holding answers back until a checkpoint is safe comes from [Remus](https://www.usenix.org/legacy/event/nsdi08/tech/full_papers/cully/cully_html/index.html), of 2008. [Cleave](https://github.com/VuBui6667/cleave), another entry, had the thought behind our front before us. [All earlier work](INSIDE.md#earlier-work)
 
 ## Licences
 
