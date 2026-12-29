@@ -65,5 +65,12 @@ TOML
 curl -fsSL "$releases/install-vx.sh" | sh > /dev/null
 key=$(cat .virtax-state/api-key)
 [ -z "${GITHUB_ACTIONS:-}" ] || echo "::add-mask::$key"
+# Which virtax really runs here: `vx` is always the newest one and says nothing of it, but each version has the number of its build.
+runs=$(VIRTAX_API=$addr VIRTAX_API_KEY=$key "$HOME/.local/bin/vx" cluster version | head -1)
+if [ "$version" != latest ]; then
+  build=$(curl -fsSL "$from/manifest.json" | sed -n 's/^ *"cluster": "\([0-9a-f]*\)".*/\1/p')
+  [ -n "$build" ] && [[ $runs == *"$build"* ]] || { echo "virtax $version was asked for (build $build), and it is not what runs here: $runs"; exit 1; }
+fi
+echo "virtax $version was asked for: $runs"
 umask 077
 printf 'export VIRTAX_API=%s VIRTAX_API_KEY=%s PATH="$HOME/.local/bin:$PATH"\n' "$addr" "$key" > env

@@ -1,26 +1,26 @@
 # One part of the test of ferry move (move.yml), on two computers that find a path to each other.
 name: move-part
-on: { workflow_call: { inputs: { what: { type: string, required: true } } } }
+on: { workflow_call: { inputs: { what: { type: string, required: true }, virtax: { type: string, default: latest } } } }
 permissions: { contents: read, actions: read }
 jobs:
   first:
     uses: ./.github/workflows/move-pair.yml
-    with: { what: "${{ inputs.what }}", pair: 1 }
+    with: { what: "${{ inputs.what }}", virtax: "${{ inputs.virtax }}", pair: 1 }
   second:
     needs: first
     if: needs.first.outputs.lost == 'yes'
     uses: ./.github/workflows/move-pair.yml
-    with: { what: "${{ inputs.what }}", pair: 2 }
+    with: { what: "${{ inputs.what }}", virtax: "${{ inputs.virtax }}", pair: 2 }
   third:
     needs: second
     if: needs.second.outputs.lost == 'yes'
     uses: ./.github/workflows/move-pair.yml
-    with: { what: "${{ inputs.what }}", pair: 3 }
+    with: { what: "${{ inputs.what }}", virtax: "${{ inputs.virtax }}", pair: 3 }
   fourth:
     needs: third
     if: needs.third.outputs.lost == 'yes'
     uses: ./.github/workflows/move-pair.yml
-    with: { what: "${{ inputs.what }}", pair: 4 }
+    with: { what: "${{ inputs.what }}", virtax: "${{ inputs.virtax }}", pair: 4 }
   found:
     needs: [first, second, third, fourth]
     if: needs.fourth.outputs.lost == 'yes'
