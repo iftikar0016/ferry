@@ -4,9 +4,9 @@ Ferry takes a running [virtax](https://virtax.dev) machine out of its cluster, w
 
 **[Try it now: a running server, inside your browser](https://iftikar0016.github.io/ferry/).** It is a small made-up web shop. It ran on a server until Ferry took a copy, and in your tab it goes on. Buy something, look around in its shell, or break it: this copy is yours alone.
 
-[![The shop, running in a tab](pictures/demo.png)](https://iftikar0016.github.io/ferry/)
+[![The shop in a tab](pictures/demo.png)](https://iftikar0016.github.io/ferry/)
 
-**Live, too:** at Google a busy Postgres moved ten times between Intel and AMD, and [no connection broke](MEASURED.md#google-measured).
+**Between servers, live:** at Google a busy Postgres moved ten times between Intel and AMD, and [no connection broke](MEASURED.md#google-measured).
 
 | | What happens |
 |---|---|
@@ -44,7 +44,7 @@ Clients outside notice every connection that breaks and every confirmed write th
 | What | How much | Connections broken | Confirmed writes lost |
 |---|---|---|---|
 | A busy Postgres moves between Intel and AMD, in two regions of Google Cloud, held still for 0.34 to 1.01 s | 10 moves | 0 of 311 | 0 of 140,446 |
-| Then it moves behind a front, its old server is deleted for good, and the same connections go on for 654 s | 5 moves | 0 of 31 | 0 of 376,016 |
+| Then it moves behind a front, its old server is deleted, and the same connections go on for 654 s | 5 moves | 0 of 31 | 0 of 376,016 |
 | A live server goes through a browser tab into another cluster | 33 trips | 0 of 132 | 0 of 562,870 |
 | One hour of visits to a browser tab | 22 visits | 0 of 1,005 | 0 of 468,648 |
 | One hour of moves over the internet | 22 moves | 0 of 1,108 | 0 of 905,735 |
@@ -67,7 +67,7 @@ Before a move between Intel and AMD the machine is restarted once, to make it re
 - **In the browser.** The page runs the processor of [Bochs](https://bochs.sourceforge.io), compiled to WebAssembly, with our own versions of virtax's devices, taken up in the middle of what they were doing.
 - **On a visit.** The tab sends every change to the server in rounds, many times a second. The server writes a round to its own disk before the answers go out.
 
-[How it works, in full](INSIDE.md#how-it-works)
+[The full explanation](INSIDE.md#how-it-works)
 
 ## Use it on your own cluster
 
@@ -109,7 +109,7 @@ ferry moves --off shop                                           # after a move,
 
 The last one says when the old server can be switched off. The front has to stay on, and connections that the machine opened itself end with the old server.
 
-**Let it visit a browser tab:** `ferry visit shop` prints a link, and whoever opens it has the live machine in their browser. It opens on the server only, unless you say `--listen`. Its server holds each answer back until it has every change before it, so nobody hears of something that only the tab knows. If the tab is closed or loses its line, the server goes on from the last whole round.
+**Let it visit a browser tab:** `ferry visit shop` prints a link, and whoever opens it has the live machine in their browser. Without `--listen` it opens on the server only. Its server holds each answer back until it has every change before it, so nobody hears of something that only the tab knows. If the tab is closed or loses its line, the server goes on from the last whole round.
 
 ## A link gives everything away
 
