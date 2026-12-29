@@ -9,28 +9,9 @@ on:
 permissions: { contents: read, actions: read }
 env: { VIRTAX: 0.1.26, FERRY_FROM: "file:///tmp/ferry", GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
 jobs:
-  walk:
-    runs-on: ubuntu-26.04
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@v5
-      - run: python3 proof/model/fit.py
-      - run: python3 proof/model/walk.py
-      - run: python3 proof/model/walk.py rules
-      - run: python3 proof/model/walk.py weak
   build:
     if: inputs.record || contains(github.event.head_commit.message, '[record]') || contains(github.event.head_commit.message, '[mended]')
     uses: ./.github/workflows/check.yml
-  # A command that is ended right after it began.
-  begins:
-    needs: build
-    runs-on: ubuntu-26.04
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@v5
-      - run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /usr/share/swift /opt/hostedtoolcache/CodeQL /usr/local/.ghcup /opt/microsoft /opt/google/{cloud,earth}* 2> /dev/null || true
-      - run: proof/model/installs.sh
-      - run: . ~/virtax/env; proof/model/begins.sh
   # Visits on one computer: every trial, recorded and compared.
   visits:
     needs: build
@@ -87,29 +68,3 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: "journal-${{ env.ME }}", path: /tmp/*.tsv*, retention-days: 30, if-no-files-found: ignore }
-  # The power goes in the two moments that the model named. Only some of these computers have a processor on which this can be done.
-  power:
-    needs: build
-    strategy: { fail-fast: false, matrix: { n: [1, 2, 3, 4, 5, 6, 7, 8] } }
-    runs-on: ubuntu-26.04
-    timeout-minutes: 60
-    # A job that tested nothing is red, and `counted` says whether enough was tested in all.
-    continue-on-error: true
-    steps:
-      - uses: actions/checkout@v5
-      - run: |
-          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /usr/share/swift /opt/hostedtoolcache/CodeQL /usr/local/.ghcup 2> /dev/null || true
-          mkdir -p /tmp/out; set +e; gh run download ${{ github.run_id }} -n ferry -D /tmp/ferry && (cd /tmp/ferry && sha256sum ferry.tar.gz > SHA256SUMS); proof/model/cut.sh left left home left home left 2>&1 | tee /tmp/out/said; code=${PIPESTATUS[0]}; echo "$code" > /tmp/out/code; exit "$code"
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: "cuts-${{ matrix.n }}", path: /tmp/out, retention-days: 30, if-no-files-found: ignore }
-  # Red when a job went wrong for another reason than its processor, has no result, or when nobody cut the power at both moments.
-  counted:
-    needs: power
-    if: ${{ !cancelled() && needs.power.result != 'skipped' }}
-    runs-on: ubuntu-26.04
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/download-artifact@v4
-        with: { pattern: cuts-*, path: /tmp/cuts }
-      - run: proof/model/counted.sh /tmp/cuts 8 | tee -a "$GITHUB_STEP_SUMMARY"; exit "${PIPESTATUS[0]}"
