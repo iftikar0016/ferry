@@ -1,19 +1,22 @@
 # One click: a live server on a computer of GitHub's comes into your own browser tab, while clients outside stay connected to it,
 # and goes home again. Fork the repository, start this, and open the link that the job `your link` shows. README, "Try a live visit".
 # It ends by itself after about 20 minutes. Nothing is kept, and nothing of yours is needed.
-name: try
-on: workflow_dispatch
+name: try-test
+on: { push: { branches: [try-test-nobody] } }
 permissions: { contents: read, actions: read }
-concurrency: { group: try, cancel-in-progress: true }
+concurrency: { group: try-nobody, cancel-in-progress: true }
 jobs:
   server:
     name: the server
     runs-on: ubuntu-26.04
     timeout-minutes: 30
+    env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}", FERRY_FROM: "file:///tmp/ferry" }
     steps:
-      - run: echo "BEGAN=$(date +%s)" >> "$GITHUB_ENV"
       - uses: actions/checkout@v5
         with: { persist-credentials: false }
+      - run: |
+          for _ in $(seq 90); do b=$(gh run list --workflow check.yml --commit $GITHUB_SHA --limit 1 --json databaseId,conclusion -q '.[]|select(.conclusion=="success").databaseId'); [ -n "$b" ] && break; sleep 10; done
+          mkdir -p /tmp/ferry; gh run download $b -n ferry -D /tmp/ferry; cp install.sh /tmp/ferry/; cd /tmp/ferry; sha256sum ferry.tar.gz > SHA256SUMS; echo "BEGAN=$(date +%s)" >> "$GITHUB_ENV"
       - name: make a virtax cluster with a Redis in it (about 2 minutes)
         run: try/run.sh make
       - name: YOUR LINK IS IN HERE
