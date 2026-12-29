@@ -34,7 +34,7 @@ power_on() {
   for _ in $(seq 100); do [ "$(cat "/sys/class/net/$card/carrier" 2> /dev/null)" = 1 ] || break; sleep .1; done
   rm -f "$vm/nbd" "$vm"/*.pid; nbdkit -U "$vm/nbd" -P "$vm/nbdkit.pid" --filter=cache file "$vm/disk" cache=writeback
   local ram=(); [ "${RAM:-}" = ordinary ] || ram=(-object "memory-backend-memfd,id=ram,size=${MEMORY:-9G},hugetlb=on,hugetlbsize=2M,prealloc=on" -machine memory-backend=ram)
-  for _ in $(seq 20); do qemu-system-x86_64 -enable-kvm -cpu host -smp 3 -m "${MEMORY:-9G}" "${ram[@]}" -display none -serial "file:$vm/console" -pidfile "$vm/qemu.pid" -monitor "unix:$vm/monitor,server=on,wait=off" -daemonize \
+  for _ in $(seq 20); do qemu-system-x86_64 -enable-kvm -cpu "${CPU:-host}" -smp 3 -m "${MEMORY:-9G}" "${ram[@]}" -display none -serial "file:$vm/console" -pidfile "$vm/qemu.pid" -monitor "unix:$vm/monitor,server=on,wait=off" -daemonize \
     -drive "file=nbd:unix:$vm/nbd,format=raw,if=virtio,cache=none" -drive "file=$vm/seed,format=raw,if=virtio" -device virtio-rng-pci \
     -netdev tap,id=line,ifname=$card,script=no,downscript=no -device virtio-net-pci,netdev=line,csum=off,guest_csum=off,gso=off,host_tso4=off,host_tso6=off,host_ecn=off,host_ufo=off,guest_tso4=off,guest_tso6=off,guest_ecn=off,guest_ufo=off,mac=52:54:00:00:00:0${address##*.} 2> "$vm/qemu.says" && break; sleep .5; done; [ -e "$vm/qemu.pid" ] || { echo "the virtual server is not started: $(cat "$vm/qemu.says")"; return 1; }
   for _ in $(seq 90); do on true && return; sleep 1; done; echo "the server does not come up"; what_it_does; return 1

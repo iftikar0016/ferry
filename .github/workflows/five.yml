@@ -1,6 +1,6 @@
 # Four weak spots that the model of whose a machine is found (proof/model/WEAK.md): each is forced on real servers with a ferry that has only
 # the moments to strike at, and then with this one. It begins when the branch five-test is pushed. A word in brackets in the commit's words says
-# that only these jobs are wanted: [moments] [kills] [pair] [arrived].
+# that only these jobs are wanted: [moments] [kills] [pair] [elsewhere] [arrived].
 name: five
 on: { push: { branches: [five-test] } }
 permissions: { contents: read, actions: read }
@@ -54,8 +54,9 @@ jobs:
   # Two computers each, joined as in move-pair.yml. In `load` and `talk` the two builds take turns: how long the machine is held still.
   pair:
     needs: before
-    if: "!contains(github.event.head_commit.message, '[') || contains(github.event.head_commit.message, '[pair]')"
-    strategy: { fail-fast: false, matrix: { what: [load1, load2, talk1, elsewhere], me: [old, new] } }
+    if: "!contains(github.event.head_commit.message, '[') || contains(github.event.head_commit.message, '[pair]') || contains(github.event.head_commit.message, '[elsewhere]')"
+    # Two computers do not always find a path to each other: more pairs than needed.
+    strategy: { fail-fast: false, matrix: { what: "${{ fromJSON(contains(github.event.head_commit.message, '[elsewhere]') && '[\"elsewhere1\", \"elsewhere2\", \"elsewhere3\"]' || '[\"load1\", \"load2\", \"talk1\", \"elsewhere1\", \"elsewhere2\"]') }}", me: [old, new] } }
     runs-on: ubuntu-26.04
     timeout-minutes: 90
     env: { WHAT: "${{ matrix.what }}", ME: "${{ matrix.me }}-${{ matrix.what }}", OTHER: "${{ matrix.me == 'old' && 'new' || 'old' }}-${{ matrix.what }}" }
@@ -82,13 +83,14 @@ jobs:
       - run: |
           until [ -e /tmp/roomy ]; do sleep 1; done
           proof/model/installs.sh
-      - run: |
+      - id: trials
+        run: |
           set -o pipefail; . ~/virtax/env; me=${{ matrix.me }}; gh run download "$GITHUB_RUN_ID" -n ferry-before -D /tmp/ferry-before
           for n in 0 1; do from=/tmp/ferry; [ $n = 1 ] || from=/tmp/ferry-before; mkdir -p /tmp/of-$n; tar xzf $from/ferry.tar.gz -C /tmp/of-$n; cp /tmp/of-$n/bin/ferry /tmp/ferry-$n; sha256sum /tmp/ferry-$n; done
-          case $WHAT in elsewhere) proof/visit/elsewhere.sh $me 7 trials;; *) TURNS=1 proof/move/move.sh $me ${WHAT%[0-9]} 10;; esac 2>&1 | tee /tmp/$me.tsv.said
-      - if: "!cancelled() && matrix.what == 'elsewhere'"
+          case $WHAT in elsewhere*) proof/visit/elsewhere.sh $me 7 trials;; *) TURNS=1 proof/move/move.sh $me ${WHAT%[0-9]} 10;; esac 2>&1 | tee /tmp/$me.tsv.said
+      - if: "!cancelled() && steps.trials.outcome != 'skipped' && startsWith(matrix.what, 'elsewhere')"
         run: proof/model/compare.sh ${{ matrix.me }}
-      - if: "!cancelled() && matrix.what != 'elsewhere' && matrix.me == 'new'"
+      - if: "!cancelled() && steps.trials.outcome != 'skipped' && !startsWith(matrix.what, 'elsewhere') && matrix.me == 'new'"
         run: sudo journalctl -u 'ferry-move-*' --no-pager -o cat | grep -E 'disks are safe|comes from its old server|round [0-9]+ of'; for f in $(sudo ls -tr /var/lib/ferry/moves/ | grep json); do sudo jq -c '[.name, .steps]' "/var/lib/ferry/moves/$f"; done
       - if: always()
         uses: actions/upload-artifact@v4
@@ -97,7 +99,7 @@ jobs:
   arrived:
     needs: before
     if: "!contains(github.event.head_commit.message, '[') || contains(github.event.head_commit.message, '[arrived]')"
-    strategy: { fail-fast: false, matrix: { n: [1, 2, 3, 4, 5, 6, 7, 8] } }
+    strategy: { fail-fast: false, matrix: { n: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16] } }
     runs-on: ubuntu-26.04
     timeout-minutes: 80
     env: { MEMORY: 6G }
