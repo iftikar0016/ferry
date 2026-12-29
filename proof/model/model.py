@@ -29,8 +29,9 @@ NONE = Copy("", 0, "", 0)
 # heard: the answer that the old server waits for. last: whether what it sent last is good.
 Move = namedtuple("Move", "src old at_old by use new at_new of said heard last")
 NO_MOVE = Move(0, "", "-", "", 0, "", "-", 0, frozenset(), "", 0)
-# A visit. rec: the step in its record. at: where its program is. end: it has switched itself off in the tab. dist: somebody let the old
-# one go on meanwhile. goes: the move that takes it elsewhere. shadow, log: '' not there | old | good. tab: '' | copies | runs | off.
+# A visit. rec: the step in its record. at: where its program is. end: 1 it has switched itself off in the tab, 3 that is said by its last
+# round alone, which a power cut takes, 2 it starts anew because the server was started again. dist: 1 somebody let the old one go on meanwhile,
+# 2 that is supposed until it is stopped. goes: the move that takes it elsewhere. shadow, log: '' not there | old | good. tab: '' | copies | runs | off.
 # open: rounds count. round: how far the round that has just come is laid. told: what the tab was heard to say. reads: the program still reads the
 # old one's disk logs. spoiled: something else has written to the old one's disk. shut: the server hears nothing for the machine.
 Visit = namedtuple("Visit", "rec at end dist goes shadow log tab open round told reads spoiled shut dead")
@@ -222,12 +223,10 @@ class World:
                 yield "front", f"lets server {j} in", move(s._replace(front=f._replace(seats=seats, may=f.may & 1 << i | 1 << j)), j, at_old="offer")
             yield fails("the front does not let the new server in")
         elif at == "goes":
-            if "goes" in self.mends:
-                yield me, "writes: the visit goes to another cluster", self.of(move(s, j, at_old="goes-too"), goes=j)
-            else:
-                yield me, "writes: the visit goes to another cluster", self.of(move(s, j, at_old="offer"), goes=j)
+            yield me, "writes: the visit goes to another cluster", self.of(move(s, j, at_old="offer" if m.old else "goes-too"), goes=j)
         elif at == "goes-too":
-            yield me, "writes: copies", move(s, j, old="copies", at_old="offer")
+            # The journal says nothing of it.
+            yield me, "writes: copies, from the tab", move(s, j, old="copies", at_old="offer")
         elif at == "offer":
             yield me, "offers the machine", move(s, j, said=m.said | {("offer", m.use)}, at_old="take?", heard="")
         elif at == "take?":
@@ -394,7 +393,7 @@ class World:
             yield me, "gives it to virtax, held still", move(copy(s, j, phase="held"), j, at_new="settled")
             yield me, "cannot give it to virtax", move(s, j, at_new="gives-up")
         elif at == "settled":
-            now = copy(s, j, wet=0) if "flushed" in self.mends else s
+            now = s if broken == "the new server's disk is not safe before the old one hears that all is there" else copy(s, j, wet=0)
             yield me, "writes: ready", move(now, j, new="ready", at_new="is-ready")
         elif at == "is-ready":
             yield me, "says: all of it is here", answer(move(s, j, at_new="listens"), "ready?", "ready")
@@ -447,7 +446,7 @@ class World:
                     yield me, f"{what}: the move came to nothing", self.move(of(s, at="else"), j, at_old="stayed", by="visit")
                 elif m.old in ("gone", "runs", "over"):
                     yield me, f"{what}: it was given away", self.move(of(s, at="else"), j, at_old="given" if m.old == "gone" else "left", by="visit")
-                elif "goes" in self.mends and m.old == "stays" and m.at_old == "-":
+                elif m.old == "stays" and m.at_old == "-" and broken != "nobody begins what tells the new server that it stays":
                     yield me, f"{what}: the new server has not heard yet that it stays", self.move(of(s, at="else"), j, at_old="stayed-begins", by="visit")
                 else:
                     yield me, f"{what}: the move came to nothing, and that is written", of(s, goes=0)
@@ -457,7 +456,8 @@ class World:
                 else:
                     yield me, f"{what}, and the server was too: nobody had heard anything of it", of(s, rec="laid", end=2, at="starts")
             elif v.rec == "away":
-                yield me, f"{what} and brings it home", of(s, at="e-opens" if v.end else "opens")
+                # Its last round says how it ended, also when nobody has noted that.
+                yield me, f"{what} and brings it home", of(s, at="e-opens" if v.end else "opens", end=int(v.end > 0))
             else:
                 yield me, f"{what}", of(s, at={"waits": "waits", "home": "lets", "laid": "starts"}.get(v.rec, "-"))
         elif at == "waits":
@@ -506,7 +506,7 @@ class World:
                 for j in range(1, self.moves + 1):
                     m = s.moves[j - 1]
                     if not m.old and m.at_old == "-" and v.tab and m.new in ("", "waits"):
-                        made = m._replace(src=0, old="" if "goes" in self.mends else "copies", at_old="goes", by="visit", use=1, new="waits", at_new="listens" if m.at_new == "-" else m.at_new)
+                        made = m._replace(src=0, old="copies" if broken == "a move from the tab is written down before the visit says so" else "", at_old="goes", by="visit", use=1, new="waits", at_new="listens" if m.at_new == "-" else m.at_new)
                         if broken == "a visit does not note where it goes before it is given away":
                             made = made._replace(at_old="offer")
                         yield "!somebody", f"sends it on to server {j}", of(s._replace(moves=s.moves[: j - 1] + (made,) + s.moves[j:]), at="else")
@@ -520,15 +520,22 @@ class World:
                 of = lambda *all_, **to: self.of(*all_, shut=1, **to)
             to = "shut" if at == "opens" else "e-stop"
             ignores = broken == "nobody notes that somebody let the old one go on"
+            # A ferry that comes after one that was killed reads the disks' logs from here on. What was written before that it cannot tell.
+            reads = int(v.reads or not v.spoiled)
             if c.phase == "runs":
                 yield me, "holds the old one still, which somebody let go on", of(copy(s, 0, phase="held"), dist=int(not ignores), at=to)
             else:
-                yield me, "looks at the old one", of(s, dist=int((v.dist or (v.reads and v.spoiled)) and not ignores), reads=v.reads if "looked" in self.mends else 0, at=to)
+                yield me, "looks at the old one", of(s, dist=int(bool(v.dist or (v.reads and v.spoiled)) and not ignores), reads=reads, at=to)
         elif at == "shut":
             yield me, "has the server hear nothing for it", of(s, shut=1, at="stop")
         elif at in ("stop", "e-stop"):
-            dist = 1 if "looked" in self.mends and (c.phase == "runs" or v.spoiled and v.reads) else v.dist
-            yield me, "has virtax stop the old one", of(copy(s, 0, phase="off", way=""), dist=dist, reads=0, at="ask" if at == "stop" else "e-ask")
+            supposed = v.dist if v.dist or broken == "that it may go on until it is stopped is not written down first" else 2
+            yield me, "supposes that somebody lets it go on until it is stopped", of(s, dist=supposed, at="stops" if at == "stop" else "e-stops")
+        elif at in ("stops", "e-stops"):
+            yield me, "asks virtax to stop the old one", of(copy(s, 0, phase="off", way=""), at="look-again" if at == "stops" else "e-look-again")
+        elif at in ("look-again", "e-look-again"):
+            dist = int(v.dist == 1 or bool(v.spoiled and v.reads) and broken != "nobody looks at the old one again once it is stopped")
+            yield me, "has virtax stop the old one", of(s, dist=dist, reads=0, at="ask" if at == "look-again" else "e-ask")
         elif at in ("ask", "e-ask"):
             yield me, "has virtax start it, into its own hands", of(copy(s, 0, phase="asked"), at="has" if at == "ask" else "e-has")
         elif at in ("has", "e-has"):
@@ -593,7 +600,7 @@ class World:
             if v.round == "first" and not v.told:
                 yield "rounds", "sees that it could not come back from there", of(s, round="", open=0, told="refused")
         elif v.round == "ends":
-            yield "rounds", "lays the last round", of(s, round="ends-laid", dead=1, end=1 if "ended" in self.mends else v.end)
+            yield "rounds", "lays the last round", of(s, round="ends-laid", dead=1, end=v.end if broken == "how it ended is not known with its last round" else 3)
         elif v.round in ("laid", "ends-laid"):
             now = self.confirmed(s, "tab")
             log = "old" if broken == "answers go out before the round is on the disk" else v.log
@@ -772,6 +779,8 @@ class World:
             if j == n and m.at_new != "-":
                 s = self.new_ends(s, j)
         if n == 0 and self.visit:
+            if s.visit.end == 3:
+                s = self.of(s, end=0)
             if s.visit.at != "-":
                 s = self.visit_ends(s)
             # virtax starts what it wants to run or to hold from its disks, and holds it again.

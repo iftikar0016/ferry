@@ -14,20 +14,12 @@ from array import array
 
 from model import World, Wrong
 
-# What the walk finds in Ferry 0.6.1, and the change to the model that ends it. None of it was ever seen in a trial. Three more were
-# in 0.6.0. They are mended, and now among the rules that are broken below.
+# What the walk finds in Ferry, and the change to the model that ends it. It was never seen in a trial. Seven more were in 0.6.0. They are
+# mended, and now among the rules that are broken below.
 WEAK = {
     "shut": "a server loses its power in the moment in which virtax starts a machine for its way home. When the server is back, virtax "
     "starts the machine from its disk as it was before the visit, and it is heard until Ferry stops it. The same with an old copy "
     "that somebody woke after a move. Change: rules that are there before virtax starts anything",
-    "ended": "a machine switches itself off in its tab, and Ferry is killed before it has noted that. It goes on at home as if it had not. "
-    "Change: note it in the same step as the round",
-    "looked": "somebody lets the old one go on in the moment between Ferry's look at it and its stop, on the way home. What it writes stays on "
-    "its disk. Change: look once more when it is stopped",
-    "goes": "Ferry is killed between two records when a machine goes from its tab to another cluster. One of them stays for ever, and the "
-    "machine cannot move or visit any more. Change: the other order, and begin what has not begun",
-    "flushed": "the new server loses its power seconds after a machine came. What was laid last may not be on its disk yet. virtax itself "
-    "promises no more. Change: have the disk finish before the old server hears that all is there",
 }
 KILL, POWER = dict(kill=True), dict(kill=True, power=True)
 # Every world, and which of these it can come upon.
@@ -36,15 +28,15 @@ WORLDS = [
     (World("woken", "one move; somebody lets the old one go on at any moment", uses=2, wakes=True, **KILL), ""),
     (World("woken-power", "the same with power cuts", wakes=True, **POWER), "shut"),
     (World("lost", "one move; one of the servers is lost for good, and somebody says so", lost=True, **POWER), ""),
-    (World("disk", "one move to a server whose disk is slow to have it all", wet=True, **POWER), "flushed"),
-    (World("visit", "a visit to a tab", moves=0, visit=True, cut_short=True, **POWER), "shut ended"),
-    (World("visit-woken", "a visit; somebody lets the old one go on at any moment", moves=0, visit=True, wakes=True, **KILL), "ended looked"),
-    (World("visit-slow", "a visit; Ferry is away for longer than virtax waits", moves=0, visit=True, slow=True, **KILL), "shut ended looked"),
-    (World("elsewhere", "a visit, and from the tab to another cluster", visit=True, **POWER), "shut ended goes"),
+    (World("disk", "one move to a server whose disk is slow to have it all", wet=True, **POWER), ""),
+    (World("visit", "a visit to a tab", moves=0, visit=True, cut_short=True, **POWER), "shut"),
+    (World("visit-woken", "a visit; somebody lets the old one go on at any moment", moves=0, visit=True, wakes=True, **KILL), ""),
+    (World("visit-slow", "a visit; Ferry is away for longer than virtax waits", moves=0, visit=True, slow=True, **KILL), "shut"),
+    (World("elsewhere", "a visit, and from the tab to another cluster", visit=True, **POWER), "shut"),
     (World("two-moves", "two moves of the same machine, one after the other or side by side", moves=2, **POWER), ""),
     (World("front", "one move behind a front", front=True, uses=2, **POWER), ""),
     (World("front-two", "two moves behind a front", moves=2, front=True, **KILL), ""),
-    (World("everything", "a visit and two moves, asked for at any moment", moves=2, visit=True, **KILL), "ended goes"),
+    (World("everything", "a visit and two moves, asked for at any moment", moves=2, visit=True, **KILL), ""),
 ]
 
 # Rules that keep the machine one and its writes there. Each is broken in the model, in the worlds that are named.
@@ -81,6 +73,13 @@ RULES = {
     "what a power cut left held still is taken for started": "visit",
     "a machine moves on before it is noted that it runs": "two-moves",
     "nobody takes away what never began": "visit move",
+    # And four that nobody had seen.
+    "a move from the tab is written down before the visit says so": "elsewhere",
+    "nobody begins what tells the new server that it stays": "elsewhere",
+    "how it ended is not known with its last round": "visit",
+    "nobody looks at the old one again once it is stopped": "visit-woken",
+    "that it may go on until it is stopped is not written down first": "visit-woken",
+    "the new server's disk is not safe before the old one hears that all is there": "disk",
 }
 
 
@@ -169,7 +168,7 @@ def with_(world, **to):
 
 def named(name):
     if name == "visit-disk":
-        return World(name, "", moves=0, visit=True, wet=True, **POWER), "shut ended"
+        return World(name, "", moves=0, visit=True, wet=True, **POWER), "shut"
     return next((world, needs) for world, needs in WORLDS if world.name == name)
 
 

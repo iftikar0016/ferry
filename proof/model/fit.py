@@ -83,6 +83,7 @@ PLACES = {
     "visit-stays": "stay", "home-stopped": "ask e-ask", "home-held": "has e-has", "home-filled": "calls settle e-laid", "home-last": "follow",
     "home-settled": "home", "home-home": "lets", "home-resumed": "over", "home-laid": "starts",
     "old-led": "offer", "new-reaches": "listens", "else-offered": "offered", "else-last": "last", "else-ready": "check", "else-gone": "go",
+    "else-kept": "goes-too", "else-stays": "stayed-begins", "home-looked": "shut e-stop", "home-let-go": "look-again e-look-again",
 }
 ENDS = {"stays at the old server": 0, "home": 0, "runs at the new server": 1, "the new server": 1, "both awake, on purpose": 1}
 
