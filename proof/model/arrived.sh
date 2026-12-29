@@ -29,15 +29,18 @@ fi
 . ~/virtax/env; . /tmp/arrived; on "sudo cp /usr/local/bin/of-ferry$([ "$want" = mended ] || echo -before) /usr/local/bin/ferry.new && sudo mv /usr/local/bin/ferry.new /usr/local/bin/ferry; sync"; there 'vx version; ferry --version'
 listens() { timeout 150 python3 -c 'import socket; s = socket.create_server(("198.51.100.2", 9999)); s.accept()'; }
 NOTHING() { idle=$((idle + 1)); echo "NOT TESTED | $want | $*"; sed 's/^/  move: /' /tmp/move 2> /dev/null | tail -8 | cut -c1-240; on "sudo journalctl -u 'ferry-move-*' --no-pager -o cat | tail -12" | cut -c1-240 | sed 's/^/  there: /'; }
+# Each has an address that is said here: the first that virtax 0.1.26 picks from a range is one that it refuses on the new server.
 for n in $(seq "$times"); do
   name=$want$n; copy=$(vx --json disk copy "$disk" --name "$name" | jq -r .id); vx disk wait "$copy" > /dev/null
-  m=$(vx --json machine create "$copy" --name "$name" --memory 512M --net eth0="$net" -- python3 -u -c "$program" | jq -r .id); vx machine wait "$m" running > /dev/null; sleep 4; ferry ready "$name" --grace 3 > /tmp/ready 2>&1 || tail -2 /tmp/ready; sleep 6
+  m=$(vx --json machine create "$copy" --name "$name" --memory 512M --net eth0="$net":10.64.7.$((n + 1)) -- python3 -u -c "$program" | jq -r .id); vx machine wait "$m" running > /dev/null; sleep 4; ferry ready "$name" --grace 3 > /tmp/ready 2>&1 || tail -2 /tmp/ready; sleep 6
+  # What it says is read along: nobody can ask for it any more once it is held still.
+  vx machine logs "$m" --follow > /tmp/numbers 2>&1 & reads=$!
   on "echo 'new-told run bash -c \"echo > /dev/tcp/198.51.100.2/9999\"; sleep 60' | sudo tee /run/ferry-trial > /dev/null"; listens & moment=$!
-  on 'sudo rm -f /tmp/code'; code=$(ferry_ "receive --at $address > /tmp/code 2> /tmp/receive & for _ in \$(seq 100); do [ -s /tmp/code ] && break; sleep .1; done; cat /tmp/code" | sed "s/.*'\(.*\)'.*/\1/"); (exec timeout 300 ferry move "$name" "$code" > /tmp/move 2>&1) & moving=$!
-  wait $moment || { NOTHING "$n | the moment never came"; kill $moving 2> /dev/null; ferry moves --end "$name" > /dev/null 2>&1; vx machine stop "$m" --force --wait > /dev/null 2>&1; vx machine remove "$m" --disks all > /dev/null 2>&1; clean; [ $idle -lt 2 ] || [ $((lost + kept)) -gt 0 ] || break; continue; }
-  cut_power; last=$(vx machine logs "$m" 2> /dev/null | tr -d '\r' | awk '$1 == "number" { n = $2; id = $3 } END { print n, id }'); s "the power is cut. The last number it said before it was held still: ${last% *}"
+  on 'sudo rm -f /tmp/code'; code=$(ferry_ "receive --at $address > /tmp/code 2> /tmp/receive & for _ in \$(seq 100); do [ -s /tmp/code ] && break; sleep .1; done; cat /tmp/code" | sed "s/.*'\(.*\)'.*/\1/"); (exec timeout 420 ferry move "$name" "$code" > /tmp/move 2>&1) & moving=$!
+  wait $moment || { NOTHING "$n | the moment never came"; kill $moving $reads 2> /dev/null; ferry moves --end "$name" > /dev/null 2>&1; vx machine stop "$m" --force --wait > /dev/null 2>&1; vx machine remove "$m" --disks all > /dev/null 2>&1; clean; [ $idle -lt 2 ] || [ $((lost + kept)) -gt 0 ] || break; continue; }
+  cut_power; kill $reads; last=$(tr -d '\r' < /tmp/numbers | awk '$1 == "number" && NF == 3 { n = $2; id = $3 } END { print n, id }'); s "the power is cut. The last number it said before it was held still: ${last% *}"
   power_on || { NOTHING "$n | the server does not start"; exit 1; }
-  first=; for _ in $(seq 150); do one=$(beyond "$name" id); [ "$one" = none ] || first=$(there "vx machine logs $one" 2> /dev/null | tr -d '\r' | awk -v was="${last#* }" '$1 == "number" && $3 != was { print $2; exit }'); [ -z "$first" ] || break; sleep 1; done
+  first=; for _ in $(seq 240); do one=$(beyond "$name" id); [ "$one" = none ] || first=$(there "vx machine logs $one" 2> /dev/null | tr -d '\r' | awk -v was="${last#* }" '$1 == "number" && $3 != was { print $2; exit }'); [ -z "$first" ] || break; sleep 1; done
   if [[ ! $first =~ ^[0-9]+$ || ! ${last% *} =~ ^[0-9]+$ ]]; then NOTHING "$n | nobody can say: before ${last% *}, after $first, it is $(beyond "$name" phase) there and $(here "$name" phase) here"
   elif [ "$first" -le "${last% *}" ]; then lost=$((lost + 1)); echo "SHOWN | $want | $n | after the power cut it goes on with $first, and it had said ${last% *}: $((${last% *} - first + 1)) numbers are lost"
   else kept=$((kept + 1)); echo "NOT SEEN | $want | $n | after the power cut it goes on with $first, and it had said ${last% *}"; fi
