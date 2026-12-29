@@ -105,7 +105,7 @@ ferry moves --off shop                                           # after a move,
 
 The last one says when the old server can be switched off. The front has to stay on, and connections that the machine opened itself end with the old server.
 
-**Let it visit a browser tab:** `ferry visit shop` prints a link, and whoever opens it has the live machine in their browser. It works on that computer alone, unless you say `--listen`. Its server holds each answer back until it has every change before it, so nobody hears of something that only the tab knows. If the tab is closed or loses its line, the server goes on from the last whole round.
+**Let it visit a browser tab:** `ferry visit shop` prints a link, and whoever opens it has the live machine in their browser. The link opens on the server itself only, unless you say `--listen`. Its server holds each answer back until it has every change before it, so nobody hears of something that only the tab knows. If the tab is closed or loses its line, the server goes on from the last whole round.
 
 ## A link gives everything away
 
