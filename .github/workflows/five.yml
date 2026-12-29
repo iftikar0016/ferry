@@ -123,4 +123,5 @@ jobs:
         with: { pattern: arrived-*, path: /tmp/arrived }
       - run: |
           cd /tmp/arrived; ls | wc -l; said() { cat ./*/said | grep -acE "^$1 \| $2 "; }; for w in old mended; do echo "- $w: numbers were lost in $(said SHOWN $w) of $(($(said SHOWN $w) + $(said 'NOT SEEN' $w))) power cuts" | tee -a "$GITHUB_STEP_SUMMARY"; done
+          echo "- $(grep -l "no processor of Intel's" ./*/said | wc -l) of $(ls | wc -l) jobs tested nothing, for want of a processor of Intel's" | tee -a "$GITHUB_STEP_SUMMARY"
           [ "$(said SHOWN mended)" = 0 ] && [ "$(said 'NOT SEEN' mended)" -ge 5 ] && [ $(($(said SHOWN old) + $(said 'NOT SEEN' old))) -ge 3 ]
