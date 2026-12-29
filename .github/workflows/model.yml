@@ -1,13 +1,13 @@
 # The model of whose a machine is (proof/model): walks through all its states, breaks its rules, and compares the recorded kill trials
-# with it. It begins when the branch model-test is pushed. With [record] in the commit's words ten computers record the trials of the
-# released ferry anew, and try the weak spots that the model found on real servers.
+# with it. It begins when the branch model-test is pushed. With [mended] in the commit's words the weak spots that the model found are
+# tried on real servers, with the ferry of this commit. With [record] all the kill trials are recorded anew as well.
 name: model
 on:
-  push: { branches: [model-test] }
+  push: { branches: [model-test, three-test] }
   workflow_dispatch:
     inputs: { record: { description: Record the trials anew, type: boolean, default: false } }
 permissions: { contents: read, actions: read }
-env: { VIRTAX: 0.1.25, FERRY_FROM: "https://github.com/iftikar0016/ferry/releases/download/v0.6.0", GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+env: { VIRTAX: 0.1.26, FERRY_FROM: "file:///tmp/ferry", GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
 jobs:
   walk:
     runs-on: ubuntu-26.04
@@ -18,28 +18,39 @@ jobs:
       - run: python3 proof/model/walk.py
       - run: python3 proof/model/walk.py rules
       - run: python3 proof/model/walk.py weak
+  build:
+    if: inputs.record || contains(github.event.head_commit.message, '[record]') || contains(github.event.head_commit.message, '[mended]')
+    uses: ./.github/workflows/check.yml
+  # A command that is ended right after it began.
+  begins:
+    needs: build
+    runs-on: ubuntu-26.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /usr/share/swift /opt/hostedtoolcache/CodeQL /usr/local/.ghcup /opt/microsoft /opt/google/{cloud,earth}* 2> /dev/null || true
+      - run: proof/model/installs.sh
+      - run: . ~/virtax/env; proof/model/begins.sh
   # Visits on one computer: every trial, recorded and compared.
   visits:
+    needs: build
     if: inputs.record || contains(github.event.head_commit.message, '[record]')
     runs-on: ubuntu-26.04
     timeout-minutes: 110
     steps:
       - uses: actions/checkout@v5
-      - run: |
-          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /usr/share/swift /opt/hostedtoolcache/CodeQL /usr/local/.ghcup /opt/microsoft /opt/google/{cloud,earth}* 2> /dev/null || true
-          grep -m1 'model name' /proc/cpuinfo; proof/move/lay.sh; CARD=out0 ADDR=198.51.100.1 proof/cluster.sh "$VIRTAX" 2>&1 | tail -3; curl -fsSL "$FERRY_FROM/install.sh" | sudo env FERRY_FROM="$FERRY_FROM" sh; . ~/virtax/env; vx version; ferry --version
+      - run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /usr/share/swift /opt/hostedtoolcache/CodeQL /usr/local/.ghcup /opt/microsoft /opt/google/{cloud,earth}* 2> /dev/null || true
+      - run: proof/model/installs.sh
       - run: set -o pipefail; . ~/virtax/env; export OUT=/tmp/out; mkdir -p $OUT; proof/visit/trials.sh 1 1 2>&1 | tee /tmp/visits.tsv.said
       - if: always()
         run: proof/model/record.sh > /tmp/visits.tsv; python3 proof/model/fit.py /tmp/visits.tsv
-      - if: always()
-        run: . ~/virtax/env; proof/model/begins.sh
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: visits, path: /tmp/visits.tsv*, retention-days: 30 }
   # Two computers each, joined as in move-pair.yml.
   pair:
-    if: inputs.record || contains(github.event.head_commit.message, '[record]')
-    strategy: { fail-fast: false, matrix: { what: [moves, elsewhere], me: [old, new] } }
+    needs: build
+    strategy: { fail-fast: false, matrix: { what: "${{ fromJSON((inputs.record || contains(github.event.head_commit.message, '[record]')) && '[\"moves\", \"elsewhere\"]' || '[\"onward\"]') }}", me: [old, new] } }
     runs-on: ubuntu-26.04
     timeout-minutes: 130
     env: { WHAT: "${{ matrix.what }}", ME: "${{ matrix.me }}-${{ matrix.what }}", OTHER: "${{ matrix.me == 'old' && 'new' || 'old' }}-${{ matrix.what }}" }
@@ -65,21 +76,21 @@ jobs:
           sudo ip addr add 10.99.0.$me/24 dev wg0; sudo ip link set dev wg0 mtu 1420 up; through=; for i in $(seq 40); do ping -c1 -W1 10.99.0.$it > /dev/null && { through=1; break; }; done; [ -n "$through" ] || { echo "NO PATH between these two: nothing is tested here"; exit 1; }
       - run: |
           until [ -e /tmp/roomy ]; do sleep 1; done
-          proof/move/lay.sh; CARD=out0 ADDR=198.51.100.1 proof/cluster.sh "$VIRTAX" 2>&1 | tail -3; curl -fsSL "$FERRY_FROM/install.sh" | sudo env FERRY_FROM="$FERRY_FROM" sh; . ~/virtax/env; vx version; ferry --version
+          proof/model/installs.sh
       - run: |
           set -o pipefail; me=${{ matrix.me }}
           case $WHAT in moves) proof/move/trials.sh $me 1 1;; elsewhere) proof/visit/elsewhere.sh $me 7 trials;; esac 2>&1 | tee /tmp/$me.tsv.said
-      - if: "!cancelled()"
+      - if: "!cancelled() && matrix.what != 'onward'"
         run: proof/model/compare.sh ${{ matrix.me }}
-      - if: "!cancelled() && matrix.what == 'elsewhere'"
+      - if: "!cancelled() && matrix.what != 'moves'"
         run: proof/model/onward.sh ${{ matrix.me }}
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: "journal-${{ env.ME }}", path: /tmp/*.tsv*, retention-days: 30, if-no-files-found: ignore }
   # The power goes in the two moments that the model named. Only some of these computers have a processor on which this can be done.
   power:
-    if: inputs.record || contains(github.event.head_commit.message, '[record]')
-    strategy: { fail-fast: false, matrix: { n: [1, 2, 3, 4] } }
+    needs: build
+    strategy: { fail-fast: false, matrix: { n: [1, 2, 3, 4, 5, 6, 7, 8] } }
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     # A job that tested nothing is red, and `counted` says whether enough was tested in all.
@@ -88,7 +99,7 @@ jobs:
       - uses: actions/checkout@v5
       - run: |
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /usr/share/swift /opt/hostedtoolcache/CodeQL /usr/local/.ghcup 2> /dev/null || true
-          mkdir -p /tmp/out; set +e; proof/model/cut.sh left home home home left home 2>&1 | tee /tmp/out/said; code=${PIPESTATUS[0]}; echo "$code" > /tmp/out/code; exit "$code"
+          mkdir -p /tmp/out; set +e; gh run download ${{ github.run_id }} -n ferry -D /tmp/ferry && (cd /tmp/ferry && sha256sum ferry.tar.gz > SHA256SUMS); proof/model/cut.sh left left home left home left 2>&1 | tee /tmp/out/said; code=${PIPESTATUS[0]}; echo "$code" > /tmp/out/code; exit "$code"
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "cuts-${{ matrix.n }}", path: /tmp/out, retention-days: 30, if-no-files-found: ignore }
@@ -101,4 +112,4 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4
         with: { pattern: cuts-*, path: /tmp/cuts }
-      - run: proof/model/counted.sh /tmp/cuts 4 | tee -a "$GITHUB_STEP_SUMMARY"; exit "${PIPESTATUS[0]}"
+      - run: proof/model/counted.sh /tmp/cuts 8 | tee -a "$GITHUB_STEP_SUMMARY"; exit "${PIPESTATUS[0]}"

@@ -89,7 +89,8 @@ pub async fn visit(args: Goes) -> Result<()> {
     ensure!(!moving::is_on(machine.id.as_str())?, "{} moves: see `ferry moves`", machine.name);
     // Nobody is told of an address nobody answers at.
     drop(std::net::TcpListener::bind(args.listen).with_context(|| format!("cannot listen at {}", args.listen))?);
-    let visit = Visit {
+    let mut asks = moving::Asks::listen()?;
+    let mut visit = Visit {
         number: (moving::random()? >> 32) as u32,
         step: Step::Waits,
         name: machine.name.clone(),
@@ -115,7 +116,28 @@ pub async fn visit(args: Goes) -> Result<()> {
         began: moving::record::now(),
         measured: Measured::default(),
     };
-    visit.keep()?;
+    let kept = visit.keep().and_then(|()| {
+        moving::trial::at("visit-kept", &visit.line());
+        begin(&visit)
+    });
+    // Nobody has the link yet, so nothing of the visit stays when it did not begin, or when this command is ended here.
+    if kept.is_err() || asks.came().await {
+        let _ = moving::systemd(&["stop", &unit(visit.number)]);
+        visit.now(Step::Over, format!("{} stayed here", visit.name))?;
+        clean_up(&visit);
+        kept?;
+        bail!("this command was ended, and {} stays here", visit.name);
+    }
+    let at = args.at.map_or_else(|| format!("http://{}/", args.listen), |at| format!("{}/", at.trim_end_matches('/')));
+    eprintln!("Whoever opens this has {} itself in their browser, with everything in it, until it comes home:", visit.name);
+    println!("{at}#{}", visit.key);
+    eprintln!("`ferry visits --home {}` calls it home. Closing the tab does too", visit.name);
+    Ok(())
+}
+
+/// Starts the service of a visit, apart from this terminal. It is started again whenever it is killed, and also when the server
+/// is.
+fn begin(visit: &Visit) -> Result<()> {
     let program = std::env::current_exe()?;
     let kept: String = ["FERRY_STEPS", "FERRY_VISITS", "FERRY_TRIAL"]
         .iter()
@@ -131,12 +153,12 @@ pub async fn visit(args: Goes) -> Result<()> {
     );
     std::fs::write(unit_file(visit.number), text).context("the visit's service is not written")?;
     moving::systemd(&["daemon-reload"])?;
-    moving::systemd(&["enable", "--quiet", "--now", &unit(visit.number)])?;
-    let at = args.at.map_or_else(|| format!("http://{}/", args.listen), |at| format!("{}/", at.trim_end_matches('/')));
-    eprintln!("Whoever opens this has {} itself in their browser, with everything in it, until it comes home:", visit.name);
-    println!("{at}#{}", visit.key);
-    eprintln!("`ferry visits --home {}` calls it home. Closing the tab does too", visit.name);
-    Ok(())
+    moving::systemd(&["enable", "--quiet", "--now", &unit(visit.number)])
+}
+
+/// Whether the command that wanted this visit was killed before its service was there.
+fn never_began(visit: &Visit) -> bool {
+    visit.step == Step::Waits && !moving::is_there(&unit(visit.number))
 }
 
 /// The service of the visit `number`.
@@ -223,6 +245,9 @@ pub fn under_way() -> Result<Option<String>> {
 pub async fn visits(args: Visits) -> Result<()> {
     if let Some(by) = args.home.as_ref().or(args.give_up.as_ref()) {
         let visit = Visit::meant(by)?;
+        if never_began(&visit) {
+            begin(&visit)?;
+        }
         moving::record::write(&visit.wish(), if args.give_up.is_some() { GIVE_UP } else { b"home" })?;
         for _ in 0..1200 {
             let now = Visit::read(visit.number)?;
@@ -238,6 +263,9 @@ pub async fn visits(args: Visits) -> Result<()> {
     for visit in Visit::all()?.iter().filter(|one| one.step != Step::Over) {
         none = false;
         println!("{} ({:08x}): {}", visit.name, visit.number, visit.said);
+        if never_began(visit) {
+            println!("  it never began, and nobody can come: `ferry visits --home {}` takes it away", visit.name);
+        }
         if visit.step == Step::Away {
             println!("  {} connections go on through this server, held still for {:.2} s on its way there", visit.line().open()?, visit.measured.came);
         }

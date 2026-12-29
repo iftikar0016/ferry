@@ -25,6 +25,9 @@ pub const VISIT: [&str; 19] = [
     "else-offered", "else-last", "else-ready", "else-gone",
 ];
 
+/// A command has written down what it wants, and its service is not there yet.
+pub const KEPT: [&str; 2] = ["move-kept", "visit-kept"];
+
 /// The move has come to `step`.
 pub fn at(step: &str, line: &Line) {
     on(step, &line.device());
@@ -32,7 +35,7 @@ pub fn at(step: &str, line: &Line) {
 
 /// The same, where the line that is to be cut is another device.
 pub fn on(step: &str, device: &str) {
-    debug_assert!(OLD.contains(&step) || NEW.contains(&step) || FRONT.contains(&step) || VISIT.contains(&step));
+    debug_assert!(OLD.contains(&step) || NEW.contains(&step) || FRONT.contains(&step) || VISIT.contains(&step) || KEPT.contains(&step));
     let Some(file) = std::env::var_os("FERRY_TRIAL") else { return };
     let Ok(said) = std::fs::read_to_string(&file) else { return };
     let mut words = said.split_whitespace();

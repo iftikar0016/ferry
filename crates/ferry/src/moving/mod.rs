@@ -11,6 +11,7 @@ pub(crate) mod trial;
 pub(crate) mod wire;
 
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+use std::os::unix::process::CommandExt as _;
 use std::path::PathBuf;
 use std::process::Command;
 use std::str::FromStr;
@@ -24,6 +25,7 @@ use crate::cluster::{self, Traces};
 use crate::fronting::passage::Passage;
 use crate::{say, visiting};
 use record::{Record, Step};
+use tokio::signal::unix::{Signal, SignalKind, signal};
 use virtax::Client;
 
 /// How often each server asks whether the other is there, and after how long without an answer it is taken for lost.
@@ -180,6 +182,7 @@ pub async fn receive(args: Receive) -> Result<()> {
             .map_err(|_| anyhow!("{at} is no address: say it as 203.0.113.9 or 203.0.113.9:7600"))?,
     };
     let (new, old) = (ferry_way::fresh_key(), ferry_way::fresh_key());
+    let mut asks = Asks::listen()?;
     let record = Record {
         number: (random()? >> 32) as u32,
         old: false,
@@ -204,8 +207,7 @@ pub async fn receive(args: Receive) -> Result<()> {
         steps: Vec::new(),
         since: None,
     };
-    record.keep()?;
-    begin(&record)?;
+    kept_and_begun(&record)?;
     // Nobody is told of an invitation that nobody waits behind.
     for _ in 0..100 {
         if Record::read(record.number)?.begun {
@@ -221,7 +223,7 @@ pub async fn receive(args: Receive) -> Result<()> {
     eprintln!("On the old server, say this with the name of the machine. Whoever has it can send this server one machine:");
     println!("ferry move MACHINE '{invitation}'");
     eprintln!("This server waits. It has to be reached at UDP port {} from there", at.port());
-    follow(record.number).await
+    follow(record.number, &mut asks).await
 }
 
 pub async fn move_(args: Move) -> Result<()> {
@@ -235,6 +237,8 @@ pub async fn move_(args: Move) -> Result<()> {
     if machine.phase != virtax::Phase::Running {
         bail!("{} does not run", machine.name);
     }
+    has_come(machine.id.as_str(), &machine.name).await?;
+    let mut asks = Asks::listen()?;
     // Two at once would each take the machine for theirs. This is held until the record stands.
     let _alone = record::alone()?;
     let moves_already = |one: &Record| one.old && !matches!(one.step, Step::Over | Step::Stays) && one.machine.as_deref() == Some(machine.id.as_str());
@@ -275,9 +279,61 @@ pub async fn move_(args: Move) -> Result<()> {
         steps: Vec::new(),
         since: None,
     };
-    record.keep()?;
-    begin(&record)?;
-    follow(number).await
+    kept_and_begun(&record)?;
+    follow(number, &mut asks).await
+}
+
+/// Whether this move brings the machine here and has not noted yet that it runs.
+fn brings(one: &Record, machine: &str) -> bool {
+    !one.old && one.machine.as_deref() == Some(machine) && matches!(one.step, Step::Copies | Step::Ready | Step::Go)
+}
+
+/// Waits until it is noted that a machine runs which has just come here. Until then the program that brought it would let it
+/// go on once more when it is killed and started again: also when the machine has moved on meanwhile.
+async fn has_come(machine: &str, name: &str) -> Result<()> {
+    for _ in 0..COMING {
+        if !Record::all()?.iter().any(|one| brings(one, machine)) {
+            return Ok(());
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    bail!("{name} has only just come here, and it is not noted yet that it runs: see `ferry moves`, and say this again")
+}
+
+/// How many tenths of a second a machine that has just come is waited for.
+const COMING: u32 = 300;
+
+/// Hears what would end this command: Ctrl-C, a request to end, and a terminal that is closed. From then on none of them ends
+/// it between a record and the start of the service that carries it out. Nobody would ever end such a record, and its machine
+/// could neither move nor visit any more.
+pub(crate) struct Asks {
+    interrupt: Signal,
+    ends: [Signal; 2],
+}
+
+impl Asks {
+    pub fn listen() -> Result<Self> {
+        Ok(Self { interrupt: signal(SignalKind::interrupt())?, ends: [signal(SignalKind::terminate())?, signal(SignalKind::hangup())?] })
+    }
+
+    /// Whether any of them has come by now.
+    pub async fn came(&mut self) -> bool {
+        let any = async {
+            tokio::select! {
+                _ = self.interrupt.recv() => {}
+                () = asks_ended(&mut self.ends) => {}
+            }
+        };
+        tokio::time::timeout(Duration::from_millis(5), any).await.is_ok()
+    }
+}
+
+/// Waits for the request to end, or for the terminal to be closed.
+async fn asks_ended([asked, closed]: &mut [Signal; 2]) {
+    tokio::select! {
+        _ = asked.recv() => {}
+        _ = closed.recv() => {}
+    }
 }
 
 fn unit(number: u32) -> String {
@@ -289,10 +345,25 @@ fn unit_file(number: u32) -> PathBuf {
 }
 
 pub(crate) fn systemd(words: &[&str]) -> Result<()> {
-    let done = Command::new("systemctl").args(words).output();
+    // In a group of its own: a Ctrl-C in the terminal is for ferry, and would end this one in the middle too.
+    let done = Command::new("systemctl").args(words).process_group(0).output();
     let done = done.context("systemctl does not start, and a move needs systemd to go on when ferry is killed")?;
     ensure!(done.status.success(), "systemctl {}: {}", words.join(" "), String::from_utf8_lossy(&done.stderr).trim());
     Ok(())
+}
+
+/// Whether systemd has this service, also when it is about to start it again.
+pub(crate) fn is_there(unit: &str) -> bool {
+    let done = Command::new("systemctl").args(["show", "--value", "--property=ActiveState", unit]).process_group(0).output();
+    // Who cannot be asked is taken to have it.
+    done.map_or(true, |done| !matches!(String::from_utf8_lossy(&done.stdout).trim(), "inactive" | "failed"))
+}
+
+/// Writes the record down and starts its service. When that does not start, nothing stays of it.
+fn kept_and_begun(record: &Record) -> Result<()> {
+    record.keep()?;
+    trial::at("move-kept", &record.line());
+    begin(record).inspect_err(|_| end_service(record.number))
 }
 
 /// Starts the service that does this server's part, apart from this terminal. It is started again whenever it is killed, and
@@ -371,7 +442,7 @@ fn clean_up(record: &Record) {
 }
 
 /// Says what the service says, until the machine has moved or stays.
-async fn follow(number: u32) -> Result<()> {
+async fn follow(number: u32, asks: &mut Asks) -> Result<()> {
     let mut said = 0;
     let mut asked = false;
     loop {
@@ -391,11 +462,12 @@ async fn follow(number: u32) -> Result<()> {
         }
         tokio::select! {
             () = tokio::time::sleep(Duration::from_millis(100)) => {}
-            _ = tokio::signal::ctrl_c(), if !asked => {
+            _ = asks.interrupt.recv(), if !asked => {
                 asked = true;
                 record.wished("stay")?;
                 eprintln!("It is asked to stay where it is");
             }
+            () = asks_ended(&mut asks.ends) => bail!("only this command is ended. The rest goes on: see `ferry moves`"),
         }
     }
 }
@@ -482,6 +554,11 @@ pub async fn moves(args: Moves) -> Result<()> {
     }
     if let Some(by) = &args.end {
         let record = Record::meant(by)?;
+        if never_began(&record) {
+            end_service(record.number);
+            eprintln!("It had never begun, and nothing is left of it");
+            return Ok(());
+        }
         ensure!(matches!(record.step, Step::Runs | Step::Stays), "{by} has not moved yet");
         record.wished("end")?;
         return ends(record.number, "it is not ended yet", Record::is_over).await;
@@ -490,6 +567,9 @@ pub async fn moves(args: Moves) -> Result<()> {
     for record in Record::all()?.iter().filter(|one| !one.is_over()) {
         none = false;
         println!("{} ({:08x}): {}", record.name, record.number, record.said);
+        if never_began(record) {
+            println!("  it never began, and nothing carries it out: `ferry moves --end {:08x}` takes it away", record.number);
+        }
         if record.old && record.step == Step::Runs {
             let all = record.line().through()?;
             match all.len() {
@@ -517,6 +597,11 @@ pub async fn moves(args: Moves) -> Result<()> {
         println!("No machine moves from here or to here");
     }
     Ok(())
+}
+
+/// Whether the command that wanted this move was killed before its service was there. Nothing has happened then.
+fn never_began(record: &Record) -> bool {
+    !record.begun && !is_there(&unit(record.number))
 }
 
 /// Says what the old server is still needed for, until it is needed for nothing.
@@ -569,6 +654,31 @@ mod tests {
         }
         assert!(is_on("mch_a").unwrap() && is_on("mch_b").unwrap());
         assert!(!is_on("mch_c").unwrap() && !is_on("mch_d").unwrap());
+    }
+
+    #[test]
+    fn a_machine_moves_on_only_when_it_is_noted_that_it_runs() {
+        for (step, not_yet) in [(Step::Copies, true), (Step::Ready, true), (Step::Go, true), (Step::Runs, false), (Step::Stays, false), (Step::Over, false)] {
+            let mut one = record::sample(1, step);
+            assert!(!brings(&one, "mch_a"), "it leaves from here");
+            one.old = false;
+            assert_eq!((brings(&one, "mch_a"), brings(&one, "mch_b")), (not_yet, false), "{step:?}");
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_command_outlasts_what_would_end_it_and_hears_of_it() {
+        for ends in [libc::SIGINT, libc::SIGTERM, libc::SIGHUP] {
+            let mut asks = Asks::listen().unwrap();
+            assert!(!asks.came().await);
+            // SAFETY: a signal to this process itself, which listens.
+            unsafe { libc::raise(ends) };
+            let mut came = false;
+            for _ in 0..200 {
+                came = came || asks.came().await;
+            }
+            assert!(came, "{ends} was not heard");
+        }
     }
 
     #[test]

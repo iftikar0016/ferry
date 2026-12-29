@@ -820,8 +820,16 @@ async fn starts(visit: &mut Visit, client: &Client) -> Result<()> {
     if visit.ended != Some(End::StartsAnew) {
         return visit.now(Step::Over, format!("{} has switched itself off, and is stopped here", visit.name));
     }
-    let machine = client.machine(&MachineId::from(visit.machine.clone()));
-    if machine.get().await?.phase == Phase::Stopped {
+    let id = MachineId::from(visit.machine.clone());
+    let machine = client.machine(&id);
+    let now = machine.get().await?;
+    let held = now.phase == Phase::Paused || now.wanted == Phase::Paused;
+    if held {
+        // It was held still for its tab when the server lost its power. virtax has begun it anew since, and holds that still
+        // as well. Nobody has heard of it, and it would wait for ever.
+        stopped(client, &id).await?;
+    }
+    if held || now.phase == Phase::Stopped {
         machine.start().await?;
     }
     let why = if visit.restarted { "was away when this server was started again. It starts" } else { "started itself" };
