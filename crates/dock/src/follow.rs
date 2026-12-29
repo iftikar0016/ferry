@@ -276,6 +276,25 @@ impl Follow {
         Ok(Self { held, root: before.root.clone(), disk: disk.to_owned(), log, nameless })
     }
 
+    /// Follows `disk` from now on: what [`Follow::more`] gives is everything that is written after this was called.
+    ///
+    /// # Errors
+    ///
+    /// When virtax keeps its disks in a way ferry does not know.
+    pub fn from_now(disk: &str) -> Result<Self> {
+        Self::from_now_within(Path::new(LAYERS), disk)
+    }
+
+    fn from_now_within(root: &Path, disk: &str) -> Result<Self> {
+        // Without a capture this is the newest layer that was written to.
+        let mut follow = Self::since_the_capture(disk, &Before::within(root, [disk])?)?;
+        if let Some(log) = &mut follow.log {
+            log.goes_to_the_last_part()?;
+        }
+        follow.more(|_| Ok(()))?;
+        Ok(follow)
+    }
+
     /// Hands everything that was written since the last call to `take`, and answers how many bytes that was. Once the
     /// machine is held still and its state is saved, nothing is left after one more call.
     ///
@@ -369,6 +388,20 @@ impl Log {
     fn ended(&self) -> Option<u64> {
         let record = fs::read(self.folder.join("frozen")).ok()?;
         (record.len() == 28 && is_whole(&record) && word(&record, 8) == self.tag).then(|| word(&record, 16))
+    }
+
+    /// Has the reading go on where the last part that holds anything begins. What came before may be gone already.
+    fn goes_to_the_last_part(&mut self) -> Result<()> {
+        let mut parts: Vec<u64> = fs::read_dir(&self.folder)?.flatten().filter_map(|entry| entry.file_name().to_str()?.parse().ok()).collect();
+        parts.sort_unstable();
+        for part in parts.into_iter().rev() {
+            let (at, mut head) = (part * self.segment + BLOCK, vec![0; BLOCK as usize]);
+            if self.read(at, &mut head)? && is_a(&head, b"VXLB") && word(&head, 8) == self.tag {
+                (self.at, self.sequence) = (at, word(&head, 16));
+                break;
+            }
+        }
+        Ok(())
     }
 
     /// Whether something that comes next in the log was there and is not any more. A worker that is short of room removes
@@ -678,6 +711,34 @@ mod tests {
         assert_eq!((read(&mut follow, &mut disk), disk[0], disk[65535]), (65536, 1, 2));
         drop((before, follow));
         assert!(held.over.load(Ordering::Acquire), "it is not looked for more once nobody follows it");
+    }
+
+    #[test]
+    fn from_now_on_only_what_comes_later_is_read() {
+        let kept = Kept::new("now");
+        kept.layer(1);
+        kept.batch(1, BLOCK, 0, &[Written::Bytes(0, &[9; 512])]);
+        kept.layer(2);
+        let mut disk = vec![0; 65536];
+        // Nothing was written to the newest layer yet.
+        let mut follow = Follow::from_now_within(&kept.0, "dsk_a").unwrap();
+        assert_eq!(read(&mut follow, &mut disk), 0);
+        kept.batch(2, BLOCK, 0, &[Written::Bytes(0, &[1; 32768])]);
+        assert_eq!((read(&mut follow, &mut disk), disk[0]), (32768, 1));
+        kept.batch(2, SEGMENT + BLOCK, 1, &[Written::Bytes(0, &[2; 32768])]);
+        let at = kept.batch(2, 2 * SEGMENT + BLOCK, 2, &[Written::Bytes(0, &[3; 512])]);
+        let at = kept.batch(2, at, 3, &[Written::Bytes(0, &[4; 512])]);
+        // The first part is gone since, and the next one is there with nothing in it.
+        fs::remove_file(kept.layer(2).join("0")).unwrap();
+        fs::write(kept.layer(2).join("3"), []).unwrap();
+        let mut follow = Follow::from_now_within(&kept.0, "dsk_a").unwrap();
+        assert_eq!(read(&mut follow, &mut disk), 0, "what was there is no news");
+        kept.batch(2, at, 4, &[Written::Bytes(1024, &[5; 512])]);
+        assert_eq!((read(&mut follow, &mut disk), disk[0], disk[1024]), (512, 1, 5));
+        kept.batch(2, 3 * SEGMENT + BLOCK, 5, &[Written::Zeros(0, 512)]);
+        kept.layer(3);
+        kept.batch(3, BLOCK, 0, &[Written::Bytes(512, &[6; 512])]);
+        assert_eq!((read(&mut follow, &mut disk), disk[0], disk[512]), (512, 0, 6));
     }
 
     #[test]

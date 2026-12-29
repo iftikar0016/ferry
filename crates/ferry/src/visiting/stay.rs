@@ -591,8 +591,13 @@ async fn home(
     mut follows: Follows,
 ) -> Result<()> {
     if calls.is_none() {
-        // The last round may be laid by half: ferry was killed, or the disk was full.
-        shadow.mend()?;
+        // The last round may be laid by half: ferry was killed, or the disk was full. And in that round the machine may have
+        // switched itself off, and nobody has noted it since.
+        let ended = shadow.mend()?;
+        if visit.ended.is_none() && ended.is_some() {
+            visit.ended = ended;
+            visit.keep()?;
+        }
     }
     if visit.ended.is_none() {
         comes_home(visit, client, shadow, card, calls, &mut follows).await?;
@@ -666,7 +671,7 @@ async fn comes_home(
         eprintln!("ferry: virtax's connections are not noted: {error:#}");
         Known::default()
     });
-    let (dock, held) = taken(visit, client, dock).await?;
+    let (dock, held) = taken(visit, client, dock, follows).await?;
     // Its port is a new one, and what comes for it goes on to the tab until it is here.
     let port = held.ports.iter().find(|(name, _)| *name == visit.card).context("virtax gives the machine no port here")?.1.clone();
     let line = visit.line();
@@ -707,7 +712,10 @@ async fn comes_home(
                 return visit.keep();
             }
             Err(error) => {
-                shadow.mend()?;
+                if let Some(end) = shadow.mend()? {
+                    visit.ended = Some(end);
+                    return visit.keep();
+                }
                 visit.say(format!("{} goes on from the last whole round its tab told: {error:#}", visit.name));
             }
         }
@@ -793,7 +801,7 @@ fn reminds(known: Known) {
 async fn ended(visit: &mut Visit, client: &Client, shadow: &Shadow, follows: &mut Follows, tab: Option<&Arc<Tab>>) -> Result<()> {
     let id = MachineId::from(visit.machine.clone());
     let dock = opens(visit, client, follows).await?;
-    let (dock, held) = taken(visit, client, dock).await?;
+    let (dock, held) = taken(visit, client, dock, follows).await?;
     let mut place = place(&held, visit).await?;
     tokio::task::block_in_place(|| place.fill(shadow, visit.disturbed))?;
     trial::at("home-filled", &visit.line());
@@ -872,29 +880,54 @@ async fn opens(visit: &mut Visit, client: &Client, follows: &mut Follows) -> Res
     let machine = client.machine(&id);
     // Waited for while the old one is still there: another ferry may be at work here.
     let dock = Dock::open().await?;
-    // Its log says so as long as its monitor is there.
-    let runs = machine.get().await?.phase == Phase::Running;
-    if runs {
+    if follows.is_empty() && !visit.disturbed {
+        // The ferry that read its disks' logs along was killed. From here on this one does.
+        let from_now = |block: &virtax::Block| Ok((block.name.clone(), Follow::from_now(block.disk.as_str())?));
+        match machine.get().await?.shape.blocks().map(from_now).collect::<Result<Follows>>() {
+            Ok(from_now) => *follows = from_now,
+            // Then nobody can say that nothing was written, and all of its disks are compared.
+            Err(error) => {
+                eprintln!("ferry: the logs of its disks are not read: {error:#}");
+                visit.disturbed = true;
+                visit.keep()?;
+            }
+        }
+    }
+    if machine.get().await?.phase == Phase::Running {
+        // Noted first: whoever comes after a ferry that is killed here finds it held still.
+        visit.disturbed = true;
+        visit.keep()?;
         let _ = machine.pause().wait().await;
     }
-    let mut wrote = false;
-    let read = follow(follows, |_, _| Ok(wrote = true));
-    if runs || wrote || read.is_err() {
+    if !visit.disturbed && wrote(follows) {
         visit.disturbed = true;
         visit.keep()?;
     }
-    follows.clear();
     trial::at("home-looked", &visit.line());
     Ok(dock)
 }
 
+/// Whether anything was written to the old one's disks since this was asked last, or may have been.
+fn wrote(follows: &mut Follows) -> bool {
+    let mut wrote = false;
+    follow(follows, |_, _| Ok(wrote = true)).is_err() || wrote
+}
+
 /// Has virtax let go of the old one and start the machine into ferry's hands.
-async fn taken(visit: &Visit, client: &Client, mut dock: Dock) -> Result<(Dock, Held)> {
+async fn taken(visit: &mut Visit, client: &Client, mut dock: Dock, follows: &mut Follows) -> Result<(Dock, Held)> {
     let id = MachineId::from(visit.machine.clone());
     let machine = client.machine(&id);
     let here = cluster::worker_here(client).await?.name.to_string();
+    // Until it is stopped somebody may let it go on once more. That is taken for granted first: a ferry that comes after one that
+    // is killed here could not tell any more.
+    let before = std::mem::replace(&mut visit.disturbed, true);
+    visit.keep()?;
     stopped(client, &id).await?;
     trial::at("home-let-go", &visit.line());
+    visit.disturbed = before || wrote(follows);
+    visit.keep()?;
+    // What comes to its disks from here on is ferry's.
+    follows.clear();
     say::step("the old one is stopped");
     trial::at("home-stopped", &visit.line());
     machine.start().await?;

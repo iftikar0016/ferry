@@ -280,8 +280,13 @@ impl Tab {
         if number == 1 {
             shadow.settles()?;
         }
-        shadow.round(changes)?;
-        if matches!(how, Some(2 | 3)) {
+        let ended = match how {
+            Some(2) => Some(End::SwitchedOff),
+            Some(3) => Some(End::StartsAnew),
+            _ => None,
+        };
+        shadow.round(changes, ended)?;
+        if ended.is_some() {
             crate::moving::trial::on("visit-ended", "");
         }
         // For whoever looks for why the machine stood still.
@@ -322,10 +327,9 @@ impl Tab {
             frames = rest;
         }
         self.say(b'k', &[&number.to_le_bytes()]);
-        Ok(match how {
-            Some(1) => Some(Heard::Last(End::GoesHome)),
-            Some(2) => Some(Heard::Last(End::SwitchedOff)),
-            Some(3) => Some(Heard::Last(End::StartsAnew)),
+        Ok(match (how, ended) {
+            (_, Some(end)) => Some(Heard::Last(end)),
+            (Some(1), _) => Some(Heard::Last(End::GoesHome)),
             _ if number == 1 => Some(Heard::Runs),
             _ => None,
         })

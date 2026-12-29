@@ -363,7 +363,16 @@ async fn receive(
                 disk.into_inner().map_err(|_| anyhow!("a thread that wrote the disk died"))?.close().await?;
             }
             let closed = Instant::now();
-            dock.settle(&held, state::without(&state, &empty)?, assets.as_ref()).await.map(|()| closed)
+            // The old server gives the machine up once it hears that all of it is here. What came while it ran was written out
+            // then, and this is the little that is left: a power cut may not take it any more. Virtax takes the machine meanwhile.
+            let safe = tokio::task::spawn_blocking(move || {
+                written_out();
+                closed.elapsed()
+            });
+            dock.settle(&held, state::without(&state, &empty)?, assets.as_ref()).await?;
+            let settled = closed.elapsed();
+            say::step(&format!("virtax has it after {:.3} s, and its disks are safe after {:.3} s", settled.as_secs_f64(), safe.await?.as_secs_f64()));
+            Ok::<_, anyhow::Error>(closed)
         };
         // The old server holds the machine still meanwhile, and gives up when it hears nothing.
         tokio::pin!(settling);

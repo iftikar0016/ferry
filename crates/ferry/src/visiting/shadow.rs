@@ -17,6 +17,7 @@ use std::sync::OnceLock;
 use anyhow::{Context as _, Result, bail, ensure};
 
 use super::log::{self, Log};
+use super::tab::End;
 
 pub const PAGE: usize = 4096;
 /// How much of a disk is asked for and given at once.
@@ -31,6 +32,10 @@ struct Layer {
     is: File,
     size: u64,
 }
+
+/// What the last round is called, by how the machine ended in it: that is known from the same moment on as the round itself.
+/// After one in which it switched itself off, none comes any more.
+const ROUNDS: [(&str, Option<End>); 3] = [("round.off", Some(End::SwitchedOff)), ("round.anew", Some(End::StartsAnew)), ("round", None)];
 
 /// The machine's memory, disks and state.
 pub struct Shadow {
@@ -270,8 +275,8 @@ impl Shadow {
     }
 
     /// Takes one whole round. When this returns, the shadow is what the machine was at its end, whatever happens next, and what
-    /// it wrote to its disks outlasts the server's power.
-    pub fn round(&self, changes: &[u8]) -> Result<()> {
+    /// it wrote to its disks outlasts the server's power. `ended` says how the machine switched itself off in this round, if it did.
+    pub fn round(&self, changes: &[u8], ended: Option<End>) -> Result<()> {
         // Read through before any of it counts.
         self.each(changes, false)?;
         let written = disks_in(changes)?;
@@ -281,17 +286,22 @@ impl Shadow {
             log.keeps(written, || self.disks.iter().map(|layer| Ok(layer.holds.try_clone()?)).collect())?;
         }
         std::fs::write(self.folder.join("round.making"), changes)?;
-        std::fs::rename(self.folder.join("round.making"), self.folder.join("round"))?;
+        let name = ROUNDS.iter().find(|(_, how)| *how == ended).map_or("round", |(name, _)| *name);
+        std::fs::rename(self.folder.join("round.making"), self.folder.join(name))?;
         self.each(changes, true)
     }
 
-    /// Lays the last whole round once more: ferry may have been killed while it did.
-    pub fn mend(&self) -> Result<()> {
-        match std::fs::read(self.folder.join("round")) {
-            Ok(changes) => self.each(&changes, true),
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
-            Err(error) => Err(error.into()),
+    /// Lays the last whole round once more: ferry may have been killed while it did. Answers how the machine switched itself off
+    /// in it, if it did.
+    pub fn mend(&self) -> Result<Option<End>> {
+        for (name, ended) in ROUNDS {
+            match std::fs::read(self.folder.join(name)) {
+                Ok(changes) => return self.each(&changes, true).map(|()| ended),
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                Err(error) => return Err(error.into()),
+            }
         }
+        Ok(None)
     }
 
     fn each(&self, changes: &[u8], lays: bool) -> Result<()> {
@@ -409,7 +419,7 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let shadow = shadow(folder.path());
         shadow.write(0, 17 * PAGE as u64 + 512, &[1; 1024]).unwrap();
-        shadow.round(&round(&[], &[(0, 18, 2)], &[0; 20])).unwrap();
+        shadow.round(&round(&[], &[(0, 18, 2)], &[0; 20]), None).unwrap();
         let piece = shadow.piece(0, 1).unwrap();
         assert_eq!((piece[0], piece[PAGE + 511], piece[PAGE + 512], piece[PAGE + 1535], piece[PAGE + 1536]), (101, 101, 1, 1, 101));
         assert_eq!((piece[2 * PAGE], piece[3 * PAGE]), (2, 101));
@@ -429,9 +439,9 @@ mod tests {
         assert!(!Shadow::has_settled(&folder.path().join("slow")));
         shadow.settles().unwrap();
         assert!(Shadow::has_settled(&folder.path().join("slow")));
-        shadow.round(&round(&[(1, 0, &[9; 8])], &[(0, 3, 1), (0, 4, 1)], &[0; 20])).unwrap();
-        shadow.round(&round(&[(1, 0, &[8; 8])], &[], &[0; 20])).unwrap();
-        shadow.round(&round(&[], &[(0, 4, 2), (0, 39, 2)], &[0; 20])).unwrap();
+        shadow.round(&round(&[(1, 0, &[9; 8])], &[(0, 3, 1), (0, 4, 1)], &[0; 20]), None).unwrap();
+        shadow.round(&round(&[(1, 0, &[8; 8])], &[], &[0; 20]), None).unwrap();
+        shadow.round(&round(&[], &[(0, 4, 2), (0, 39, 2)], &[0; 20]), None).unwrap();
         // The copy itself had only some of that on the disk, and the server's memory is gone.
         shadow.write(0, 3 * PAGE as u64, &vec![100; PAGE]).unwrap();
         shadow.write(0, 39 * PAGE as u64, &vec![102; PAGE]).unwrap();
@@ -459,13 +469,13 @@ mod tests {
     fn a_round_that_is_not_whole_changes_nothing() {
         let folder = tempfile::tempdir().unwrap();
         let shadow = shadow(folder.path());
-        shadow.round(&round(&[(3, 1, &[5; 16])], &[(0, 1, 6)], &[7; 5000])).unwrap();
+        shadow.round(&round(&[(3, 1, &[5; 16])], &[(0, 1, 6)], &[7; 5000]), None).unwrap();
         let whole = round(&[(3, 1, &[8; 16]), (4, 0, &[8; 8])], &[(0, 1, 9)], &[9; 5000]);
         for end in [0, 3, 30, whole.len() / 2, whole.len() - 1] {
-            assert!(shadow.round(&whole[..end]).is_err());
+            assert!(shadow.round(&whole[..end], None).is_err());
         }
         for bad in [round(&[(8, 0, &[1; 8])], &[], &[0; 20]), round(&[(0, 511, &[1; 16])], &[], &[0; 20]), round(&[], &[(1, 0, 0)], &[0; 20]), round(&[], &[(0, 40, 0)], &[0; 20])] {
-            assert!(shadow.round(&bad).is_err(), "it was laid past an end");
+            assert!(shadow.round(&bad, None).is_err(), "it was laid past an end");
         }
         assert_eq!(page(&shadow, 3)[..32], [[0; 8], [5; 8], [5; 8], [0; 8]].concat());
         assert_eq!((page(&shadow, 4)[0], shadow.piece(0, 0).unwrap()[PAGE], shadow.state().unwrap()), (0, 6, vec![7; 5000]));
@@ -475,7 +485,7 @@ mod tests {
     fn a_ferry_that_was_killed_goes_on_from_the_last_whole_round() {
         let folder = tempfile::tempdir().unwrap();
         let one = round(&[(3, 0, &[5; 8])], &[(0, 1, 6)], &[7; 5000]);
-        shadow(folder.path()).round(&one).unwrap();
+        shadow(folder.path()).round(&one, None).unwrap();
         // Killed after the next was written down and before it was laid, and once while the one after that was written.
         std::fs::write(folder.path().join("fast/round"), round(&[(3, 0, &[1; 8])], &[(0, 1, 2)], &[3; 9000])).unwrap();
         std::fs::write(folder.path().join("fast/round.making"), &one[..50]).unwrap();
@@ -487,6 +497,25 @@ mod tests {
         again.mend().unwrap();
         assert!((50..60).contains(&again.age().unwrap().as_secs()), "it is as old as its last round");
         assert_eq!((page(&again, 3)[0], again.piece(0, 0).unwrap()[PAGE], again.state().unwrap()), (1, 2, vec![3; 9000]));
+    }
+
+    #[test]
+    fn how_the_machine_ended_is_known_with_its_last_round() {
+        for ended in [End::SwitchedOff, End::StartsAnew] {
+            let folder = tempfile::tempdir().unwrap();
+            let one = shadow(folder.path());
+            assert_eq!(one.mend().unwrap(), None, "no round has come");
+            one.round(&round(&[(3, 0, &[5; 8])], &[(0, 1, 6)], &[7; 5000]), None).unwrap();
+            assert_eq!(one.mend().unwrap(), None);
+            let last = round(&[(3, 0, &[1; 8])], &[(0, 1, 2)], &[3; 9000]);
+            assert!(one.round(&last[..last.len() - 1], Some(ended)).is_err());
+            assert_eq!(one.mend().unwrap(), None, "a round that is cut says nothing");
+            one.round(&last, Some(ended)).unwrap();
+            // Killed right after that, before anybody has noted it.
+            let again = shadow(folder.path());
+            assert_eq!((again.mend().unwrap(), again.mend().unwrap()), (Some(ended), Some(ended)));
+            assert_eq!((page(&again, 3)[0], again.piece(0, 0).unwrap()[PAGE], again.state().unwrap()), (1, 2, vec![3; 9000]));
+        }
     }
 
     #[test]

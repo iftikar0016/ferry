@@ -105,10 +105,11 @@ pub async fn goes(
         steps: Vec::new(),
         since: None,
     };
-    record.keep()?;
-    trial::at("else-kept", &visit.line());
+    // The visit says it first. A move that no visit knows of, nobody would ever end, and its machine could go nowhere any more.
     visit.goes_to = Some(number);
     visit.keep()?;
+    trial::at("else-kept", &visit.line());
+    record.keep()?;
     let done = sent(visit, client, &machine, &mut record, tab, shadow, card, heard).await;
     match (done, record.step) {
         (Err(error), Moving::Copies | Moving::Holds) => {
@@ -133,6 +134,10 @@ pub async fn goes_on(visit: &mut Visit, number: u32) -> Result<()> {
     if matches!(record.step, Moving::Copies | Moving::Holds) {
         stayed(visit, &mut record, "ferry was ended here")
     } else if record.step == Moving::Stays {
+        if !record.told {
+            // Its service may not have begun yet, and nobody else tells the new server.
+            begin(&record)?;
+        }
         visit.goes_to = None;
         visit.keep()
     } else {
@@ -255,7 +260,10 @@ async fn sent(
             bail!("it has switched itself off");
         }
         Err(error) => {
-            shadow.mend()?;
+            if let Some(end) = shadow.mend()? {
+                visit.ended = Some(end);
+                bail!("it has switched itself off");
+            }
             visit.say(format!("{} goes on from the last whole round its tab told: {error:#}", visit.name));
         }
     }
