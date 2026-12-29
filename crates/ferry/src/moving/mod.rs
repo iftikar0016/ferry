@@ -308,12 +308,20 @@ const COMING: u32 = 300;
 /// could neither move nor visit any more.
 pub(crate) struct Asks {
     interrupt: Signal,
-    ends: [Signal; 2],
+    end: Signal,
+    /// Not listened to when whoever started this command wants it to outlast its terminal, as with nohup.
+    closed: Option<Signal>,
 }
 
 impl Asks {
     pub fn listen() -> Result<Self> {
-        Ok(Self { interrupt: signal(SignalKind::interrupt())?, ends: [signal(SignalKind::terminate())?, signal(SignalKind::hangup())?] })
+        // SAFETY: only asks what is done now, and the answer has room.
+        let outlasts = unsafe {
+            let mut now: libc::sigaction = std::mem::zeroed();
+            libc::sigaction(libc::SIGHUP, std::ptr::null(), &raw mut now) == 0 && now.sa_sigaction == libc::SIG_IGN
+        };
+        let closed = if outlasts { None } else { Some(signal(SignalKind::hangup())?) };
+        Ok(Self { interrupt: signal(SignalKind::interrupt())?, end: signal(SignalKind::terminate())?, closed })
     }
 
     /// Whether any of them has come by now.
@@ -321,7 +329,7 @@ impl Asks {
         let any = async {
             tokio::select! {
                 _ = self.interrupt.recv() => {}
-                () = asks_ended(&mut self.ends) => {}
+                () = is_ended(&mut self.end, &mut self.closed) => {}
             }
         };
         tokio::time::timeout(Duration::from_millis(5), any).await.is_ok()
@@ -329,10 +337,16 @@ impl Asks {
 }
 
 /// Waits for the request to end, or for the terminal to be closed.
-async fn asks_ended([asked, closed]: &mut [Signal; 2]) {
+async fn is_ended(end: &mut Signal, closed: &mut Option<Signal>) {
+    let closed = async {
+        match closed {
+            Some(closed) => closed.recv().await,
+            None => std::future::pending().await,
+        }
+    };
     tokio::select! {
-        _ = asked.recv() => {}
-        _ = closed.recv() => {}
+        _ = end.recv() => {}
+        _ = closed => {}
     }
 }
 
@@ -467,7 +481,7 @@ async fn follow(number: u32, asks: &mut Asks) -> Result<()> {
                 record.wished("stay")?;
                 eprintln!("It is asked to stay where it is");
             }
-            () = asks_ended(&mut asks.ends) => bail!("only this command is ended. The rest goes on: see `ferry moves`"),
+            () = is_ended(&mut asks.end, &mut asks.closed) => bail!("only this command is ended. The rest goes on: see `ferry moves`"),
         }
     }
 }

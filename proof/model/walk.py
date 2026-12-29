@@ -14,42 +14,37 @@ from array import array
 
 from model import World, Wrong
 
-# What the walk finds in Ferry 0.6.0, and the change to the model that ends it. None of it was seen in a trial before.
+# What the walk finds in Ferry 0.6.1, and the change to the model that ends it. None of it was ever seen in a trial. Three more were
+# in 0.6.0. They are mended, and now among the rules that are broken below.
 WEAK = {
     "shut": "a server loses its power in the moment in which virtax starts a machine for its way home. When the server is back, virtax "
     "starts the machine from its disk as it was before the visit, and it is heard until Ferry stops it. The same with an old copy "
     "that somebody woke after a move. Change: rules that are there before virtax starts anything",
-    "started": "a server loses its power right after a machine left for its tab, before the tab's first round. virtax then holds the machine "
-    "still, Ferry looks only whether it is stopped, and says that it starts. Change: start it in that case too",
     "ended": "a machine switches itself off in its tab, and Ferry is killed before it has noted that. It goes on at home as if it had not. "
     "Change: note it in the same step as the round",
     "looked": "somebody lets the old one go on in the moment between Ferry's look at it and its stop, on the way home. What it writes stays on "
     "its disk. Change: look once more when it is stopped",
-    "onward": "a machine that has just come moves on to a third server, while the program that brought it has not noted yet that it runs. "
-    "Started again, that program lets it go on here as well. Change: `ferry move` waits for that note",
     "goes": "Ferry is killed between two records when a machine goes from its tab to another cluster. One of them stays for ever, and the "
     "machine cannot move or visit any more. Change: the other order, and begin what has not begun",
-    "command": "`ferry move` or `ferry visit` is ended, as with Ctrl-C, before its service is there. Its record stays for ever, and the machine "
-    "cannot move or visit any more. Change: the command cannot be ended in between",
     "flushed": "the new server loses its power seconds after a machine came. What was laid last may not be on its disk yet. virtax itself "
     "promises no more. Change: have the disk finish before the old server hears that all is there",
 }
 KILL, POWER = dict(kill=True), dict(kill=True, power=True)
 # Every world, and which of these it can come upon.
 WORLDS = [
-    (World("move", "one move; its invitation is used once more after a move that came to nothing", uses=2, **POWER), ""),
+    (World("move", "one move; its invitation is used once more after a move that came to nothing", uses=2, cut_short=True, **POWER), ""),
     (World("woken", "one move; somebody lets the old one go on at any moment", uses=2, wakes=True, **KILL), ""),
     (World("woken-power", "the same with power cuts", wakes=True, **POWER), "shut"),
     (World("lost", "one move; one of the servers is lost for good, and somebody says so", lost=True, **POWER), ""),
     (World("disk", "one move to a server whose disk is slow to have it all", wet=True, **POWER), "flushed"),
-    (World("visit", "a visit to a tab", moves=0, visit=True, cut_short=True, **POWER), "shut started ended command"),
+    (World("visit", "a visit to a tab", moves=0, visit=True, cut_short=True, **POWER), "shut ended"),
     (World("visit-woken", "a visit; somebody lets the old one go on at any moment", moves=0, visit=True, wakes=True, **KILL), "ended looked"),
     (World("visit-slow", "a visit; Ferry is away for longer than virtax waits", moves=0, visit=True, slow=True, **KILL), "shut ended looked"),
-    (World("elsewhere", "a visit, and from the tab to another cluster", visit=True, **POWER), "shut started ended goes"),
-    (World("two-moves", "two moves of the same machine, one after the other or side by side", moves=2, **POWER), "onward"),
+    (World("elsewhere", "a visit, and from the tab to another cluster", visit=True, **POWER), "shut ended goes"),
+    (World("two-moves", "two moves of the same machine, one after the other or side by side", moves=2, **POWER), ""),
     (World("front", "one move behind a front", front=True, uses=2, **POWER), ""),
     (World("front-two", "two moves behind a front", moves=2, front=True, **KILL), ""),
-    (World("everything", "a visit and two moves, asked for at any moment", moves=2, visit=True, **KILL), "ended goes onward"),
+    (World("everything", "a visit and two moves, asked for at any moment", moves=2, visit=True, **KILL), "ended goes"),
 ]
 
 # Rules that keep the machine one and its writes there. Each is broken in the model, in the worlds that are named.
@@ -82,6 +77,10 @@ RULES = {
     # The two holes that were found by reading the code of 0.6.0 before its release.
     "a move may begin while a visit waits for its tab": "elsewhere",
     "a visit looks only at the first of several moves": "everything",
+    # The three weak spots of 0.6.0 that were seen on real servers, too.
+    "what a power cut left held still is taken for started": "visit",
+    "a machine moves on before it is noted that it runs": "two-moves",
+    "nobody takes away what never began": "visit move",
 }
 
 
@@ -170,7 +169,7 @@ def with_(world, **to):
 
 def named(name):
     if name == "visit-disk":
-        return World(name, "", moves=0, visit=True, wet=True, **POWER), "shut started ended"
+        return World(name, "", moves=0, visit=True, wet=True, **POWER), "shut ended"
     return next((world, needs) for world, needs in WORLDS if world.name == name)
 
 

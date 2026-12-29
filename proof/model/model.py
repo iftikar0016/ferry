@@ -563,8 +563,8 @@ class World:
         elif at == "laid":
             yield me, "writes: LAID", of(s, rec="laid", at="starts", dead=0)
         elif at == "starts":
-            # The code starts it when virtax says that it is stopped. After a power cut virtax may hold it instead.
-            if v.end == 2 and (c.phase == "off" or "started" in self.mends and c.phase == "held"):
+            # After a power cut virtax may hold it still, as it held it before. Then it is stopped first.
+            if v.end == 2 and (c.phase == "off" or c.phase == "held" and broken != "what a power cut left held still is taken for started"):
                 yield me, "starts it anew", of(copy(s, 0, phase="runs", way=""), shut=0)
             else:
                 yield me, "writes: over", of(s, rec="over", at="-", goes=0, shadow="", log="", end=int(v.end == 1), dist=0, spoiled=0, reads=0, told="", tab="", dead=0, shut=0)
@@ -668,13 +668,15 @@ class World:
                     continue
                 if i == 0 and s.visit.rec not in ("", "over") and broken != "a move may begin while a visit waits for its tab":
                     continue
-                if i and "onward" in self.mends and s.moves[i - 1].new not in ("runs", "over"):
+                if i and s.moves[i - 1].new not in ("runs", "over") and broken != "a machine moves on before it is noted that it runs":
                     continue
                 new = {"new": "waits", "at_new": "listens"} if not m.new else {}
                 now = move(s, j, src=i, old="copies-new", at_old="start", use=m.use + 1, heard="", **new)
                 yield "!somebody", f"ferry move, from server {i} to server {j}", now
-                if self.cut_short and "command" not in self.mends:
+                if self.cut_short:
                     yield "!kill", f"ferry move, from server {i} to server {j}, before its service is there", move(now, j, at_old="-")
+            if m.old == "copies-new" and m.at_old == "-" and not s.lost >> m.src & 1 and broken != "nobody takes away what never began":
+                yield "?somebody", "takes away a move that never began", move(s, j, old="told")
             if m.old == "runs" and m.at_old == "sends" and (not self.front or s.front.at != m.src or broken == "off without asking the front") and not s.lost >> m.src & 1:
                 yield "?somebody", "ends the forwarding", move(s, j, at_old="ends")
             if m.old == "stays" and m.at_old == "tells" and (m.new == "told" or s.lost >> j & 1):
@@ -687,6 +689,8 @@ class World:
             if m.new == "ready" and m.at_new == "listens" and s.copies[j].phase and (s.lost >> m.src & 1 or self.false_word) and not s.lost >> j & 1:
                 yield f"?new {j} (somebody says that the old server is lost for good)", "writes: GO", self.given_back(move(s, j, new="go", at_new="resume"), j)
         v = s.visit
+        if v.rec == "waits" and v.at == "-" and not s.lost & 1 and broken != "nobody takes away what never began":
+            yield "?somebody", "calls home a visit that never began", self.of(s, at="start")
         if self.visit and not s.lost & 1 and v.rec in ("", "over") and s.copies[0].phase == "runs" and v.at == "-":
             # `ferry visit` (visiting/mod.rs): no move of this machine may be under way, however many there were before.
             its = [m.old for m in s.moves if m.src == 0 and m.old]
@@ -694,7 +698,7 @@ class World:
                 its = its[:1]
             if not any(old in GOING + ("stays",) for old in its):
                 yield "!somebody", "ferry visit", self.of(s, rec="waits", at="start", end=0)
-                if self.cut_short and "command" not in self.mends:
+                if self.cut_short:
                     yield "!kill", "ferry visit, before its service is there", self.of(s, rec="waits", end=0)
         if self.wakes:
             for n, c in enumerate(s.copies):
