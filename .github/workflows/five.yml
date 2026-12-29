@@ -1,0 +1,126 @@
+# Four weak spots that the model of whose a machine is found (proof/model/WEAK.md): each is forced on real servers with a ferry that has only
+# the moments to strike at, and then with this one. It begins when the branch five-test is pushed. A word in brackets in the commit's words says
+# that only these jobs are wanted: [moments] [kills] [pair] [arrived].
+name: five
+on: { push: { branches: [five-test] } }
+permissions: { contents: read, actions: read }
+env: { VIRTAX: 0.1.26, BEFORE: aeb421df2c49efc2a20a4f8c282deb3003a2fd7a, FERRY_FROM: "file:///tmp/ferry", GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+jobs:
+  build:
+    uses: ./.github/workflows/check.yml
+  # The ferry without the changes. Everything else in the package is the same.
+  before:
+    needs: build
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 0 }
+      - run: git checkout -q "$BEFORE" && sudo apt-get install -y -qq musl-tools > /dev/null && rustup target add x86_64-unknown-linux-musl
+      - uses: actions/cache/restore@v4
+        with: { path: "~/.cargo/registry\ntarget", key: "check-${{ github.sha }}", restore-keys: check- }
+      - run: |
+          cargo build --release --target x86_64-unknown-linux-musl --bin ferry; mkdir whole; gh run download "$GITHUB_RUN_ID" -n ferry -D /tmp/ferry; tar xzf /tmp/ferry/ferry.tar.gz -C whole
+          sha256sum whole/bin/ferry target/x86_64-unknown-linux-musl/release/ferry; install -m 755 target/x86_64-unknown-linux-musl/release/ferry whole/bin/; tar czf ferry.tar.gz -C whole bin lib
+      - uses: actions/upload-artifact@v4
+        with: { name: ferry-before, path: ferry.tar.gz, retention-days: 3, compression-level: 0 }
+  # One machine goes through all moments, first with the ferry from before.
+  moments:
+    needs: before
+    if: "!contains(github.event.head_commit.message, '[') || contains(github.event.head_commit.message, '[moments]')"
+    strategy: { fail-fast: false, matrix: { n: [1, 2] } }
+    runs-on: ubuntu-26.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+      - run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /usr/share/swift /opt/hostedtoolcache/CodeQL /usr/local/.ghcup /opt/microsoft /opt/google/{cloud,earth}* 2> /dev/null || true
+      - run: proof/model/installs.sh; gh run download "$GITHUB_RUN_ID" -n ferry-before -D /tmp/ferry-before; (cd /tmp/ferry-before && sha256sum ferry.tar.gz > SHA256SUMS)
+      - run: . ~/virtax/env; sudo env FERRY_FROM=file:///tmp/ferry-before sh install.sh; proof/model/moments.sh old 1
+      - if: "!cancelled()"
+        run: . ~/virtax/env; sudo env FERRY_FROM=file:///tmp/ferry sh install.sh; proof/model/moments.sh mended 5
+  # The kill trials that go through what was changed, compared with the model.
+  kills:
+    needs: build
+    if: "!contains(github.event.head_commit.message, '[') || contains(github.event.head_commit.message, '[kills]')"
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /usr/share/swift /opt/hostedtoolcache/CodeQL /usr/local/.ghcup /opt/microsoft /opt/google/{cloud,earth}* 2> /dev/null || true
+      - run: proof/model/installs.sh
+      - run: set -o pipefail; . ~/virtax/env; export OUT=/tmp/out; mkdir -p $OUT; proof/visit/trials.sh 1 1 none "visit-stays kill" "home-stopped kill" "home-held kill" "home-filled kill" "home-last run pkill -9 chrome" "home-settled kill" resumed resumed-killed off anew "off home-laid kill" "anew home-filled kill" 2>&1 | tee /tmp/visits.tsv.said
+      - if: "!cancelled()"
+        run: proof/model/record.sh > /tmp/visits.tsv; python3 proof/model/fit.py /tmp/visits.tsv
+  # Two computers each, joined as in move-pair.yml. In `load` and `talk` the two builds take turns: how long the machine is held still.
+  pair:
+    needs: before
+    if: "!contains(github.event.head_commit.message, '[') || contains(github.event.head_commit.message, '[pair]')"
+    strategy: { fail-fast: false, matrix: { what: [load1, load2, talk1, elsewhere], me: [old, new] } }
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    env: { WHAT: "${{ matrix.what }}", ME: "${{ matrix.me }}-${{ matrix.what }}", OTHER: "${{ matrix.me == 'old' && 'new' || 'old' }}-${{ matrix.what }}" }
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          (sudo rm -rf /usr/local/lib/android /usr/share/dotnet /usr/share/swift /opt/hostedtoolcache/CodeQL /usr/local/.ghcup /opt/microsoft /opt/google/{cloud,earth}*; touch /tmp/roomy) > /dev/null 2>&1 &
+          sudo apt-get install -y -qq wireguard-tools > /dev/null 2>&1; (umask 077; sudo sh -c 'wg genkey > /etc/wireguard/key'); echo "MORE={\"key\":\"$(sudo cat /etc/wireguard/key | wg pubkey)\"}" >> "$GITHUB_ENV"; grep -m1 'model name' /proc/cpuinfo
+      - run: |
+          (c=0; python3 -u proof/move/meet.py "$ME" "$OTHER" 41641 > /tmp/meet.log 2>&1 || c=$?; echo "ended with $c" >> /tmp/meet.log) &
+          (READY=/tmp/ready2 FOUND=/tmp/path2.json python3 -u proof/move/meet.py "${ME}b" "${OTHER}b" 41642 > /tmp/meet2.log 2>&1 || c=$?; echo "ended with ${c:-0}" >> /tmp/meet2.log) &
+          for i in $(seq 60); do [ -e /tmp/ready ] && [ -e /tmp/ready2 ] && break; sleep 1; done
+      - uses: actions/upload-artifact@v4
+        with: { name: "meet-${{ env.ME }}", path: "/tmp/${{ env.ME }}.json", retention-days: 1 }
+      - uses: actions/upload-artifact@v4
+        with: { name: "meet-${{ env.ME }}b", path: "/tmp/${{ env.ME }}b.json", retention-days: 1 }
+      - run: |
+          for i in $(seq 1000); do grep -q 'ended with' /tmp/meet.log && grep -q 'ended with' /tmp/meet2.log && break; sleep 1; done; cat /tmp/meet.log /tmp/meet2.log
+          grep -qx 'a path both ways' /tmp/meet.log && grep -qx 'a path both ways' /tmp/meet2.log || { echo "NO PATH between these two: nothing is tested here"; exit 1; }
+          [ "${ME%%-*}" = old ] && me=1 it=2 || { me=2; it=1; }; key=$(jq -r .more.key /tmp/path.json); to() { jq -r '.to|join(":")' "$1"; }
+          sudo ip link add wg0 type wireguard; sudo wg set wg0 listen-port 41641 private-key /etc/wireguard/key peer "$key" allowed-ips 0.0.0.0/0 endpoint "$(to /tmp/path.json)" persistent-keepalive 5
+          sudo ip link add keep type wireguard; sudo wg set keep listen-port 41642 private-key /etc/wireguard/key peer "$key" allowed-ips 10.98.0.0/24 endpoint "$(to /tmp/path2.json)" persistent-keepalive 5; sudo ip link set keep up
+          sudo ip addr add 10.99.0.$me/24 dev wg0; sudo ip link set dev wg0 mtu 1420 up; through=; for i in $(seq 40); do ping -c1 -W1 10.99.0.$it > /dev/null && { through=1; break; }; done; [ -n "$through" ] || { echo "NO PATH between these two: nothing is tested here"; exit 1; }
+      - run: |
+          until [ -e /tmp/roomy ]; do sleep 1; done
+          proof/model/installs.sh
+      - run: |
+          set -o pipefail; . ~/virtax/env; me=${{ matrix.me }}; gh run download "$GITHUB_RUN_ID" -n ferry-before -D /tmp/ferry-before
+          for n in 0 1; do from=/tmp/ferry; [ $n = 1 ] || from=/tmp/ferry-before; mkdir -p /tmp/of-$n; tar xzf $from/ferry.tar.gz -C /tmp/of-$n; cp /tmp/of-$n/bin/ferry /tmp/ferry-$n; sha256sum /tmp/ferry-$n; done
+          case $WHAT in elsewhere) proof/visit/elsewhere.sh $me 7 trials;; *) TURNS=1 proof/move/move.sh $me ${WHAT%[0-9]} 10;; esac 2>&1 | tee /tmp/$me.tsv.said
+      - if: "!cancelled() && matrix.what == 'elsewhere'"
+        run: proof/model/compare.sh ${{ matrix.me }}
+      - if: "!cancelled() && matrix.what != 'elsewhere' && matrix.me == 'new'"
+        run: sudo journalctl -u 'ferry-move-*' --no-pager -o cat | grep -E 'disks are safe|comes from its old server|round [0-9]+ of'; for f in $(sudo ls -tr /var/lib/ferry/moves/ | grep json); do sudo jq -c '[.name, .steps]' "/var/lib/ferry/moves/$f"; done
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "said-${{ env.ME }}", path: /tmp/*.tsv*, retention-days: 30, if-no-files-found: ignore }
+  # The new server loses its power right after a machine has come. Only some of these computers have a processor on which this can be done.
+  arrived:
+    needs: before
+    if: "!contains(github.event.head_commit.message, '[') || contains(github.event.head_commit.message, '[arrived]')"
+    strategy: { fail-fast: false, matrix: { n: [1, 2, 3, 4, 5, 6, 7, 8] } }
+    runs-on: ubuntu-26.04
+    timeout-minutes: 80
+    env: { MEMORY: 6G }
+    # A job that tested nothing is red, and `counted` says whether enough was tested in all.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          grep -q GenuineIntel /proc/cpuinfo || { mkdir -p /tmp/out; echo "NOT TESTED | this computer has no processor of Intel's" | tee /tmp/out/said; exit 1; }
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /usr/share/swift /opt/hostedtoolcache/CodeQL /usr/local/.ghcup 2> /dev/null || true
+          mkdir -p /tmp/out; set +e; for f in ferry-before ferry; do gh run download ${{ github.run_id }} -n $f -D /tmp/$f && (cd /tmp/$f && sha256sum ferry.tar.gz > SHA256SUMS); done
+          (proof/model/arrived.sh old 3; old=$?; proof/model/arrived.sh mended 5; echo "$old $?" > /tmp/out/code) 2>&1 | tee /tmp/out/said; [ "$(cat /tmp/out/code)" = "0 0" ]
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "arrived-${{ matrix.n }}", path: /tmp/out, retention-days: 30, if-no-files-found: ignore }
+  # Red when a number was lost with this ferry, or when too few power cuts were made to say anything.
+  counted:
+    needs: arrived
+    if: ${{ !cancelled() && needs.arrived.result != 'skipped' }}
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { pattern: arrived-*, path: /tmp/arrived }
+      - run: |
+          cd /tmp/arrived; ls | wc -l; said() { cat ./*/said | grep -acE "^$1 \| $2 "; }; for w in old mended; do echo "- $w: numbers were lost in $(said SHOWN $w) of $(($(said SHOWN $w) + $(said 'NOT SEEN' $w))) power cuts" | tee -a "$GITHUB_STEP_SUMMARY"; done
+          [ "$(said SHOWN mended)" = 0 ] && [ "$(said 'NOT SEEN' mended)" -ge 5 ] && [ $(($(said SHOWN old) + $(said 'NOT SEEN' old))) -ge 3 ]

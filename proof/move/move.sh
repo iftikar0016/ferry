@@ -14,7 +14,8 @@ if [ "$role" = old ]; then
   net=$(vx --json network create --name moves --range 10.64.7.0/24 | id); disk=$(vx --json disk from-image $image --name moves | id); vx disk wait "$disk" > /dev/null
 fi
 for n in $(seq "$times"); do
-  name=shop$n
+  # With TURNS the two builds in /tmp/ferry-0 and /tmp/ferry-1 take turns, on both servers.
+  name=shop$n; [ -z "${TURNS:-}" ] || sudo install -m 755 "/tmp/ferry-$((n % 2))" /usr/local/bin/ferry
   if [ "$role" = old ]; then
     copy=$(vx --json disk copy "$disk" --name $name | id); vx disk wait "$copy" > /dev/null; talk=$(cat talk.py)
     if [ $kind = load ]; then
