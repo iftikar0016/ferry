@@ -1,0 +1,80 @@
+# The model of whose a machine is (proof/model): walks through all its states, and compares the kill trials of the released ferry with
+# it. The weak spots that it found are tried on real servers. It begins when the branch model-test is pushed: ten computers.
+name: model
+on:
+  push: { branches: [model-test] }
+  workflow_dispatch:
+permissions: { contents: read, actions: read }
+env: { VIRTAX: 0.1.25, FERRY_FROM: "https://github.com/iftikar0016/ferry/releases/download/v0.6.0", GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+jobs:
+  # Visits on one computer: every trial, recorded and compared. After that the walk through the model itself.
+  visits:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 110
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /usr/share/swift /opt/hostedtoolcache/CodeQL /usr/local/.ghcup /opt/microsoft /opt/google/{cloud,earth}* 2> /dev/null || true
+          grep -m1 'model name' /proc/cpuinfo; proof/move/lay.sh; CARD=out0 ADDR=198.51.100.1 proof/cluster.sh "$VIRTAX" 2>&1 | tail -3; curl -fsSL "$FERRY_FROM/install.sh" | sudo env FERRY_FROM="$FERRY_FROM" sh; . ~/virtax/env; vx version; ferry --version
+      - run: set -o pipefail; . ~/virtax/env; export OUT=/tmp/out; mkdir -p $OUT; proof/visit/trials.sh 1 1 2>&1 | tee /tmp/visits.tsv.said
+      - if: always()
+        run: proof/model/record.sh > /tmp/visits.tsv; python3 proof/model/fit.py /tmp/visits.tsv
+      - if: always()
+        run: . ~/virtax/env; proof/model/begins.sh
+      - if: always()
+        run: python3 proof/model/walk.py
+      - if: always()
+        run: python3 proof/model/walk.py rules && python3 proof/model/walk.py weak
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: visits, path: /tmp/visits.tsv*, retention-days: 30 }
+  # Two computers each, joined as in move-pair.yml.
+  pair:
+    strategy: { fail-fast: false, matrix: { what: [moves, elsewhere], me: [old, new] } }
+    runs-on: ubuntu-26.04
+    timeout-minutes: 130
+    env: { WHAT: "${{ matrix.what }}", ME: "${{ matrix.me }}-${{ matrix.what }}", OTHER: "${{ matrix.me == 'old' && 'new' || 'old' }}-${{ matrix.what }}" }
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          (sudo rm -rf /usr/local/lib/android /usr/share/dotnet /usr/share/swift /opt/hostedtoolcache/CodeQL /usr/local/.ghcup /opt/microsoft /opt/google/{cloud,earth}*; touch /tmp/roomy) > /dev/null 2>&1 &
+          sudo apt-get install -y -qq wireguard-tools > /dev/null 2>&1; (umask 077; sudo sh -c 'wg genkey > /etc/wireguard/key'); echo "MORE={\"key\":\"$(sudo cat /etc/wireguard/key | wg pubkey)\"}" >> "$GITHUB_ENV"; grep -m1 'model name' /proc/cpuinfo
+      - run: |
+          (c=0; python3 -u proof/move/meet.py "$ME" "$OTHER" 41641 > /tmp/meet.log 2>&1 || c=$?; echo "ended with $c" >> /tmp/meet.log) &
+          (READY=/tmp/ready2 FOUND=/tmp/path2.json python3 -u proof/move/meet.py "${ME}b" "${OTHER}b" 41642 > /tmp/meet2.log 2>&1 || c=$?; echo "ended with ${c:-0}" >> /tmp/meet2.log) &
+          for i in $(seq 60); do [ -e /tmp/ready ] && [ -e /tmp/ready2 ] && break; sleep 1; done
+      - uses: actions/upload-artifact@v4
+        with: { name: "meet-${{ env.ME }}", path: "/tmp/${{ env.ME }}.json", retention-days: 1 }
+      - uses: actions/upload-artifact@v4
+        with: { name: "meet-${{ env.ME }}b", path: "/tmp/${{ env.ME }}b.json", retention-days: 1 }
+      - run: |
+          for i in $(seq 1000); do grep -q 'ended with' /tmp/meet.log && grep -q 'ended with' /tmp/meet2.log && break; sleep 1; done; cat /tmp/meet.log /tmp/meet2.log
+          grep -qx 'a path both ways' /tmp/meet.log && grep -qx 'a path both ways' /tmp/meet2.log || { echo "NO PATH between these two: nothing is tested here"; exit 1; }
+          [ "${ME%%-*}" = old ] && me=1 it=2 || { me=2; it=1; }; key=$(jq -r .more.key /tmp/path.json); to() { jq -r '.to|join(":")' "$1"; }
+          sudo ip link add wg0 type wireguard; sudo wg set wg0 listen-port 41641 private-key /etc/wireguard/key peer "$key" allowed-ips 0.0.0.0/0 endpoint "$(to /tmp/path.json)" persistent-keepalive 5
+          sudo ip link add keep type wireguard; sudo wg set keep listen-port 41642 private-key /etc/wireguard/key peer "$key" allowed-ips 10.98.0.0/24 endpoint "$(to /tmp/path2.json)" persistent-keepalive 5; sudo ip link set keep up
+          sudo ip addr add 10.99.0.$me/24 dev wg0; sudo ip link set dev wg0 mtu 1420 up; through=; for i in $(seq 40); do ping -c1 -W1 10.99.0.$it > /dev/null && { through=1; break; }; done; [ -n "$through" ] || { echo "NO PATH between these two: nothing is tested here"; exit 1; }
+      - run: |
+          until [ -e /tmp/roomy ]; do sleep 1; done
+          proof/move/lay.sh; CARD=out0 ADDR=198.51.100.1 proof/cluster.sh "$VIRTAX" 2>&1 | tail -3; curl -fsSL "$FERRY_FROM/install.sh" | sudo env FERRY_FROM="$FERRY_FROM" sh; . ~/virtax/env; vx version; ferry --version
+      - run: |
+          set -o pipefail; me=${{ matrix.me }}
+          case $WHAT in moves) proof/move/trials.sh $me 1 1;; elsewhere) proof/visit/elsewhere.sh $me 7 trials;; esac 2>&1 | tee /tmp/$me.tsv.said
+      - if: "!cancelled()"
+        run: proof/model/compare.sh ${{ matrix.me }}
+      - if: "!cancelled() && matrix.what == 'elsewhere'"
+        run: proof/model/onward.sh ${{ matrix.me }}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "journal-${{ env.ME }}", path: /tmp/*.tsv*, retention-days: 30, if-no-files-found: ignore }
+  # The power goes in the two moments that the model named. Only some of these computers have a processor on which this can be done.
+  power:
+    strategy: { fail-fast: false, matrix: { n: [1, 2, 3, 4, 5] } }
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          grep -q GenuineIntel /proc/cpuinfo || { echo "NOT TESTED | $(grep -m1 'model name' /proc/cpuinfo)"; exit 0; }
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /usr/share/swift /opt/hostedtoolcache/CodeQL /usr/local/.ghcup 2> /dev/null || true
+          proof/model/cut.sh left home home home left home
