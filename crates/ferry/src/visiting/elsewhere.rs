@@ -106,6 +106,7 @@ pub async fn goes(
         since: None,
     };
     record.keep()?;
+    trial::at("else-kept", &visit.line());
     visit.goes_to = Some(number);
     visit.keep()?;
     let done = sent(visit, client, &machine, &mut record, tab, shadow, card, heard).await;
@@ -146,6 +147,7 @@ fn stayed(visit: &mut Visit, record: &mut Record, why: &str) -> Result<()> {
         visit.line().is_gone(true)?;
     }
     record.now(Moving::Stays, format!("{} did not go there: {why}", record.name))?;
+    trial::at("else-stays", &visit.line());
     begin(record)?;
     visit.goes_to = None;
     visit.keep()

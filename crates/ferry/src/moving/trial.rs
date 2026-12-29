@@ -19,10 +19,10 @@ pub const NEW: [&str; 12] =
 pub const FRONT: [&str; 4] = ["front-asked", "front-here", "front-written", "front-sends"];
 
 /// The steps of a visit, in their order.
-pub const VISIT: [&str; 19] = [
-    "visit-came", "visit-copied", "visit-sent", "visit-paused", "visit-away", "visit-runs", "visit-stays", "home-stopped", "home-held",
-    "home-filled", "home-last", "home-settled", "home-home", "home-resumed", "home-laid",
-    "else-offered", "else-last", "else-ready", "else-gone",
+pub const VISIT: [&str; 24] = [
+    "visit-came", "visit-copied", "visit-sent", "visit-paused", "visit-away", "visit-runs", "visit-stays", "visit-ended", "home-looked",
+    "home-let-go", "home-stopped", "home-held", "home-filled", "home-last", "home-settled", "home-home", "home-resumed", "home-laid",
+    "else-kept", "else-offered", "else-last", "else-ready", "else-gone", "else-stays",
 ];
 
 /// A command has written down what it wants, and its service is not there yet.

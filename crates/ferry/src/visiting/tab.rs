@@ -281,6 +281,9 @@ impl Tab {
             shadow.settles()?;
         }
         shadow.round(changes)?;
+        if matches!(how, Some(2 | 3)) {
+            crate::moving::trial::on("visit-ended", "");
+        }
         // For whoever looks for why the machine stood still.
         let (gap, laying) = (rounds.last.map_or(Duration::ZERO, |last| came - last), came.elapsed());
         if gap.max(laying) > SLOW {

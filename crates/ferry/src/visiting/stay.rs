@@ -884,6 +884,7 @@ async fn opens(visit: &mut Visit, client: &Client, follows: &mut Follows) -> Res
         visit.keep()?;
     }
     follows.clear();
+    trial::at("home-looked", &visit.line());
     Ok(dock)
 }
 
@@ -893,6 +894,7 @@ async fn taken(visit: &Visit, client: &Client, mut dock: Dock) -> Result<(Dock, 
     let machine = client.machine(&id);
     let here = cluster::worker_here(client).await?.name.to_string();
     stopped(client, &id).await?;
+    trial::at("home-let-go", &visit.line());
     say::step("the old one is stopped");
     trial::at("home-stopped", &visit.line());
     machine.start().await?;
