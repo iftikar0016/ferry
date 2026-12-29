@@ -40,4 +40,4 @@ jobs:
   move:
     needs: build
     uses: ./.github/workflows/move-part.yml
-    with: { what: "talk 1" }
+    with: { what: "talk 1", virtax: "${{ inputs.virtax || 'latest' }}" }

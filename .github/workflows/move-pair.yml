@@ -3,7 +3,7 @@
 name: move-pair
 on:
   workflow_call:
-    inputs: { what: { type: string, required: true }, pair: { type: number, required: true } }
+    inputs: { what: { type: string, required: true }, pair: { type: number, required: true }, virtax: { type: string, default: latest } }
     outputs: { lost: { value: "${{ jobs.end.outputs.lost }}" } }
 permissions: { contents: read, actions: read }
 env: { CARGO_TERM_COLOR: never }
@@ -52,7 +52,7 @@ jobs:
       - if: steps.path.outputs.lost != 'yes'
         run: |
           until [ -e /tmp/roomy ]; do sleep 1; done # a virtax worker needs more room than these computers have at first
-          proof/move/lay.sh; CARD=out0 ADDR=198.51.100.1 proof/cluster.sh latest 2>&1 | tail -3; . ~/virtax/env; echo "virtax: $(vx version 2>&1 | paste -sd" " -), $(~/virtax/virtax-install version 2>&1 | paste -sd" " -), $(vx cluster version 2>&1 | head -1)"
+          proof/move/lay.sh; CARD=out0 ADDR=198.51.100.1 proof/cluster.sh '${{ inputs.virtax }}' 2>&1 | tail -3; . ~/virtax/env; echo "virtax: $(vx version 2>&1 | paste -sd" " -), $(~/virtax/virtax-install version 2>&1 | paste -sd" " -), $(vx cluster version 2>&1 | head -1)"
           curl -fsSL https://github.com/${{ github.repository }}/releases/latest/download/install.sh | sudo sh; 
           if [ -e /tmp/new/ferry.tar.gz ]; then (cd /tmp/new && sha256sum ferry.tar.gz > SHA256SUMS && sudo env FERRY_FROM=file:///tmp/new sh "$GITHUB_WORKSPACE/install.sh"); else sudo install -m 755 /tmp/new/ferry /usr/local/bin/ferry; fi
       - if: steps.path.outputs.lost != 'yes'
