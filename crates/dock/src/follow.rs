@@ -13,8 +13,11 @@
 //! copies are made of which the capture is a part, a fast server may have filled several parts.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::ffi::CString;
 use std::fs::{self, File};
-use std::io::ErrorKind;
+use std::io::{ErrorKind, Read as _};
+use std::os::fd::{AsRawFd as _, FromRawFd as _};
+use std::os::unix::ffi::OsStrExt as _;
 use std::os::unix::fs::FileExt as _;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -118,6 +121,53 @@ pub struct Follow {
     log: Option<Log>,
     /// Layers of a name of their own that one of them may be this disk's, as long as it has none that is called after it.
     nameless: Vec<Log>,
+    /// What begins in the folders of its layers since [`Follow::watches`].
+    begun: Option<Begun>,
+}
+
+/// What begins in some folders, as the kernel tells it: also what is gone again by the time somebody asks.
+struct Begun(File);
+
+impl Begun {
+    fn within<'a>(folders: impl IntoIterator<Item = &'a Path>) -> Result<Self> {
+        // SAFETY: a plain system call, and a descriptor that nobody else has.
+        let begun = unsafe {
+            let made = libc::inotify_init1(libc::IN_CLOEXEC | libc::IN_NONBLOCK);
+            ensure!(made >= 0, "the kernel watches no folder: {}", std::io::Error::last_os_error());
+            Self(File::from_raw_fd(made))
+        };
+        for folder in folders {
+            let path = CString::new(folder.as_os_str().as_bytes())?;
+            // SAFETY: a plain system call, and the path outlives it.
+            let watched = unsafe { libc::inotify_add_watch(begun.0.as_raw_fd(), path.as_ptr(), libc::IN_CREATE | libc::IN_MOVED_TO) };
+            ensure!(watched >= 0, "the kernel does not watch {}: {}", folder.display(), std::io::Error::last_os_error());
+        }
+        Ok(begun)
+    }
+
+    /// Whether a part of a log is among it, or may be.
+    fn a_part(&mut self) -> bool {
+        const HEAD: usize = 16;
+        let mut said = [0; 4096];
+        loop {
+            let size = match self.0.read(&mut said) {
+                Ok(size) if size > 0 => size,
+                Err(error) if error.kind() == ErrorKind::Interrupted => continue,
+                Err(error) if error.kind() == ErrorKind::WouldBlock => return false,
+                _ => return true,
+            };
+            let mut from = 0;
+            while from + HEAD <= size {
+                let ends = (from + HEAD + half(&said, from + 12) as usize).min(size);
+                let name = said[from + HEAD..ends].split(|byte| *byte == 0).next().unwrap_or_default();
+                let is_a_part = std::str::from_utf8(name).is_ok_and(|name| name.parse::<u64>().is_ok());
+                if is_a_part || half(&said, from + 4) & libc::IN_Q_OVERFLOW != 0 {
+                    return true;
+                }
+                from = ends;
+            }
+        }
+    }
 }
 
 /// The layers a worker had at one moment, and what came to the logs of some disks since, kept open.
@@ -273,7 +323,7 @@ impl Follow {
                 None
             }
         };
-        Ok(Self { held, root: before.root.clone(), disk: disk.to_owned(), log, nameless })
+        Ok(Self { held, root: before.root.clone(), disk: disk.to_owned(), log, nameless, begun: None })
     }
 
     /// Follows `disk` from now on: what [`Follow::more`] gives is everything that is written after this was called.
@@ -326,6 +376,34 @@ impl Follow {
                 None => return Ok(bytes),
             }
         }
+    }
+}
+
+impl Follow {
+    /// Has [`Follow::wrote_at_last`] know of everything that is written after the next call of [`Follow::more`].
+    ///
+    /// # Errors
+    ///
+    /// When the kernel does not watch its folders.
+    pub fn watches(&mut self) -> Result<()> {
+        let from = self.log.as_ref().map_or(0, |log| log.number);
+        let named = layers(&folders(&self.root)?, &self.disk).into_iter().filter(|number| *number >= from);
+        let named: Vec<PathBuf> = named.map(|number| self.root.join(escaped(&format!("{}.{number:x}", self.disk)))).collect();
+        let nameless = self.nameless.iter().map(|log| log.folder.as_path());
+        self.begun = Some(Begun::within(named.iter().map(PathBuf::as_path).chain(nameless))?);
+        Ok(())
+    }
+
+    /// Whether anything was written since the last call of [`Follow::more`], asked when the machine is stopped. virtax has
+    /// taken its logs away from here by then. What was open can be read all the same, and a part that was begun later was told
+    /// by the kernel. What nobody can say counts as written.
+    pub fn wrote_at_last(&mut self) -> bool {
+        let Some(begun) = &mut self.begun else { return true };
+        let newer = |held: &Arc<Held>, than: u128| held.files.lock().unwrap_or_else(PoisonError::into_inner).keys().any(|(number, _)| *number > than);
+        begun.a_part()
+            || self.log.as_ref().is_some_and(|log| self.held.as_ref().is_some_and(|held| newer(held, log.number)))
+            || self.log.as_mut().is_some_and(|log| !matches!(log.next(), Ok(None)))
+            || self.nameless.iter_mut().any(|log| !matches!(log.batch(BLOCK), Ok(None)))
     }
 }
 
@@ -739,6 +817,51 @@ mod tests {
         kept.layer(3);
         kept.batch(3, BLOCK, 0, &[Written::Bytes(512, &[6; 512])]);
         assert_eq!((read(&mut follow, &mut disk), disk[0], disk[512]), (512, 0, 6));
+    }
+
+    #[test]
+    fn what_was_written_at_last_is_known_when_the_logs_are_gone() {
+        let kept = Kept::new("last");
+        // The logs of one disk, looked at, and then taken away as virtax does it: put aside, and removed there.
+        let after = |parts: u64, writes: &dyn Fn(u64)| {
+            let folder = kept.layer(1);
+            let mut at = BLOCK;
+            for sequence in 0..parts {
+                at = kept.batch(1, at, sequence, &[Written::Bytes(0, &[9; 512])]);
+            }
+            let mut follow = Follow::from_now_within(&kept.0, "dsk_a").unwrap();
+            follow.watches().unwrap();
+            assert_eq!(follow.more(|_| Ok(())).unwrap(), 0);
+            writes(at);
+            // What a stop writes down, and the layer it begins, are no writes of the machine.
+            fs::write(folder.join("frozen"), b"here").unwrap();
+            kept.layer(2);
+            for number in [1, 2] {
+                fs::rename(kept.layer(number), kept.0.join("aside")).unwrap();
+                fs::remove_dir_all(kept.0.join("aside")).unwrap();
+            }
+            follow.wrote_at_last()
+        };
+        assert!(!after(2, &|_| ()), "nothing was written");
+        assert!(!after(0, &|_| ()), "nothing was ever written to this layer");
+        assert!(after(2, &|at| _ = kept.batch(1, at, 2, &[Written::Bytes(0, &[1; 512])])), "written to the part that was open");
+        assert!(after(2, &|_| _ = kept.batch(1, SEGMENT + BLOCK, 2, &[Written::Zeros(0, 512)])), "it began the next part");
+        assert!(after(0, &|at| _ = kept.batch(1, at, 0, &[Written::Bytes(0, &[1; 512])])), "the first that was ever written");
+        kept.layer(1);
+        assert!(Follow::from_now_within(&kept.0, "dsk_a").unwrap().wrote_at_last(), "nobody watched, and so nobody can say");
+        // A disk that was never written to.
+        fs::remove_dir_all(kept.layer(1)).unwrap();
+        for writes in [false, true] {
+            let folder = kept.named("lyr_b");
+            let mut follow = Follow::from_now_within(&kept.0, "dsk_a").unwrap();
+            follow.watches().unwrap();
+            assert_eq!(follow.more(|_| Ok(())).unwrap(), 0);
+            if writes {
+                fs::write(folder.join("0"), b"something").unwrap();
+            }
+            fs::remove_dir_all(folder).unwrap();
+            assert_eq!(follow.wrote_at_last(), writes);
+        }
     }
 
     #[test]

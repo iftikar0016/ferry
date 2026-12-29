@@ -907,10 +907,15 @@ async fn opens(visit: &mut Visit, client: &Client, follows: &mut Follows) -> Res
     Ok(dock)
 }
 
-/// Whether anything was written to the old one's disks since this was asked last, or may have been.
+/// Whether anything was written to the old one's disks until now, or may have been. From now on `Follow::wrote_at_last` knows.
 fn wrote(follows: &mut Follows) -> bool {
     let mut wrote = false;
-    follow(follows, |_, _| Ok(wrote = true)).is_err() || wrote
+    let watched = follows.iter_mut().try_for_each(|(_, one)| one.watches());
+    if let Err(error) = watched.and_then(|()| follow(follows, |_, _| Ok(wrote = true))) {
+        eprintln!("ferry: what was written to the old one's disks is not known: {error:#}");
+        return true;
+    }
+    wrote
 }
 
 /// Has virtax let go of the old one and start the machine into ferry's hands.
@@ -924,7 +929,7 @@ async fn taken(visit: &mut Visit, client: &Client, mut dock: Dock, follows: &mut
     visit.keep()?;
     stopped(client, &id).await?;
     trial::at("home-let-go", &visit.line());
-    visit.disturbed = before || wrote(follows);
+    visit.disturbed = before || follows.iter_mut().any(|(_, one)| one.wrote_at_last());
     visit.keep()?;
     // What comes to its disks from here on is ferry's.
     follows.clear();
