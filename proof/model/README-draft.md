@@ -24,7 +24,7 @@ That is 19,753,979 states. The walk takes ten minutes on a laptop and half an ho
 
 - **Would it notice a fault?** We broke 27 rules in the model, one at a time, and it noticed every one (`walk.py rules`). Two of them are the holes that we had found in 0.6.0 by reading the code, before its release: a move could begin while a visit waited for its tab, and a visit looked only at the first of several moves. The model needs 17 and 32 steps to come upon them.
 - **Is the model like the real Ferry?** We recorded 106 kill trials of the released Ferry 0.6.0 with virtax 0.1.25 ([run](https://github.com/iftikar0016/ferry/actions/runs/52464541920)): 48 moves, 51 visits and 7 goings from a tab to another cluster. Ferry's journal names nearly every step. All 106 recordings are ways that the model allows, 1,449 steps in all, each step in its place ([`fit.py`](proof/model/fit.py), [recordings](proof/model/recordings)). So that this means something, we spoiled the recordings: a step left out, doubled or moved. Of 4,186 spoiled ones 3,819 were noticed. The first comparison also showed two moments that the model lacked. They are in it now. The 55 trials with a front were not recorded; they ended as the model allows.
-- **What it found in Ferry 0.6.0.** Eight weak spots that no trial had come upon. Each needs a second piece of bad luck in one short moment:
+- **What it found in Ferry 0.6.0.** Eight weak spots that no trial had come upon. All but the one with Ctrl-C need a power cut, a kill or somebody's command in one short moment:
 
 | When | What happens then | On real servers |
 |---|---|---|
@@ -39,7 +39,7 @@ That is 19,753,979 states. The walk takes ten minutes on a laptop and half an ho
 
 With one small change for each of them the model finds nothing any more. These changes are not made yet.
 
-- **That run is red** for two reasons. Its comparison used a model with three wrong names of steps; the recordings were compared again with the corrected one. And in one of the 51 visits a client waited 27.8 s, where the test allows 25: Ferry had been killed after somebody woke the old copy, and compared the whole disk on a slow computer. In none of the 106 did a connection break, and of 1,974,641 confirmed writes none was lost.
+- **That run is red** for two reasons. Its comparison used a model that called three steps by wrong names and lacked a moment at the end of a move; the recordings were compared again with the corrected one. And in one of the 51 visits a client waited 27.8 s, where the test allows 25: Ferry had been killed after somebody woke the old copy, and compared the whole disk on a slow computer. In none of the 106 did a connection break, and of 1,974,641 confirmed writes none was lost.
 - **What this does not prove.** A model is not the program. It leaves out how the bytes are copied, how long things take, the packet programs in the kernel, disks that fail, several machines at once, and `--give-up`. It takes virtax for what its source of 0.1.25 says, and takes it that virtax carries out what a killed Ferry had asked for before Ferry, started again, asks for the next thing. For the front only the ends of older trials were compared, as nobody had kept what its servers said. And if somebody says that a server is lost for good and it is not, there can be two: only a person can know that.
 
 ## For INSIDE.md, at the end of "Moving a machine"
