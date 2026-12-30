@@ -6,7 +6,7 @@ Ferry takes a running [virtax](https://virtax.dev) machine out of its cluster, w
 
 [![The shop in a tab](pictures/demo.png)](https://iftikar0016.github.io/ferry/)
 
-**Between servers, live:** at Google a busy Postgres moved ten times between Intel and AMD, and [no connection broke](MEASURED.md#google-measured).
+**Between servers, live:** at Google a busy Postgres, restarted once to make it ready, moved ten times between Intel and AMD, and [no connection broke](MEASURED.md#google-measured).
 
 | | What happens |
 |---|---|
@@ -21,7 +21,7 @@ Ferry takes a running [virtax](https://virtax.dev) machine out of its cluster, w
 You need a GitHub account and nothing else.
 
 1. **[Fork this repository](https://github.com/iftikar0016/ferry/fork).** In your fork open *Actions*, and allow workflows with the green button.
-2. **Choose *try* on the left, then *Run workflow*.** After three to fifteen minutes the page of that run shows a link. If it says that Cloudflare gave no link, start it again.
+2. **Choose *try* on the left, then *Run workflow*.** After three to fifteen minutes the page of that run shows a link. If Cloudflare gives none (5 of our last 12 tries), start it again.
 3. **Open the link and press the button.** A live Redis comes into your tab, while eight clients outside stay connected to it. *Send it home* takes it back, and so does closing the tab.
 
 The page counts the writes that were confirmed and those that are lost: that has to stay 0. [What runs there, and who can see it](GUIDE.md#try-a-visit-yourself-in-three-steps).
@@ -51,7 +51,7 @@ Clients outside notice every connection that breaks and every confirmed write th
 | Ferry, the browser or the line killed or cut at every step, or the machine switched off | 154 trials | 0 of 600 | 0 of 2,117,922 |
 | The server loses its power during a visit | 30 cuts | all, as with every power cut | 0 of 14,908 confirmed from the tab |
 
-Before a move between Intel and AMD the machine is restarted once, to make it ready. [Every test, with its run](MEASURED.md#what-was-measured). The test at Google has no public run; its logs are [here](proof/cloud/2026-12-28).
+[Every test, with its run](MEASURED.md#what-was-measured). The test at Google has no public run; its logs are [here](proof/cloud/2026-12-28).
 
 ## What is new
 
@@ -84,7 +84,7 @@ ferry land LINK --as shop-2     # goes on in a cluster, this one or another
 ferry uninstall                 # your machines stay
 ```
 
-Ferry 0.6.0 is tested with virtax 0.1.25. Use that version if you can, because Ferry relies on parts of virtax that nobody promised to keep ([how to install it](GUIDE.md#which-virtax)).
+Ferry 0.6.1 is tested with virtax 0.1.26 and, largely, 0.1.27. Use 0.1.27: Ferry relies on parts of virtax that nobody promised to keep ([how to install it](GUIDE.md#which-virtax)).
 
 **Move it to another cluster:**
 
@@ -95,9 +95,9 @@ ferry move shop '203.0.113.9:7600#5c0a91be.…'     # on the old one
 
 It is copied while it runs, and held still only for the last changes. The old server then sends on what still comes for it, and has to stay on until its old connections end.
 
-Between similar processors it moves as it is. Between Intel and AMD, or to an older processor, `ferry ready` restarts it once beforehand. Ferry asks the new server first, and copies nothing if the machine cannot go on there.
+Between similar processors it moves as it is. Between Intel and AMD, or to an older processor, `ferry ready` restarts it once beforehand. virtax itself does not promise Intel to AMD; `ferry ready` makes it possible. Ferry asks the new server first, and copies nothing if the machine cannot go on there.
 
-**There are never two of it.** The new server may not let the machine go on before the old one has written down for good that it is gone. If Ferry is killed or the line is cut, exactly one goes on. Only if a server is lost for ever in that very moment do you have to decide.
+**There are never two of it.** The new server may not let the machine go on before the old one has written down for good that it is gone. If Ferry is killed or the line is cut, exactly one goes on ([known gaps](#what-failed-and-what-we-dont-know)). Only if a server is lost for ever in that very moment do you have to decide.
 
 **Switch the old server off:** put the machine behind a front, one more small Linux server, before its clients connect.
 
@@ -130,15 +130,15 @@ The files themselves are encrypted. The key is only in the link, after the `#`, 
 
 ## What failed, and what we don't know
 
-- **The clock:** after 2 of the 65 visits of the final test the machine's clock was 0.26 and 0.37 s behind. Our test allows 0.25 s.
-- **The one-click try** needs Cloudflare, and one of the four tries in the final test got no link.
-- **Crashes in our tests:** new machines sometimes crashed in our virtual test servers. It was the memory of those servers, not Ferry and not virtax. We cannot show that for every older crash.
+- **The clock:** after 2 of 65 visits with 0.6.0 it was over 0.25 s behind, our limit. With 0.6.1: 0.10 s at worst.
+- **Five weak spots in 0.6.1:** each needs a kill, power cut or command in one short moment. Three were seen on real servers ([which](MEASURED.md#model-measured)).
+- **Crashes in our tests:** new machines sometimes crashed in our virtual test servers. It was the memory of those servers, not Ferry and not virtax. We cannot show it for all.
 - **One damaged database:** after a power cut in an earlier test, with a faulty build of ours, Postgres did not start again. It may have been the same memory, but we cannot show it.
 - **Not tested:** a real server with a real power cut, and visits in other browsers than Chrome.
 
 **We broke 37 safety rules on purpose,** one at a time, and our tests notice every one ([the list](MEASURED.md#its-safety-rules-broken-on-purpose)).
 
-**What we found in virtax:** it refuses machines that could go on, because of registers that hold nothing. Without those registers the same machine went on. It was so with virtax 0.1.21, 0.1.24 and 0.1.25 ([how we know](INSIDE.md#what-we-found-in-virtax)).
+**What we found in virtax:** it refused machines that could go on, because of registers that hold nothing. virtax [confirmed it](https://github.com/boxd-sh/virtax/issues/2963) and mended it in 0.1.27, and we checked it there ([how we know](INSIDE.md#what-we-found-in-virtax)).
 
 ## Earlier work
 

@@ -5,13 +5,14 @@
 **On this page**
 
 - [The strongest points](#the-strongest-points)
-- [What was measured](#what-was-measured): [the final test](#final-measured) · [at Google](#google-measured)
+- [What was measured](#what-was-measured): [the final test](#final-measured) · [on virtax 0.1.27](#virtax-0127) · [the final test of 0.6.0](#final-060) · [at Google](#google-measured)
   - Links: [into another cluster](#links-measured) · [in a tab](#tab-measured)
   - Moves: [moving a machine](#moving-measured) · [without a restart](#asis-measured) · [an old server that is gone](#front-measured)
   - Visits: [to a browser tab](#visit-measured) · [power cuts](#power-measured) · [more than one worker](#workers-measured)
   - Both: [programs nobody changed](#programs-measured) · [one hour of going back and forth](#hours-measured)
   - What failed: [the clock](#clock-measured) · [found at Google](#found-at-google) · [a damaged database](#damaged-database) · [crashes in our test servers](#crashes-measured)
 - [Its safety rules, broken on purpose](#its-safety-rules-broken-on-purpose)
+- [Every state of a small model](#model-measured), and the weak spots it found
 
 ## The strongest points
 
@@ -22,13 +23,50 @@
 - **A test for everyone:** open the [demo](https://iftikar0016.github.io/ferry/), look at its shop, and buy nothing. After #42 Lars the next "random" customers are Ada, Ada, Jun, Kaya, Ivo, Dana and Mina, for every visitor ([the next ones too](#the-customers), if you come to its shop later). The shop had drawn its random numbers in advance, and they came along in its memory.
 - **What was hard:** getting a running machine out of a virtax that nobody changed, our own versions of virtax's devices in the tab, and keeping connections that virtax has forgotten ([how it works](INSIDE.md#how-it-works)).
 - **We broke 37 safety rules on purpose,** and the tests notice every one ([the list](#its-safety-rules-broken-on-purpose)).
-- **We found something in virtax:** it refuses machines that could go on ([what we found](INSIDE.md#what-we-found-in-virtax)).
+- **We found something in virtax:** it refused machines that could go on, and mended it in 0.1.27 ([what we found](INSIDE.md#what-we-found-in-virtax)).
 
 ## What was measured
 
 Everything here was run, not estimated. The [proof](proof) and [tab/test](tab/test) folders have the programs. A number is linked to the public run on GitHub's computers that it comes from, or, where it was measured elsewhere, to the program that measured it. Among [all runs](https://github.com/iftikar0016/ferry/actions) are failed ones: the earlier ones are from development, and where a red one counts here, it says so. GitHub keeps the logs for 90 days.
 
-<a id="final-measured"></a>**The final test of 0.6.0, on virtax 0.1.25.** Everything was run once more on exactly its code. This counts what the logs show, not how many jobs were green.
+<a id="final-measured"></a>**The final test of 0.6.1, on virtax 0.1.26.** Everything was run once more on exactly its code. This counts what the logs show, not how many jobs were green: many jobs got no fitting computer, tested nothing, and are red for it. Those parts were run again.
+
+| What | How much | Broke or lost | Run |
+|---|---|---|---|
+| Visits, with Postgres at work: short ones, three of 10 minutes, on a slow line and on a far one | 65 | 0 of 260 connections, 0 of 2,729,879 writes | visits, [first](https://github.com/iftikar0016/ferry/actions/runs/52485142294) and [again](https://github.com/iftikar0016/ferry/actions/runs/52512333680), both red |
+| Visits on a far line in which 24 MiB were read from the disk for the first time | 9 | 0 of 36 connections, 0 of 1,039,014 writes | the same |
+| First visits of machines that had only just been made | 72 | 0 of 288 connections, 0 of 1,274,102 writes | the same |
+| Visits in which Ferry, the browser or the line was killed or cut, or the machine switched off | 51 | 0 of 188 connections, 0 of 660,082 writes | the same |
+| From the tab on to another cluster, 7 of them killed or cut | 14 | 0 of 56 connections, 0 of 353,814 writes | the same |
+| Visits and moves of nginx, Redis and OpenSSH as they come | 24 and 12 | 0 of 228 clients | the same |
+| One hour of visits, and one hour of moves | 22 and 22 | 0 of 1,032 and 0 of 1,116 clients that came and went, 0 of 544,161 and 0 of 907,348 rows | the same |
+| Moves to another cluster, three of them compared byte for byte ([how](#moving-measured)) | 21 | 0 of 608 connections, 0 of 428,517 writes | moves, [first, red](https://github.com/iftikar0016/ferry/actions/runs/52485175586), and [again](https://github.com/iftikar0016/ferry/actions/runs/52515393026) |
+| Moves without a restart, or refused and then made ready ([how](#asis-measured)) | 4 and 2 | 0 of 256 connections, 0 of 260,288 writes | the same |
+| Moves in which Ferry was killed or its line cut | 48 | 0 of 192 connections, 0 of 982,414 writes | the same |
+| Moves behind a [front](#front-measured), and its old server ended or cut off | 7 | 0 of 62 connections, 0 of 234 clients that came and went, 0 of 80,034 writes | [front](https://github.com/iftikar0016/ferry/actions/runs/52485157959) |
+| The same, with Ferry killed or a line cut on one of the three servers | 55 | 0 of 220 connections, 0 of 534,019 writes | the same |
+| Power cuts during a visit | 25 | 0 of 10,706 rows | [power, red](https://github.com/iftikar0016/ferry/actions/runs/52485149441) |
+| Commands in a tab and on the server | 138 | all the same | [commands](https://github.com/iftikar0016/ferry/actions/runs/52538399019) |
+
+- **The clock** was right in all 65 visits: at worst 0.10 s behind, where the test allows 0.25 s.
+- **Also right:** [the rules broken on purpose](https://github.com/iftikar0016/ferry/actions/runs/52485169518); landings that began early, on [0.1.26](https://github.com/iftikar0016/ferry/actions/runs/52542366745) and [0.1.25](https://github.com/iftikar0016/ferry/actions/runs/52543796878); [the whole way](https://github.com/iftikar0016/ferry/actions/runs/52545215165); the demo in [four browsers](https://github.com/iftikar0016/ferry/actions/runs/52548680799).
+- **The iPhone:** in that run Safari did not start there. In [the next](https://github.com/iftikar0016/ferry/actions/runs/52567227343) one of two visits lost Safari's session after a reload; we could not find out why. The same step then went well [three](https://github.com/iftikar0016/ferry/actions/runs/52577708309) [times](https://github.com/iftikar0016/ferry/actions/runs/52579212059) [over](https://github.com/iftikar0016/ferry/actions/runs/52580410492).
+- **The one-click try** went well with a visitor who [sends the server home](https://github.com/iftikar0016/ferry/actions/runs/52568773274) and one who [closes the tab](https://github.com/iftikar0016/ferry/actions/runs/52561969834). With no visitor at all it was not tested with 0.6.1: Cloudflare gave no link in three tries.
+- **Bad lines** went as with 0.6.0 ([run](https://github.com/iftikar0016/ferry/actions/runs/52550062979), green whatever comes out, as it only measures).
+
+<a id="virtax-0127"></a>**Ferry 0.6.1 on virtax 0.1.27.** It came out after that test, on 30 December. This part was run on it, and all of it was right:
+
+| What | How much | Run |
+|---|---|---|
+| Visits, 35 of them with something killed or cut | 132, and some from the tab on to another cluster | [visits](https://github.com/iftikar0016/ferry/actions/runs/52660163933) |
+| `ferry move` between Intel and AMD | 4: refused as they were, moved after `ferry ready` | [moves](https://github.com/iftikar0016/ferry/actions/runs/52663243997) |
+| Moves in which Ferry was killed or its line cut | 24 | the same |
+| Install from the GUIDE, use, and remove, as a stranger does | every step | [stranger](https://github.com/iftikar0016/ferry/actions/runs/52671587516) |
+| The small daily test | all of it | [daily](https://github.com/iftikar0016/ferry/actions/runs/52671587669) |
+
+No connection broke, and of more than 3 million confirmed writes none was lost. Not tried: a cluster that was upgraded from 0.1.26 to 0.1.27, and a move between the two.
+
+<a id="final-060"></a>**The final test of 0.6.0, on virtax 0.1.25.** Everything was run once more on exactly its code. This counts what the logs show, not how many jobs were green.
 
 | What | How much | Broke or lost | Run |
 |---|---|---|---|
@@ -122,7 +160,7 @@ Those browsers ran on GitHub's computers, close to the host. The first iPhone vi
 | no loss, but one open connection after another goes dead, every 8 s | 2 of 4 | 6 of 6 | 5 s | 9 to 32 s |
 | the same, every 3 s | 0 of 6 | 3 of 6 | 5 to 54 s | 72 to 108 s |
 
-To a host that takes every lost packet for a full line (CUBIC), all of it takes much longer: at 10 % loss 34 to 39 s for the shell ([run](https://github.com/iftikar0016/ferry/actions/runs/51915279988)). With half of all pings lost, a machine often does not come; the page then says so.
+To a host that takes every lost packet for a full line (CUBIC), all of it takes much longer: at 10 % loss 34 to 39 s for the shell ([run](https://github.com/iftikar0016/ferry/actions/runs/51915279988)). From 30 % loss on, the shop never opened there. In nine runs of 19 visits for each line, with 120 to 300 s of patience, the shop came in 19 of 19 at 10 % loss, after 63 to 118 s; at 30 % and 80 ms only a shell came, in 5 of 19, after 84 to 194 s; at 30 % and 600 ms, and at 50 %, nothing did ([the last of them](https://github.com/iftikar0016/ferry/actions/runs/52550062979)). The page then says so. The table above was not repeated for 0.6.1, as the page did not change.
 
 **When the network goes away altogether.** The demo's page fetches only what its machine touches, so without a network it stands still at the first piece it lacks: in five tries that was after 1 to 99 s (on a computer of ours, no public run). Opened by its whole link, `https://iftikar0016.github.io/ferry/#shop.fOV…`, the page also fetches the rest, all 152 MiB, while the machine runs. Once all of it is here nothing more is fetched. So it was for the film: the tab had been in use for almost 4 minutes when that computer's network was switched off, and the shop sold on for the 172 s that were recorded, 81 orders, with 4.3 s at the most between two of them. That was recorded on a computer of ours; the film is the evidence.
 
@@ -382,5 +420,52 @@ A test that never fails proves little. So we broke 37 rules that keep a machine 
 | [A connection that came to the old server itself counts as needing it, also when it says nothing.](proof/rules/silent-connections-count.patch) | only what says something counts | three computers ([red run](https://github.com/iftikar0016/ferry/actions/runs/52301697623)) |
 | [The new server is told which connections came by the front.](proof/rules/who-came-by-the-front-is-told.patch) | it is told of none | three computers ([red run](https://github.com/iftikar0016/ferry/actions/runs/52303589605)) |
 | [Nothing that the machine at its old place says goes to the front once it runs elsewhere.](proof/rules/the-old-one-is-not-heard-at-the-front.patch) | it goes there: both programs that stop it let it pass | three computers ([red run](https://github.com/iftikar0016/ferry/actions/runs/52309216157)) |
+
+<a id="model-measured"></a>
+## Every state of a small model
+
+Kill trials try one thing at a time. So we also wrote down as a small model who may let a machine go on ([`proof/model`](proof/model)): the old server, the new one, a front and a browser tab, with the steps that Ferry's code has. A program then goes through every state that this model can reach. Words between the servers get lost, come late or come twice. Each program can be killed, and in the worlds with power cuts each server can lose its power, at any moment and as often as it likes. In every state two rules have to hold: the world never hears two of a machine, and a machine never goes on without a write that was confirmed. The walk also looks for states in which the machine goes on nowhere, or in which something is left for ever.
+
+| What can happen, with the code of Ferry 0.6.1 | States | Nothing wrong is found |
+|---|---|---|
+| One move, with kills and power cuts; its invitation is used twice | 4,624 | yes |
+| One move, while somebody wakes the old copy at any moment | 3,658 | yes |
+| One move, and one server is lost for good | 2,937 | yes |
+| One or two moves behind a front | 4,027,108 | yes |
+| Two moves of one machine, with kills and power cuts | 579,720 | yes |
+| A visit to a tab, and from there to another cluster, with kills and power cuts | 151,891 | but for three weak spots |
+| A visit and two moves, asked for at any moment, with kills | 14,563,067 | but for two weak spots |
+| Five small worlds for rare pairs of events, such as a woken old copy and a power cut | 6,634 | but for four weak spots |
+
+That is 19,339,639 states. The weak spots are the five below that are not mended. The walk, the broken rules and the shortest way to each weak spot took 52 minutes on one of GitHub's computers ([run](https://github.com/iftikar0016/ferry/actions/runs/52485166894)): `python3 proof/model/walk.py`.
+
+- **Would it notice a fault?** We broke 30 rules in the model, one at a time, and it noticed every one (`walk.py rules`). Three of them are the weak spots that 0.6.1 mends, put back in. Two more are the holes that we had found in 0.6.0 by reading the code, before its release: a move could begin while a visit waited for its tab, and a visit looked only at the first of several moves. The model needs 17 and 32 steps to come upon them.
+- **Is the model like the real Ferry?** We recorded 106 kill trials of Ferry 0.6.1 with virtax 0.1.26 ([run](https://github.com/iftikar0016/ferry/actions/runs/52524281313)): 48 moves, 51 visits and 7 goings from a tab to another cluster. Ferry's journal names nearly every step. All 106 recordings are ways that the model allows, 1,437 steps in all, each step in its place ([`fit.py`](proof/model/fit.py), [recordings](proof/model/recordings)). So that this means something, we spoiled the recordings: a step left out, doubled or moved. Of 4,150 spoiled ones 3,784 were noticed. In these trials no connection broke, and of 1,922,349 confirmed writes none was lost. Before that we had recorded the same 106 trials of 0.6.0 with virtax 0.1.25. They fit too, and that first comparison showed two moments that the model lacked. They are in it now. The 55 trials with a front were not recorded; they ended as the model allows.
+- **What it found in Ferry 0.6.0.** Eight weak spots that no trial had come upon. All but the one with Ctrl-C need a power cut, a kill or somebody's command in one short moment. We saw six of them on real servers. The first three are mended in 0.6.1:
+
+| When | What happened in 0.6.0 | With 0.6.1 |
+|---|---|---|
+| The server loses its power right after a machine left for its tab, before the tab's first round | The machine stayed held still, though Ferry said that it starts, 2 of 2 times ([run](https://github.com/iftikar0016/ferry/actions/runs/52464541920)). Nothing was lost, but somebody had to say `vx machine resume` | 20 power cuts at that moment, and it went on by itself after each ([16](https://github.com/iftikar0016/ferry/actions/runs/52480447918), [4](https://github.com/iftikar0016/ferry/actions/runs/52485166894)) |
+| A machine that has just come moves on to a third server before Ferry has noted that it runs, and Ferry is killed | The copy it left woke up again, 1 of 1 ([same run](https://github.com/iftikar0016/ferry/actions/runs/52464541920)). It was muted, but after a power cut there the world could hear two. That power cut was not tried | `ferry move` waits up to 30 s for that note, and then refuses. Tried once: refused, and let go on when it was asked again after the note ([run](https://github.com/iftikar0016/ferry/actions/runs/52480447918)) |
+| `ferry move` or `ferry visit` is killed before its service is there, or `ferry visit` is ended with Ctrl-C | The machine ran on, but could move or visit no more until a file was removed ([killed](https://github.com/iftikar0016/ferry/actions/runs/52464541920), [Ctrl-C](https://github.com/iftikar0016/ferry/actions/runs/52485063706)) | Ctrl-C at 18 moments for each command left nothing. A kill at 18 moments each left something 13 and 12 times, and `ferry moves --end` or `ferry visits --home` took it away each time ([run](https://github.com/iftikar0016/ferry/actions/runs/52485166894)) |
+
+The other five are in 0.6.1 too. We tried them there with virtax 0.1.26, each moment held open on purpose, and saw three:
+
+| When | What the model says happens | On real servers |
+|---|---|---|
+| The server loses its power in the moment in which virtax starts the machine for its way home | When the server is back, virtax starts the machine as it was before the visit, until Ferry stops it | not seen in 14 cuts: Ferry was faster each time |
+| Ferry is killed between two notes, when a machine goes from its tab to another cluster | The machine runs on, but can move or visit no more until a file is removed | seen, 8 of 8 |
+| Ferry is killed right after a machine switched itself off or started itself anew in the tab | It is let go on at home as if it had not | seen, 8 of 8 |
+| Somebody wakes the old copy in the moment in which Ferry brings the machine home | What the old copy writes stays on the disk | seen, 16 of 16 |
+| The new server loses its power right after a machine came | What was written last may be missing. virtax itself promises no more ([above](#power-measured)) | not seen in 24 cuts, with a machine that writes little |
+
+The runs: [first](https://github.com/iftikar0016/ferry/actions/runs/52585532024), [second](https://github.com/iftikar0016/ferry/actions/runs/52595897653), [third](https://github.com/iftikar0016/ferry/actions/runs/52605530945). The first two are red. In the first, an early version of a change took every return for a disturbed one; in the second, the power cuts for the last row did not come about. Changes for the three that were seen exist and held in about 40 trials each, but they have not been through the complete test, so they are not in 0.6.1.
+
+Two of the runs linked here for 0.6.1 are red ([one](https://github.com/iftikar0016/ferry/actions/runs/52480447918), [two](https://github.com/iftikar0016/ferry/actions/runs/52485166894)): GitHub refused some downloads, some computers had no processor of Intel's, and in the first the kill test found leftovers and was run again in the second, where it was right.
+
+With one small change for each of the eight the model finds nothing any more.
+
+- **The [run](https://github.com/iftikar0016/ferry/actions/runs/52464541920) with 0.6.0 is red** for two reasons. Its comparison used a model that called three steps by wrong names and lacked a moment at the end of a move; the recordings were compared again with the corrected one. And in one of the 51 visits a client waited 27.8 s, where the test allows 25: Ferry had been killed after somebody woke the old copy, and compared the whole disk on a slow computer. In none of the 106 did a connection break, and of 1,974,641 confirmed writes none was lost.
+- **What this does not prove.** A model is not the program. It leaves out how the bytes are copied, how long things take, the packet programs in the kernel, disks that fail, several machines at once, and `--give-up`. It takes virtax for what its source of 0.1.25 says, and takes it that virtax carries out what a killed Ferry had asked for before Ferry, started again, asks for the next thing. For the front only the ends of older trials were compared, as nobody had kept what its servers said. And if somebody says that a server is lost for good and it is not, there can be two: only a person can know that.
 
 [Back to the README](README.md)

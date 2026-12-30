@@ -31,7 +31,7 @@ No program starts again. A counter counts on, a database keeps its clients, an o
 
 - **Start:** [Try a visit yourself](#try-a-visit-yourself-in-three-steps) · [What is new](INSIDE.md#what-is-new) · [Which virtax](#which-virtax) · [Try it on your own cluster](#try-it-on-your-own-cluster)
 - **Use:** [A move](#moving-a-machine-to-another-cluster) · [Switching the old server off](#switching-the-old-server-off) · [A visit](#a-visit-to-a-browser-tab) · [A link gives everything away](#a-link-gives-everything-away) · [What it cannot do](#what-it-cannot-do) · [Starting early](#starting-early-in-a-cluster)
-- **Proof:** [What was measured](MEASURED.md#what-was-measured): [the final test](MEASURED.md#final-measured), [links](MEASURED.md#links-measured), [in a tab](MEASURED.md#tab-measured), [moves](MEASURED.md#moving-measured), [without a restart](MEASURED.md#asis-measured), [an old server that is gone](MEASURED.md#front-measured), [at Google](MEASURED.md#google-measured), [visits](MEASURED.md#visit-measured), [programs nobody changed](MEASURED.md#programs-measured), [one hour](MEASURED.md#hours-measured), [power cuts](MEASURED.md#power-measured), [more than one worker](MEASURED.md#workers-measured) · [Safety rules, broken on purpose](MEASURED.md#its-safety-rules-broken-on-purpose)
+- **Proof:** [What was measured](MEASURED.md#what-was-measured): [the final test](MEASURED.md#final-measured), [links](MEASURED.md#links-measured), [in a tab](MEASURED.md#tab-measured), [moves](MEASURED.md#moving-measured), [without a restart](MEASURED.md#asis-measured), [an old server that is gone](MEASURED.md#front-measured), [at Google](MEASURED.md#google-measured), [visits](MEASURED.md#visit-measured), [programs nobody changed](MEASURED.md#programs-measured), [one hour](MEASURED.md#hours-measured), [power cuts](MEASURED.md#power-measured), [more than one worker](MEASURED.md#workers-measured), [every state of a small model](MEASURED.md#model-measured) · [Safety rules, broken on purpose](MEASURED.md#its-safety-rules-broken-on-purpose)
 - **Inside:** [How it works](INSIDE.md#how-it-works) · [What we found in virtax](INSIDE.md#what-we-found-in-virtax) · [Earlier work](INSIDE.md#earlier-work) · [Build it](#build-it) · [Licences](INSIDE.md#licences)
 
 ## Try a visit yourself, in three steps
@@ -39,7 +39,7 @@ No program starts again. A counter counts on, a database keeps its clients, an o
 A live server comes from a computer of GitHub's into your own browser tab, while clients outside stay connected to it. Then it goes home. You need a GitHub account and nothing else.
 
 1. **[Fork this repository](https://github.com/iftikar0016/ferry/fork).** In your fork open *Actions*, and allow workflows with the green button.
-2. **Choose *try* on the left, then *Run workflow*.** After about three minutes, or up to fifteen when Cloudflare is slow ([why](#link-takes)), the page of that run shows a link, under *your link*. If it says that Cloudflare gave no link, **start it again**: *Run workflow* once more.
+2. **Choose *try* on the left, then *Run workflow*.** After about three minutes, or up to fifteen when Cloudflare is slow ([why](#link-takes)), the page of that run shows a link, under *your link*. If it says that Cloudflare gave no link, as in 5 of our last 12 tries, **start it again**: *Run workflow* once more.
 3. **Open the link and press the button.** The server comes into your tab. *Send it home* takes it back, and so does closing the tab.
 
 The page shows how many clients are connected, how many of their writes were confirmed, and how many are lost: that has to stay 0. Type `redis-cli monitor` in the shell there, and you see each write arrive in your browser.
@@ -48,33 +48,33 @@ The page shows how many clients are connected, how many of their writes were con
 - **The link works once,** for whoever presses the button first, because others can read the log of a public run. If somebody is faster than you, start the workflow again.
 - **It ends by itself** about 20 minutes after the start, and calls the server home before that. You have 12 minutes at least. Nothing is kept.
 - **The way to you** is a [Quick Tunnel](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/) of Cloudflare's, as nobody can reach GitHub's computers from outside. Cloudflare sees your address, the page and those numbers. The server itself, with its memory and its disk, goes through it encrypted, and the key is behind the `#` of the link, which your browser sends to nobody. But the key is in the run's public log too, and the page comes through Cloudflare. So you trust Cloudflare not to read the one or change the other. There is nothing in this server but the counting.
-- <a id="link-takes"></a>**How long the link takes** depends on Cloudflare. It gives a tunnel its name at once, but publishes that later: on 28 December after a few seconds in the morning, after 79 to 167 seconds in the afternoon, and after more than seven minutes in the evening ([test](https://github.com/iftikar0016/ferry/actions/runs/52344480067)), and once not within fourteen. Up to 0.5.2 we waited one minute for each tunnel, and so a try could end without a link ([run](https://github.com/iftikar0016/ferry/actions/runs/52330200510)). Now three are opened before anything else, and waited for up to 14 minutes. If even that is not enough, the run ends red and says so: start it again.
+- <a id="link-takes"></a>**How long the link takes** depends on Cloudflare. It gives a tunnel its name at once, but publishes that later: on 28 December after a few seconds in the morning, after 79 to 167 seconds in the afternoon, and after more than seven minutes in the evening ([test](https://github.com/iftikar0016/ferry/actions/runs/52344480067)), and once not within fourteen. Up to 0.5.2 we waited one minute for each tunnel, and so a try could end without a link ([run](https://github.com/iftikar0016/ferry/actions/runs/52330200510)). Now three are opened before anything else, and waited for up to 14 minutes. Since then 5 of 12 tries still got no link, on 28 and 29 December ([1](https://github.com/iftikar0016/ferry/actions/runs/52352209014), [2](https://github.com/iftikar0016/ferry/actions/runs/52558573055), [3](https://github.com/iftikar0016/ferry/actions/runs/52563844285), [4](https://github.com/iftikar0016/ferry/actions/runs/52574366070), [5](https://github.com/iftikar0016/ferry/actions/runs/52581941013)). If even that is not enough, the run ends red and says so: start it again.
 
 ## Which virtax
 
-**Ferry 0.6.0 is tested with virtax 0.1.25,** with everything we have ([the final test](MEASURED.md#final-measured)). Use that version if you can. Ferry works beside virtax and relies on parts of it that nobody promised to keep, so another version may not fit: Ferry 0.5.0 does not work with virtax 0.1.24.
+**Ferry 0.6.1 is tested with virtax 0.1.26,** with everything we have ([the final test](MEASURED.md#final-measured)), **and in large part with 0.1.27** ([what ran](MEASURED.md#virtax-0127)). Use 0.1.27 if you can: it is the newest, and it mends faults of security. Ferry works beside virtax and relies on parts of it that nobody promised to keep, so another version may not fit: Ferry 0.5.0 does not work with virtax 0.1.24.
 
-With virtax 0.1.24 a smaller part ran, and went as well: 25 visits, and landings that began early. [A small test](https://github.com/iftikar0016/ferry/actions/workflows/daily.yml) tries the newest virtax every day; when it is red, stay with 0.1.25.
+Ferry 0.6.0 had the same complete test with virtax 0.1.25, and 0.6.1 a small one ([run](https://github.com/iftikar0016/ferry/actions/runs/52571956691)). With virtax 0.1.24 a smaller part ran, and went as well: 25 visits, and landings that began early. [A small test](https://github.com/iftikar0016/ferry/actions/workflows/daily.yml) tries the newest virtax every day; when it is red, stay with 0.1.27.
 
-To install exactly this version, take the installer of 0.1.25 and name the version in your `cluster.toml` as well:
+To install exactly this version, take the installer of 0.1.27 and name the version in your `cluster.toml` as well:
 
 ```
-curl -fsSLO https://storage.googleapis.com/virtax-releases/releases/0.1.25/virtax-install-linux-x86_64
-curl -fsSL https://storage.googleapis.com/virtax-releases/releases/0.1.25/SHA256SUMS | sha256sum -c --ignore-missing
+curl -fsSLO https://storage.googleapis.com/virtax-releases/releases/0.1.27/virtax-install-linux-x86_64
+curl -fsSL https://storage.googleapis.com/virtax-releases/releases/0.1.27/SHA256SUMS | sha256sum -c --ignore-missing
 chmod +x virtax-install-linux-x86_64
 ```
 
 ```
 [release]
 url = "https://storage.googleapis.com/virtax-releases"
-version = "0.1.25"
+version = "0.1.27"
 ```
 
 ```
 ./virtax-install-linux-x86_64 up cluster.toml
 ```
 
-On a Linux computer that you can throw away afterwards, `proof/cluster.sh 0.1.25` in this repository does all of it and makes a cluster of one server.
+On a Linux computer that you can throw away afterwards, `proof/cluster.sh 0.1.27` in this repository does all of it and makes a cluster of one server.
 
 ## Try it on your own cluster
 
@@ -168,18 +168,20 @@ What happens then:
 - It lacks something there. Ferry names it, says that nothing was copied, and that `ferry ready shop` helps, which restarts it once. The machine runs on where it is. The new server still waits, so the same `ferry move` can be said again after that.
 - It lacks something that `ferry ready` would not help with either. Then it can go to another server only.
 
-`ferry ready` stays the way for a move between Intel and AMD, or to a server with an older processor.
+`ferry ready` stays the way for a move between Intel and AMD, or to a server with an older processor. virtax itself does not promise that a machine goes from Intel to AMD: it shows a machine what the server it starts on has. It works here because `ferry ready` shows the machine only what both have.
 
 ### There are never two of it
 
 The new server gets the machine held still and may not let it go on before the old one says so. The old one first writes down for good that the machine is gone. If Ferry is killed or the line is cut before that, the machine goes on at its old place. After that it goes on at the new one, as soon as the new server hears it. Until it is known to run there, the old one stays paused, and what it would send reaches nobody even if somebody resumed it. If one of the two servers is lost for ever in that very moment, only you can know: `ferry moves --take-back shop` on the old one, or `ferry moves --take-over shop` on the new one, lets it go on there.
+
+Ferry 0.6.0 had a gap here: a machine that had just come, went on to a third server at once, and whose Ferry was killed in that moment, woke up at the place it had left as well. It was muted there. Since 0.6.1 `ferry move` waits up to 30 s until the arrival is noted, and then refuses. What 0.6.1 does not cover yet is [listed](MEASURED.md#model-measured).
 
 What it needs, and what it cannot do:
 
 - **What counts is what the machine was shown when it was last started,** and that is all its server's processor can do. So it goes to the same model, or to one that has more, in the same maker's line. Clouds hide different things on the same model, so only the check knows.
 - **What Ferry does not know, it refuses.** A leaf of the processor's description that this Ferry has no rule for has to be the same on both servers.
 - **The machine's kernel keeps the guards it chose.** Linux looks once, when it starts, which faults of its processor it has to guard against, such as Meltdown. After a move to another model it goes on with the old choice, and may lack a guard that the new processor needs, until it is started anew. Ferry says so when the models differ. The same is true after `ferry ready`, and was before.
-- Both servers need the same version of Ferry. 0.6.0 and 0.5.x do not move machines to each other, and say so.
+- Both servers need the same version of Ferry. 0.6.x and 0.5.x do not move machines to each other, and say so. Between 0.6.0 and 0.6.1 we have not tried it.
 - A machine that waits for its tab (`ferry visit`) does not move before that visit is ended.
 - Both servers run Linux 6.6 or newer with systemd. The old one reaches the new one at one UDP port, 7600 if you name no other.
 - The new cluster needs the machine's address to be free, in a network that has it. Ferry makes one with the same range when there is none.
